@@ -135,7 +135,7 @@ public class BasicShapeHandler extends AbstractDrawingHandler {
         if (context.getDrawMode() == DrawMode.POINT) {
             handlePointDrawing(worldX, worldY, context);
         } else if (context.getState() == DrawingState.IDLE) {
-            handleFirstClick(rawX, rawY, worldX, worldY, context);
+            handleFirstClick(worldX, worldY, context);
         } else if (context.getState() == DrawingState.FIRST_CLICK) {
             handleSecondClick(worldX, worldY, context);
         } else if (context.getState() == DrawingState.SECOND_CLICK) {
@@ -336,7 +336,7 @@ public class BasicShapeHandler extends AbstractDrawingHandler {
     /**
      * 处理第一次点击
      */
-    private void handleFirstClick(double rawX, double rawY, double worldX, double worldY, IDrawingContext context) {
+    private void handleFirstClick(double worldX, double worldY, IDrawingContext context) {
         // 第一次点击：记录起点,进入预览状态
         firstPointX = worldX;
         firstPointY = worldY;
@@ -410,7 +410,6 @@ public class BasicShapeHandler extends AbstractDrawingHandler {
                 // 椭圆：第二次点击设置焦点2，进入三阶段模式
                 secondPointX = worldX;
                 secondPointY = worldY;
-                secondPointRef = PointReuseManager.getExistingPointOrNull(worldX, worldY, context.getObjects(), scale);
 
                 if (ellipsePreviewActive) {
                     setEllipsePreviewFocus2(worldX, worldY);
@@ -912,7 +911,9 @@ public class BasicShapeHandler extends AbstractDrawingHandler {
      */
     private double[] extendToScreen(double sx, double sy, double tx, double ty, double w, double h) {
         double dx = tx - sx, dy = ty - sy;
-        if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return new double[]{tx, ty};
+        if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) {
+            return new double[]{tx, ty};
+        }
         double maxDim = Math.max(w, h) * 2;
         double len = Math.hypot(dx, dy);
         return new double[]{sx + dx / len * maxDim, sy + dy / len * maxDim};
@@ -925,11 +926,16 @@ public class BasicShapeHandler extends AbstractDrawingHandler {
                               double ax, double ay, double bx, double by) {
         double startAngle = Math.toDegrees(Math.atan2(-(ay - cy), ax - cx));
         double endAngle = Math.toDegrees(Math.atan2(-(by - cy), bx - cx));
-        if (startAngle < 0) startAngle += 360;
-        if (endAngle < 0) endAngle += 360;
+        if (startAngle < 0) {
+            startAngle += 360;
+        }
+        if (endAngle < 0) {
+            endAngle += 360;
+        }
         double arcExtent = endAngle - startAngle;
-        if (Math.abs(arcExtent) > 180)
+        if (Math.abs(arcExtent) > 180) {
             arcExtent = arcExtent > 0 ? arcExtent - 360 : arcExtent + 360;
+        }
         double radius = 20;
         gc.strokeArc(cx - radius, cy - radius, radius * 2, radius * 2,
                 startAngle, arcExtent, javafx.scene.shape.ArcType.OPEN);

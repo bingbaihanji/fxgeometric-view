@@ -1,7 +1,6 @@
 package com.bingbaihanji.geometry;
 
 import com.bingbaihanji.geometry.visitor.EdgeSnapVisitor;
-import com.bingbaihanji.geometry.WorldObject;
 import com.bingbaihanji.geometry.impl.CircleGeo;
 import com.bingbaihanji.geometry.impl.InfiniteLineGeo;
 import com.bingbaihanji.geometry.impl.LineGeo;
@@ -144,8 +143,6 @@ public class EdgeSnapManager {
                         line.getStartX(), line.getStartY(), line.getEndX(), line.getEndY(),
                         threshold, minEdgeDistance, obj, true);
                 if (result != null) {
-                    minEdgeDistance = Math.abs(Math.hypot(centerX - result.getCenterX(), centerY - result.getCenterY()) -
-                            Math.hypot(result.getCenterX() - line.getStartX(), result.getCenterY() - line.getStartY()));
                     // 重新计算实际的edgeDistance
                     Point2D foot = projectPointOntoSegment(centerX, centerY,
                             line.getStartX(), line.getStartY(), line.getEndX(), line.getEndY());
@@ -357,106 +354,6 @@ public class EdgeSnapManager {
     }
 
     /**
-     * 检测圆与直线相切吸附
-     * <p>
-     * 当拖动圆心时,检测圆的边缘是否靠近直线,
-     * 如果圆的边缘在阈值范围内接近直线,则调整圆心位置使得圆与直线恰好相切
-     * <p>
-     * 关键：只有当圆的边缘(而不是圆心)靠近直线时才触发吸附,
-     * 避免圆心靠近直线时产生"排斥"的感觉
-     *
-     * @param centerX   圆心X
-     * @param centerY   圆心Y
-     * @param radius    圆半径
-     * @param objects   所有几何对象
-     * @param threshold 吸附阈值(圆边缘到直线的距离小于此值时触发)
-     * @return 切线吸附结果,如果没有则返回null
-     */
-    public static LineTangentResult findLineTangentSnap(double centerX, double centerY,
-                                                        double radius,
-                                                        List<WorldObject> objects,
-                                                        double threshold) {
-        return findLineTangentSnap(centerX, centerY, radius, objects, threshold, null);
-    }
-
-    /**
-     * 检测圆与直线相切吸附(带排除对象)
-     *
-     * @param centerX        圆心X
-     * @param centerY        圆心Y
-     * @param radius         圆半径
-     * @param objects        所有几何对象
-     * @param threshold      吸附阈值
-     * @param excludedObject 要排除的对象(通常是被拖动的圆)
-     * @return 切线吸附结果,如果没有则返回null
-     */
-    public static LineTangentResult findLineTangentSnap(double centerX, double centerY,
-                                                        double radius,
-                                                        List<WorldObject> objects,
-                                                        double threshold,
-                                                        WorldObject excludedObject) {
-        LineTangentResult bestResult = null;
-        double minEdgeDistance = Double.MAX_VALUE;
-
-        for (WorldObject obj : objects) {
-            // 排除被拖动的对象自己
-            if (obj == excludedObject) {
-                continue;
-            }
-
-            Point2D nearestPoint = null;
-            double distanceToLine = 0;
-
-            if (obj instanceof LineGeo line) {
-                // 线段：计算圆心到线段的距离
-                nearestPoint = projectPointOntoSegment(centerX, centerY,
-                        line.getStartX(), line.getStartY(),
-                        line.getEndX(), line.getEndY());
-                distanceToLine = Math.hypot(nearestPoint.getX() - centerX,
-                        nearestPoint.getY() - centerY);
-            } else if (obj instanceof InfiniteLineGeo infiniteLine) {
-                // 无限直线：计算圆心到直线的距离
-                nearestPoint = projectPointOntoLine(centerX, centerY,
-                        infiniteLine.getPoint1X(), infiniteLine.getPoint1Y(),
-                        infiniteLine.getPoint2X(), infiniteLine.getPoint2Y());
-                distanceToLine = Math.hypot(nearestPoint.getX() - centerX,
-                        nearestPoint.getY() - centerY);
-            }
-
-            if (nearestPoint != null) {
-                // 计算圆边缘到直线的距离
-                // edgeDistance = |distanceToLine - radius|
-                double edgeDistance = Math.abs(distanceToLine - radius);
-
-                // 只有当圆的边缘靠近直线时才触发吸附
-                // 同时要求圆心不能太靠近直线(避免与圆心吸附冲突)
-                if (edgeDistance < threshold && edgeDistance < minEdgeDistance && distanceToLine > radius * 0.1) {
-                    // 计算调整后的圆心位置,使圆与直线相切
-                    // 新圆心 = 垂足 + 方向单位向量 * 半径
-                    double dx = centerX - nearestPoint.getX();
-                    double dy = centerY - nearestPoint.getY();
-
-                    // 计算方向单位向量
-                    double dist = Math.hypot(dx, dy);
-                    if (dist > 1e-9) {
-                        double ux = dx / dist;
-                        double uy = dy / dist;
-
-                        // 新圆心距离垂足恰好等于半径
-                        double newCenterX = nearestPoint.getX() + ux * radius;
-                        double newCenterY = nearestPoint.getY() + uy * radius;
-
-                        minEdgeDistance = edgeDistance;
-                        bestResult = new LineTangentResult(newCenterX, newCenterY, obj);
-                    }
-                }
-            }
-        }
-
-        return bestResult;
-    }
-
-    /**
      * 将点投影到线段上
      */
     private static Point2D projectPointOntoSegment(double px, double py,
@@ -490,61 +387,6 @@ public class EdgeSnapManager {
 
         double t = ((px - x1) * dx + (py - y1) * dy) / lengthSquared;
         return new Point2D(x1 + t * dx, y1 + t * dy);
-    }
-
-    /**
-     * 检测圆心到直线的吸附
-     * <p>
-     * 当拖动圆心时,如果圆心本身靠近直线(在阈值范围内),
-     * 则将圆心吸附到直线上最近的点(垂足)
-     *
-     * @param centerX        圆心X
-     * @param centerY        圆心Y
-     * @param objects        所有几何对象
-     * @param threshold      吸附阈值(圆心到直线的距离小于此值时触发)
-     * @param excludedObject 要排除的对象(通常是被拖动的圆)
-     * @return 圆心吸附结果,如果没有则返回null
-     */
-    public static CircleCenterToLineResult findCircleCenterToLineSnap(double centerX, double centerY,
-                                                                      List<WorldObject> objects,
-                                                                      double threshold,
-                                                                      WorldObject excludedObject) {
-        CircleCenterToLineResult bestResult = null;
-        double minDistance = Double.MAX_VALUE;
-
-        for (WorldObject obj : objects) {
-            // 排除被拖动的对象自己
-            if (obj == excludedObject) {
-                continue;
-            }
-
-            Point2D nearestPoint = null;
-            double distanceToLine = 0;
-
-            if (obj instanceof LineGeo line) {
-                // 线段：计算圆心到线段的距离和垂足
-                nearestPoint = projectPointOntoSegment(centerX, centerY,
-                        line.getStartX(), line.getStartY(),
-                        line.getEndX(), line.getEndY());
-                distanceToLine = Math.hypot(nearestPoint.getX() - centerX,
-                        nearestPoint.getY() - centerY);
-            } else if (obj instanceof InfiniteLineGeo infiniteLine) {
-                // 无限直线：计算圆心到直线的距离和垂足
-                nearestPoint = projectPointOntoLine(centerX, centerY,
-                        infiniteLine.getPoint1X(), infiniteLine.getPoint1Y(),
-                        infiniteLine.getPoint2X(), infiniteLine.getPoint2Y());
-                distanceToLine = Math.hypot(nearestPoint.getX() - centerX,
-                        nearestPoint.getY() - centerY);
-            }
-
-            // 如果圆心靠近直线(在阈值范围内),则记录吸附点
-            if (nearestPoint != null && distanceToLine < threshold && distanceToLine < minDistance) {
-                minDistance = distanceToLine;
-                bestResult = new CircleCenterToLineResult(nearestPoint.getX(), nearestPoint.getY(), obj, distanceToLine);
-            }
-        }
-
-        return bestResult;
     }
 
     /**

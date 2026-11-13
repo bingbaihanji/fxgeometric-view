@@ -9,7 +9,6 @@ import com.bingbaihanji.geometry.EdgeSnapManager;
 import com.bingbaihanji.geometry.Hits;
 import com.bingbaihanji.util.MathCalculationUtils;
 import com.bingbaihanji.geometry.SpecialPointManager.SpecialPoint;
-import com.bingbaihanji.view.ResizeHandle;
 import com.bingbaihanji.geometry.WorldTransform;
 import com.bingbaihanji.geometry.WorldObject;
 import com.bingbaihanji.geometry.impl.*;
@@ -135,7 +134,9 @@ public class DragHandler extends AbstractDrawingHandler {
                     break;
                 }
             }
-            if (nearVertex) break;
+            if (nearVertex) {
+                break;
+            }
         }
 
         // 设置光标样式
@@ -414,10 +415,6 @@ public class DragHandler extends AbstractDrawingHandler {
     /**
      * 获取当前拖动状态(用于预览显示位移信息)
      */
-    public DragState getDragState() {
-        return state;
-    }
-
     /**
      * 同步移动所有在同一位置的几何图形关键点
      * <p>
@@ -545,7 +542,7 @@ public class DragHandler extends AbstractDrawingHandler {
 
         // 拖动时显示位移提示
         if (state.isDragging()) {
-            paintDragDisplacementHint(gc, transform, context);
+            paintDragDisplacementHint(gc, transform);
             return;
         }
 
@@ -582,7 +579,7 @@ public class DragHandler extends AbstractDrawingHandler {
      * <p>
      * 在拖动过程中显示位移量(Δx, Δy)
      */
-    private void paintDragDisplacementHint(GraphicsContext gc, WorldTransform transform, IDrawingContext context) {
+    private void paintDragDisplacementHint(GraphicsContext gc, WorldTransform transform) {
         double dx, dy;
         double screenX, screenY;
 
@@ -657,11 +654,6 @@ public class DragHandler extends AbstractDrawingHandler {
         boolean isDraggingCircleCenter = false;
         CircleGeo draggingCircle = null;
 
-        // 句柄拖动相关(已禁用但保留结构)
-        ResizeHandle handle = null;
-        Map<WorldObject.DraggablePoint, double[]> boundingBoxInitialPositions = new HashMap<>();
-        Map<CircleGeo, Double> circleInitialRadii = new HashMap<>();
-
         // 多选拖动相关
         List<WorldObject> objects = new ArrayList<>();
         List<WorldObject.DraggablePoint> allPoints = new ArrayList<>();
@@ -684,9 +676,6 @@ public class DragHandler extends AbstractDrawingHandler {
             owner = null;
             isDraggingCircleCenter = false;
             draggingCircle = null;
-            handle = null;
-            boundingBoxInitialPositions.clear();
-            circleInitialRadii.clear();
             objects.clear();
             allPoints.clear();
             initialPositions.clear();

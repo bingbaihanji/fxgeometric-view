@@ -346,41 +346,6 @@ public class IntersectionUtils {
     }
 
     /**
-     * 计算垂直平分线的两个点(用于绘制无限直线)
-     * 垂直平分线过线段中点且垂直于线段
-     *
-     * @param lineX1 线段起点x坐标
-     * @param lineY1 线段起点y坐标
-     * @param lineX2 线段终点x坐标
-     * @param lineY2 线段终点y坐标
-     * @param pointX 给定点x坐标(垂直平分线将过此点)
-     * @param pointY 给定点y坐标
-     * @return 垂直平分线上的两个点 [point1, point2]
-     */
-    public static Point2D[] getPerpendicularBisector(double lineX1, double lineY1, double lineX2, double lineY2,
-                                                     double pointX, double pointY) {
-        // 计算线段的方向向量
-        double dx = lineX2 - lineX1;
-        double dy = lineY2 - lineY1;
-
-        // 垂直平分线的方向向量是 (-dy, dx)
-        double perpDx = -dy;
-        double perpDy = dx;
-
-        // 归一化方向向量
-        double[] normalized = MathCalculationUtils.normalize(perpDx, perpDy);
-        perpDx = normalized[0];
-        perpDy = normalized[1];
-
-        // 生成垂直平分线上的两个点(从给定点出发)
-        double scale = GeometryConfig.LineStyle.INFINITE_LINE_EXTENSION_FACTOR; // 扩展距离
-        Point2D point1 = new Point2D(pointX + perpDx * scale, pointY + perpDy * scale);
-        Point2D point2 = new Point2D(pointX - perpDx * scale, pointY - perpDy * scale);
-
-        return new Point2D[]{point1, point2};
-    }
-
-    /**
      * 计算过指定点平行于给定直线的平行线的两个点(用于绘制无限直线)
      *
      * @param lineX1 原直线的第一个点x坐标
