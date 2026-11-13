@@ -350,7 +350,7 @@ public class DrawingController implements com.bingbaihanji.view.DrawingWindowCon
         double worldDy = -screenDy / t.getScaleY();
 
         List<WorldObject> selected = new ArrayList<>(context.getSelectionManager().getSelectedObjects());
-        java.util.Map<WorldObject.DraggablePoint, double[]> initialPositions = new java.util.LinkedHashMap<>();
+        java.util.Map<WorldObject.DraggablePoint, double[]> initialPositions = new java.util.IdentityHashMap<>();
         for (WorldObject obj : selected) {
             for (WorldObject.DraggablePoint p : obj.getDraggablePoints()) {
                 initialPositions.putIfAbsent(p, new double[]{p.getX(), p.getY()});

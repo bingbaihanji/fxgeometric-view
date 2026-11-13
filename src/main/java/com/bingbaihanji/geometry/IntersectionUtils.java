@@ -71,72 +71,9 @@ public class IntersectionUtils {
      * @return 交点列表
      */
     public static List<Point2D> getLineCircleIntersections(LineGeo line, CircleGeo circle) {
-        List<Point2D> intersections = new ArrayList<>();
-
-        double x1 = line.getStartX();
-        double y1 = line.getStartY();
-        double x2 = line.getEndX();
-        double y2 = line.getEndY();
-
-        double cx = circle.getCx();
-        double cy = circle.getCy();
-        double r = circle.getR();
-
-        // 将线段转换为参数方程: P(t) = P1 + t(P2-P1)
-        double dx = x2 - x1;
-        double dy = y2 - y1;
-
-        // 圆的方程: (x-cx)^2 + (y-cy)^2 = r^2
-        // 线段的参数方程代入圆的方程得到关于t的二次方程: at^2 + bt + c = 0
-
-        double a = dx * dx + dy * dy;
-        double b = 2 * (dx * (x1 - cx) + dy * (y1 - cy));
-        double c = (x1 - cx) * (x1 - cx) + (y1 - cy) * (y1 - cy) - r * r;
-
-        // 退化线段(起点=终点): 当作点与圆的交点处理
-        if (MathCalculationUtils.isZero(a, 1e-10)) {
-            double dist = MathCalculationUtils.hypot(x1 - cx, y1 - cy);
-            if (MathCalculationUtils.isZero(dist - r, GeometryConfig.Performance.MIN_VALID_DISTANCE)) {
-                intersections.add(new Point2D(x1, y1));
-            }
-            return intersections;
-        }
-
-        double discriminant = b * b - 4 * a * c;
-
-        if (discriminant < 0) {
-            // 没有实数解,线段与圆不相交
-            return intersections;
-        }
-
-        if (MathCalculationUtils.isZero(discriminant, GeometryConfig.Performance.MIN_VALID_DISTANCE)) {
-            // 一个解,线段与圆相切
-            double t = -b / (2 * a);
-            if (t >= 0 && t <= 1) {
-                double ix = x1 + t * dx;
-                double iy = y1 + t * dy;
-                intersections.add(new Point2D(ix, iy));
-            }
-        } else {
-            // 两个解,线段与圆相交于两点
-            double sqrtDiscriminant = MathCalculationUtils.sqrt(discriminant);
-            double t1 = (-b + sqrtDiscriminant) / (2 * a);
-            double t2 = (-b - sqrtDiscriminant) / (2 * a);
-
-            if (t1 >= 0 && t1 <= 1) {
-                double ix = x1 + t1 * dx;
-                double iy = y1 + t1 * dy;
-                intersections.add(new Point2D(ix, iy));
-            }
-
-            if (t2 >= 0 && t2 <= 1) {
-                double ix = x1 + t2 * dx;
-                double iy = y1 + t2 * dy;
-                intersections.add(new Point2D(ix, iy));
-            }
-        }
-
-        return intersections;
+        return circleLineIntersections(
+                line.getStartX(), line.getStartY(), line.getEndX(), line.getEndY(),
+                circle.getCx(), circle.getCy(), circle.getR(), true);
     }
 
     /**
@@ -221,66 +158,10 @@ public class IntersectionUtils {
      * @return 交点列表
      */
     public static List<Point2D> getInfiniteLineCircleIntersections(InfiniteLineGeo infiniteLine, CircleGeo circle) {
-        List<Point2D> intersections = new ArrayList<>();
-
-        double x1 = infiniteLine.getPoint1X();
-        double y1 = infiniteLine.getPoint1Y();
-        double x2 = infiniteLine.getPoint2X();
-        double y2 = infiniteLine.getPoint2Y();
-
-        double cx = circle.getCx();
-        double cy = circle.getCy();
-        double r = circle.getR();
-
-        // 将直线转换为参数方程: P(t) = P1 + t(P2-P1)
-        double dx = x2 - x1;
-        double dy = y2 - y1;
-
-        // 圆的方程: (x-cx)^2 + (y-cy)^2 = r^2
-        // 直线的参数方程代入圆的方程得到关于t的二次方程: at^2 + bt + c = 0
-
-        double a = dx * dx + dy * dy;
-        double b = 2 * (dx * (x1 - cx) + dy * (y1 - cy));
-        double c = (x1 - cx) * (x1 - cx) + (y1 - cy) * (y1 - cy) - r * r;
-
-        // 退化情况(定义点重合): 当作点与圆的交点处理
-        if (MathCalculationUtils.isZero(a, 1e-10)) {
-            double dist = MathCalculationUtils.hypot(x1 - cx, y1 - cy);
-            if (MathCalculationUtils.isZero(dist - r, GeometryConfig.Performance.MIN_VALID_DISTANCE)) {
-                intersections.add(new Point2D(x1, y1));
-            }
-            return intersections;
-        }
-
-        double discriminant = b * b - 4 * a * c;
-
-        if (discriminant < 0) {
-            // 没有实数解,直线与圆不相交
-            return intersections;
-        }
-
-        if (MathCalculationUtils.isZero(discriminant, GeometryConfig.Performance.MIN_VALID_DISTANCE)) {
-            // 一个解,直线与圆相切
-            double t = -b / (2 * a);
-            double ix = x1 + t * dx;
-            double iy = y1 + t * dy;
-            intersections.add(new Point2D(ix, iy));
-        } else {
-            // 两个解,直线与圆相交于两点
-            double sqrtDiscriminant = MathCalculationUtils.sqrt(discriminant);
-            double t1 = (-b + sqrtDiscriminant) / (2 * a);
-            double t2 = (-b - sqrtDiscriminant) / (2 * a);
-
-            double ix1 = x1 + t1 * dx;
-            double iy1 = y1 + t1 * dy;
-            intersections.add(new Point2D(ix1, iy1));
-
-            double ix2 = x1 + t2 * dx;
-            double iy2 = y1 + t2 * dy;
-            intersections.add(new Point2D(ix2, iy2));
-        }
-
-        return intersections;
+        return circleLineIntersections(
+                infiniteLine.getPoint1X(), infiniteLine.getPoint1Y(),
+                infiniteLine.getPoint2X(), infiniteLine.getPoint2Y(),
+                circle.getCx(), circle.getCy(), circle.getR(), false);
     }
 
     /**
@@ -324,25 +205,8 @@ public class IntersectionUtils {
      */
     public static Point2D[] getPerpendicularLine(double lineX1, double lineY1, double lineX2, double lineY2,
                                                  double pointX, double pointY) {
-        // 计算原直线的方向向量
-        double dx = lineX2 - lineX1;
-        double dy = lineY2 - lineY1;
-
         // 垂线的方向向量是 (-dy, dx)
-        double perpDx = -dy;
-        double perpDy = dx;
-
-        // 归一化方向向量
-        double[] normalized = MathCalculationUtils.normalize(perpDx, perpDy);
-        perpDx = normalized[0];
-        perpDy = normalized[1];
-
-        // 生成垂线上的两个点(距离给定点足够远)
-        double scale = GeometryConfig.LineStyle.INFINITE_LINE_EXTENSION_FACTOR; // 扩展距离
-        Point2D point1 = new Point2D(pointX + perpDx * scale, pointY + perpDy * scale);
-        Point2D point2 = new Point2D(pointX - perpDx * scale, pointY - perpDy * scale);
-
-        return new Point2D[]{point1, point2};
+        return lineThroughPoint(pointX, pointY, -(lineY2 - lineY1), lineX2 - lineX1);
     }
 
     /**
@@ -358,21 +222,7 @@ public class IntersectionUtils {
      */
     public static Point2D[] getParallelLine(double lineX1, double lineY1, double lineX2, double lineY2,
                                             double pointX, double pointY) {
-        // 计算原直线的方向向量
-        double dx = lineX2 - lineX1;
-        double dy = lineY2 - lineY1;
-
-        // 归一化方向向量
-        double[] normalized = MathCalculationUtils.normalize(dx, dy);
-        dx = normalized[0];
-        dy = normalized[1];
-
-        // 生成平行线上的两个点(距离给定点足够远)
-        double scale = GeometryConfig.LineStyle.INFINITE_LINE_EXTENSION_FACTOR; // 扩展距离
-        Point2D point1 = new Point2D(pointX + dx * scale, pointY + dy * scale);
-        Point2D point2 = new Point2D(pointX - dx * scale, pointY - dy * scale);
-
-        return new Point2D[]{point1, point2};
+        return lineThroughPoint(pointX, pointY, lineX2 - lineX1, lineY2 - lineY1);
     }
 
     /**
@@ -386,25 +236,8 @@ public class IntersectionUtils {
      * @return 切线上的两个点 [point1, point2]
      */
     public static Point2D[] getTangentLine(double cx, double cy, double pointX, double pointY) {
-        // 计算从圆心到切点的半径向量
-        double dx = pointX - cx;
-        double dy = pointY - cy;
-
         // 切线垂直于半径,方向向量为 (-dy, dx)
-        double tangentDx = -dy;
-        double tangentDy = dx;
-
-        // 归一化方向向量
-        double[] normalized = MathCalculationUtils.normalize(tangentDx, tangentDy);
-        tangentDx = normalized[0];
-        tangentDy = normalized[1];
-
-        // 生成切线上的两个点(距离切点足够远)
-        double scale = GeometryConfig.LineStyle.INFINITE_LINE_EXTENSION_FACTOR; // 扩展距离
-        Point2D point1 = new Point2D(pointX + tangentDx * scale, pointY + tangentDy * scale);
-        Point2D point2 = new Point2D(pointX - tangentDx * scale, pointY - tangentDy * scale);
-
-        return new Point2D[]{point1, point2};
+        return lineThroughPoint(pointX, pointY, -(pointY - cy), pointX - cx);
     }
 
     /**
@@ -803,5 +636,88 @@ public class IntersectionUtils {
         }
         double ext = GeometryConfig.LineStyle.INFINITE_LINE_EXTENSION_FACTOR;
         return new double[]{vx, vy, vx + bx * ext, vy + by * ext};
+    }
+
+    /**
+     * 计算直线/线段与圆的交点
+     * <p>
+     * 线段与无限直线的差异仅在于参数 t 是否需要限定在 [0,1].
+     *
+     * @param x1      起点 X
+     * @param y1      起点 Y
+     * @param x2      终点 X
+     * @param y2      终点 Y
+     * @param cx      圆心 X
+     * @param cy      圆心 Y
+     * @param r       半径
+     * @param segment true 表示按线段处理(限定 t 在 [0,1]), false 表示无限直线
+     * @return 交点列表
+     */
+    private static List<Point2D> circleLineIntersections(double x1, double y1, double x2, double y2,
+                                                         double cx, double cy, double r, boolean segment) {
+        List<Point2D> intersections = new ArrayList<>();
+
+        double dx = x2 - x1;
+        double dy = y2 - y1;
+
+        // 参数方程 P(t) = P1 + t(P2-P1) 代入圆方程得到 at^2 + bt + c = 0
+        double a = dx * dx + dy * dy;
+        double b = 2 * (dx * (x1 - cx) + dy * (y1 - cy));
+        double c = (x1 - cx) * (x1 - cx) + (y1 - cy) * (y1 - cy) - r * r;
+
+        // 退化情况(定义点重合): 当作点与圆的交点处理
+        if (MathCalculationUtils.isZero(a, 1e-10)) {
+            double dist = MathCalculationUtils.hypot(x1 - cx, y1 - cy);
+            if (MathCalculationUtils.isZero(dist - r, GeometryConfig.Performance.MIN_VALID_DISTANCE)) {
+                intersections.add(new Point2D(x1, y1));
+            }
+            return intersections;
+        }
+
+        double discriminant = b * b - 4 * a * c;
+        if (discriminant < 0) {
+            return intersections;
+        }
+
+        if (MathCalculationUtils.isZero(discriminant, GeometryConfig.Performance.MIN_VALID_DISTANCE)) {
+            // 相切: 只有一个解
+            double t = -b / (2 * a);
+            if (!segment || (t >= 0 && t <= 1)) {
+                intersections.add(new Point2D(x1 + t * dx, y1 + t * dy));
+            }
+            return intersections;
+        }
+
+        // 相交: 两个解
+        double sqrtDiscriminant = MathCalculationUtils.sqrt(discriminant);
+        double t1 = (-b + sqrtDiscriminant) / (2 * a);
+        double t2 = (-b - sqrtDiscriminant) / (2 * a);
+
+        if (!segment || (t1 >= 0 && t1 <= 1)) {
+            intersections.add(new Point2D(x1 + t1 * dx, y1 + t1 * dy));
+        }
+        if (!segment || (t2 >= 0 && t2 <= 1)) {
+            intersections.add(new Point2D(x1 + t2 * dx, y1 + t2 * dy));
+        }
+
+        return intersections;
+    }
+
+    /**
+     * 以指定点为中点, 沿给定方向生成一条足够长的直线上的两个点
+     *
+     * @param pointX 中点 X
+     * @param pointY 中点 Y
+     * @param dx     方向向量 X
+     * @param dy     方向向量 Y
+     * @return 直线上关于中点对称的两个点
+     */
+    private static Point2D[] lineThroughPoint(double pointX, double pointY, double dx, double dy) {
+        double[] normalized = MathCalculationUtils.normalize(dx, dy);
+        double scale = GeometryConfig.LineStyle.INFINITE_LINE_EXTENSION_FACTOR;
+        return new Point2D[]{
+                new Point2D(pointX + normalized[0] * scale, pointY + normalized[1] * scale),
+                new Point2D(pointX - normalized[0] * scale, pointY - normalized[1] * scale)
+        };
     }
 }

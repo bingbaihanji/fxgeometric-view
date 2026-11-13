@@ -329,7 +329,7 @@ public class DragHandler extends AbstractDrawingHandler {
             double deltaY = state.endY - state.startY;
 
             if (!MathCalculationUtils.isZero(deltaX) || !MathCalculationUtils.isZero(deltaY)) {
-                final Map<WorldObject.DraggablePoint, double[]> savedInitialPositions = new HashMap<>(state.initialPositions);
+                final Map<WorldObject.DraggablePoint, double[]> savedInitialPositions = new IdentityHashMap<>(state.initialPositions);
                 final double finalDeltaX = deltaX;
                 final double finalDeltaY = deltaY;
 
@@ -468,30 +468,12 @@ public class DragHandler extends AbstractDrawingHandler {
                 PointGeo startRef = line.getStartPointRef();
                 PointGeo endRef = line.getEndPointRef();
 
-                // 检查起点
-                if (startRef != null) {
-                    double sx = startRef.getX();
-                    double sy = startRef.getY();
-                    if (MathCalculationUtils.hypot(sx - oldX, sy - oldY) < threshold) {
-                        startRef.setPositionDirectly(newX, newY);
-                    }
-                }
-
-                // 检查终点
-                if (endRef != null) {
-                    double ex = endRef.getX();
-                    double ey = endRef.getY();
-                    if (MathCalculationUtils.hypot(ex - oldX, ey - oldY) < threshold) {
-                        endRef.setPositionDirectly(newX, newY);
-                    }
-                }
+                // 检查起点与终点
+                moveEndpointRef(startRef, oldX, oldY, newX, newY, threshold);
+                moveEndpointRef(endRef, oldX, oldY, newX, newY, threshold);
 
                 // 如果没有引用点,更新 DraggablePoint
-                for (WorldObject.DraggablePoint point : line.getDraggablePoints()) {
-                    if (MathCalculationUtils.hypot(point.getX() - oldX, point.getY() - oldY) < threshold) {
-                        point.updatePosition(newX, newY);
-                    }
-                }
+                moveDraggablePoints(line.getDraggablePoints(), oldX, oldY, newX, newY, threshold);
             }
             // 处理多边形的顶点
             else if (obj instanceof PolygonGeo polygon) {
@@ -508,28 +490,11 @@ public class DragHandler extends AbstractDrawingHandler {
                 PointGeo point1Ref = infLine.getPoint1Ref();
                 PointGeo point2Ref = infLine.getPoint2Ref();
 
-                if (point1Ref != null) {
-                    double p1x = point1Ref.getX();
-                    double p1y = point1Ref.getY();
-                    if (MathCalculationUtils.hypot(p1x - oldX, p1y - oldY) < threshold) {
-                        point1Ref.setPositionDirectly(newX, newY);
-                    }
-                }
-
-                if (point2Ref != null) {
-                    double p2x = point2Ref.getX();
-                    double p2y = point2Ref.getY();
-                    if (MathCalculationUtils.hypot(p2x - oldX, p2y - oldY) < threshold) {
-                        point2Ref.setPositionDirectly(newX, newY);
-                    }
-                }
+                moveEndpointRef(point1Ref, oldX, oldY, newX, newY, threshold);
+                moveEndpointRef(point2Ref, oldX, oldY, newX, newY, threshold);
 
                 // 如果没有引用点,更新 DraggablePoint
-                for (WorldObject.DraggablePoint point : infLine.getDraggablePoints()) {
-                    if (MathCalculationUtils.hypot(point.getX() - oldX, point.getY() - oldY) < threshold) {
-                        point.updatePosition(newX, newY);
-                    }
-                }
+                moveDraggablePoints(infLine.getDraggablePoints(), oldX, oldY, newX, newY, threshold);
             }
         }
     }
@@ -657,7 +622,7 @@ public class DragHandler extends AbstractDrawingHandler {
         // 多选拖动相关
         List<WorldObject> objects = new ArrayList<>();
         List<WorldObject.DraggablePoint> allPoints = new ArrayList<>();
-        Map<WorldObject.DraggablePoint, double[]> initialPositions = new HashMap<>();
+        Map<WorldObject.DraggablePoint, double[]> initialPositions = new IdentityHashMap<>();
 
         // 通用拖动信息
         double offsetX = 0;
@@ -740,6 +705,45 @@ public class DragHandler extends AbstractDrawingHandler {
         void setCircleCenterDrag(CircleGeo circle) {
             this.isDraggingCircleCenter = true;
             this.draggingCircle = circle;
+        }
+    }
+
+    /**
+     * 若引用点与旧位置重合, 则把它移动到新位置
+     *
+     * @param ref       引用点, 可为 null
+     * @param oldX      旧位置 X
+     * @param oldY      旧位置 Y
+     * @param newX      新位置 X
+     * @param newY      新位置 Y
+     * @param threshold 判定重合的距离阈值
+     */
+    private void moveEndpointRef(PointGeo ref, double oldX, double oldY,
+                                 double newX, double newY, double threshold) {
+        if (ref == null) {
+            return;
+        }
+        if (MathCalculationUtils.hypot(ref.getX() - oldX, ref.getY() - oldY) < threshold) {
+            ref.setPositionDirectly(newX, newY);
+        }
+    }
+
+    /**
+     * 把与旧位置重合的可拖动点移动到新位置
+     *
+     * @param points    可拖动点列表
+     * @param oldX      旧位置 X
+     * @param oldY      旧位置 Y
+     * @param newX      新位置 X
+     * @param newY      新位置 Y
+     * @param threshold 判定重合的距离阈值
+     */
+    private void moveDraggablePoints(List<WorldObject.DraggablePoint> points, double oldX, double oldY,
+                                     double newX, double newY, double threshold) {
+        for (WorldObject.DraggablePoint point : points) {
+            if (MathCalculationUtils.hypot(point.getX() - oldX, point.getY() - oldY) < threshold) {
+                point.updatePosition(newX, newY);
+            }
         }
     }
 }

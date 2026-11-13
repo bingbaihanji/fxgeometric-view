@@ -177,15 +177,12 @@ public class RegularPolygonHandler extends AbstractDrawingHandler {
         context.executeCommand(new GeometryCommand(context, newPolygon, vertexPoints));
 
         // 清理状态
-        cleanupPreview(context);
+        cleanupPreview();
         centerPointRef = null;
         context.setState(DrawingState.IDLE);
     }
 
-    /**
-     * 清理预览对象
-     */
-    private void cleanupPreview(IDrawingContext context) {
+    private void cleanupPreview() {
         polygonPreviewActive = false;
         previewRadius = 0;
     }
@@ -201,15 +198,8 @@ public class RegularPolygonHandler extends AbstractDrawingHandler {
 
         // 在 IDLE 状态下,显示吸附预览点
         if (context.getState() == DrawingState.IDLE) {
-            double mouseScreenX = transform.worldToScreenX(context.getCurrentMouseX());
-            double mouseScreenY = transform.worldToScreenY(context.getCurrentMouseY());
-
-            gc.setStroke(GeometryConfig.Colors.PREVIEW);
-            gc.setLineWidth(1.5);
-            gc.strokeOval(mouseScreenX - 6, mouseScreenY - 6, 12, 12);
-
-            gc.setFill(GeometryConfig.Colors.PREVIEW.deriveColor(0, 1, 1, 0.6));
-            gc.fillOval(mouseScreenX - pointRadius, mouseScreenY - pointRadius, pointRadius * 2, pointRadius * 2);
+            PreviewPaint.drawMouseIndicator(gc, transform, context.getCurrentMouseX(),
+                    context.getCurrentMouseY(), pointRadius, GeometryConfig.Colors.PREVIEW);
             return;
         }
 

@@ -105,12 +105,8 @@ public class PolygonHandler extends AbstractDrawingHandler {
             double mouseScreenY = transform.worldToScreenY(context.getCurrentMouseY());
 
             // 绘制吸附预览点(浅色圆圈 + 中心点)
-            gc.setStroke(GeometryConfig.Colors.PREVIEW);
-            gc.setLineWidth(1.5);
-            gc.strokeOval(mouseScreenX - 6, mouseScreenY - 6, 12, 12);
-
-            gc.setFill(GeometryConfig.Colors.PREVIEW.deriveColor(0, 1, 1, 0.6));
-            gc.fillOval(mouseScreenX - pointRadius, mouseScreenY - pointRadius, pointRadius * 2, pointRadius * 2);
+            PreviewPaint.drawMouseIndicator(gc, transform, context.getCurrentMouseX(),
+                    context.getCurrentMouseY(), pointRadius, GeometryConfig.Colors.PREVIEW);
             return;
         }
 
@@ -203,15 +199,8 @@ public class PolygonHandler extends AbstractDrawingHandler {
 
         // 绘制当前鼠标位置的吸附预览点(如果不是靠近第一个顶点)
         if (!nearFirstVertex) {
-            double mouseScreenX = transform.worldToScreenX(context.getCurrentMouseX());
-            double mouseScreenY = transform.worldToScreenY(context.getCurrentMouseY());
-
-            gc.setStroke(GeometryConfig.Colors.PREVIEW);
-            gc.setLineWidth(1.5);
-            gc.strokeOval(mouseScreenX - 6, mouseScreenY - 6, 12, 12);
-
-            gc.setFill(GeometryConfig.Colors.PREVIEW.deriveColor(0, 1, 1, 0.6));
-            gc.fillOval(mouseScreenX - pointRadius, mouseScreenY - pointRadius, pointRadius * 2, pointRadius * 2);
+            PreviewPaint.drawMouseIndicator(gc, transform, context.getCurrentMouseX(),
+                    context.getCurrentMouseY(), pointRadius, GeometryConfig.Colors.PREVIEW);
         }
     }
 
@@ -283,7 +272,9 @@ public class PolygonHandler extends AbstractDrawingHandler {
 
     @Override
     public boolean handleKeyPressed(KeyEvent e, IDrawingContext context) {
-        if (!canHandle(context.getDrawMode())) return false;
+        if (!canHandle(context.getDrawMode())) {
+            return false;
+        }
         // Enter 键完成多边形绘制（需至少 3 个顶点）
         if (e.getCode() == KeyCode.ENTER && vertexPoints.size() >= 3) {
             finishPolygon(context);
