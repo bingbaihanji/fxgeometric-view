@@ -64,5 +64,6 @@
 
 - 兜底迁移：FB-02 完成 JavaFX 文本度量；FB-03 的 PNG 编码/图片读取/剪贴板迁移到 JavaFX 与纯 Java 编码器（仅 `.ggb` 内嵌 JPEG 写出保留 ImageIO）；FB-04 导出服务无 AWT；FB-05 打印迁移到 `javafx.print.PrinterJob`。仍保留：FB-01（retex AWT 离屏）、FB-06（`geo-canvas-desktop` 过渡/测试）、FB-07（`java.awt.geom` 纯几何）、FB-08（MathField 纯文本编辑）以及 FB-03 的 JPEG 编码残留。
 - 收尾优化：冒烟逻辑由 `GeoFunVisApplication` 拆分为 `GfvSmokeRunner`；新增 `GfvInfo` 元信息与 `GfvAboutDialog`；移除 Help 中的手册菜单，仅保留“关于”；复用 FXGeometricView `logo.png` 作为主窗口/对话框/关于图标；File > New Window 支持独立多窗口；File > PrintPreview 与 Edit > DrawingPadToClipboard 启用；Edit > InsertImageFrom File/Clipboard 与 Image 工具接入，修复 2D 外部图片适配并支持 `.ggb` 内嵌图片与缩略图往返；3D 视口支持右键菜单（坐标轴/网格/xOy 平面/投影/复位）；文本输入控件内编辑快捷键不再被菜单 Accelerator 抢占；`LatexRenderer` 512 项 LRU 缓存、3D 标签字体缓存、`GfvIcon` ConcurrentHashMap/预编译正则、纯 Java PNG 编码降低拷贝开销；字体管理按 serif 正确选择字体族。
+- 修复 Options -> Advanced 在 3D 视图打开时的空指针：新增 `GfvAppConfig`/`GfvPropertiesFactory` 替换公共 3D 属性工厂（其依赖未移植的 `EuclidianView3D`），提供网格/坐标轴/xOy 平面 3D 设置页签；`GfvEuclidian3DView` 实现 `SettingListener<EuclidianSettings>`，设置变化时同步投影/背景/工具条并重建场景。
 - 打包与文档：`gfv-desktop` 新增 maven-shade-plugin 配置，生成 `bin/GeoFunVis-1.0-SNAPSHOT.jar`（入口 `GfvLauncher`，含 JavaFX/ZONEM/Giac 原生库，经 fat JAR 冒烟验证）；新增 `docs/gfv/architecture.md`；更新需求规格决策记录与 README。
 - M6 剩余简化：样式栏高级按钮、虚拟键盘简版、CAS/概率/数据分析/表格高级能力、SVG/PDF 矢量导出、3D 工具交互与高级 3D 对象、MathField、retex JavaFX 工厂等继续沿用前述登记。

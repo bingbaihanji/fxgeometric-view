@@ -1473,6 +1473,10 @@ public class GfvGuiManager extends GuiManager {
         if (inputHelpPanel != null) {
             inputHelpPanel.updateLabels();
         }
+        if (euclidian3DView != null) {
+            euclidian3DView.applyViewSettingsFromStore();
+            euclidian3DView.rebuildNow();
+        }
         if (layout != null) {
             layout.setStatusMessage(app.getLocalization().getMenu("RestoreSettings"));
         }

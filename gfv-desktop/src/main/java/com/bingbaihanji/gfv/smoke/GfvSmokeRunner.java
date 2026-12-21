@@ -237,6 +237,7 @@ public final class GfvSmokeRunner {
             boolean exportTextOk = false;
             boolean aboutOk = false;
             boolean printDialogOk = false;
+            boolean settings3dOk = false;
             boolean helpMenuOk = false;
             boolean imageOk = false;
             boolean thumbnailOk = false;
@@ -657,6 +658,38 @@ public final class GfvSmokeRunner {
                         printDialog.close();
                     }
 
+                    // Options -> Advanced 在 3D 视图打开时应正常构造 3D 设置页签 (避免空 view NPE)
+                    com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog settings3d =
+                            gui.showSettingsDialog(com.bingbaihanji.geo.common.main.OptionType.GLOBAL);
+                    if (settings3d != null) {
+                        java.util.List<String> tabs = settings3d.getSelector().getTabTitles();
+                        String title3d = app.getLocalization().getMenu("GraphicsView3D");
+                        int index3d = tabs.indexOf(title3d);
+                        if (index3d >= 0) {
+                            settings3d.getSelector().setSelectedTabIndex(index3d);
+                        }
+                        settings3d.getStage().getScene().getRoot().applyCss();
+                        settings3d.getStage().getScene().getRoot().layout();
+                        saveSceneSnapshot(settings3d.getStage().getScene(),
+                                new File(input.getAbsolutePath() + ".settings-3d.png"));
+                        boolean had3d = index3d >= 0;
+                        settings3d.close();
+                        settings3dOk = had3d && gui.getOpenPropertyDialogCount() == 0
+                                && gui.showView(GfvApp.VIEW_EUCLIDIAN3D);
+                        // 通过 3D 设置对象切换网格, 验证属性设置变化会触发场景重建
+                        if (app.getSettings().getEuclidian(-1)
+                                instanceof com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D s3d) {
+                            boolean gridBefore = s3d.getShowGrid();
+                            s3d.showGrid(!gridBefore);
+                            boolean gridApplied = s3d.getShowGrid() != gridBefore;
+                            s3d.showGrid(gridBefore);
+                            settings3dOk = settings3dOk && gridApplied
+                                    && exportView.getSnapshotObjectCount() >= 4;
+                        } else {
+                            settings3dOk = false;
+                        }
+                    }
+
                     // 图片插入: 生成测试图像并验证 GeoImage、绘图与 .ggb 内嵌图片/缩略图
                     WritableImage testImage = new WritableImage(48, 32);
                     PixelWriter writer = testImage.getPixelWriter();
@@ -718,7 +751,8 @@ public final class GfvSmokeRunner {
                         secondFrame.markClosing();
                         secondFrame.getStage().close();
                     }
-                    System.out.println("GFV_SMOKE_M6 newWindow=" + newWindowOk);
+                    System.out.println("GFV_SMOKE_M6 newWindow=" + newWindowOk
+                            + " settings3d=" + settings3dOk);
                 } catch (Throwable t) {
                     t.printStackTrace();
                 }
@@ -742,7 +776,7 @@ public final class GfvSmokeRunner {
                     + " export3d=" + export3dCompatOk + " exportText=" + exportTextOk
                     + " about=" + aboutOk + " printDialog=" + printDialogOk
                     + " helpMenu=" + helpMenuOk + " image=" + imageOk + " thumb=" + thumbnailOk
-                    + " newWindow=" + newWindowOk
+                    + " newWindow=" + newWindowOk + " settings3d=" + settings3dOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
@@ -751,7 +785,7 @@ public final class GfvSmokeRunner {
                     && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
                     && export2dCompatOk && export3dCompatOk && exportTextOk
                     && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
-                    && newWindowOk;
+                    && newWindowOk && settings3dOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

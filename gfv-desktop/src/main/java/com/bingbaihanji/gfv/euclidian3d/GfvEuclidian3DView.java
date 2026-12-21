@@ -14,6 +14,7 @@ import com.bingbaihanji.geo.common.kernel.kernelND.GeoElementND;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
+import com.bingbaihanji.geo.common.main.settings.SettingListener;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.algebra.LatexRenderer;
@@ -40,7 +41,7 @@ import javafx.scene.layout.FlowPane;
  * 通过公共 {@link View} 接口注册到 Kernel, 接收 3D 对象更新并重建场景快照;
  * 支持 3D 点落点工具、相机复位/正交切换、坐标轴/网格/平面显示开关与 GPU 拾取选中.
  */
-public class GfvEuclidian3DView extends BorderPane implements View {
+public class GfvEuclidian3DView extends BorderPane implements View, SettingListener<EuclidianSettings> {
 
     private final GfvApp app;
     private final Gfv3DViewport viewport = new Gfv3DViewport();
@@ -55,6 +56,7 @@ public class GfvEuclidian3DView extends BorderPane implements View {
 
     private final AtomicBoolean rebuildScheduled = new AtomicBoolean();
     private volatile Gfv3DSceneSnapshot lastSnapshot;
+    private EuclidianSettings listenedSettings;
     private ContextMenu contextMenu;
     private volatile boolean updatingControls;
     private boolean detached;
@@ -80,6 +82,12 @@ public class GfvEuclidian3DView extends BorderPane implements View {
         viewport.setOnGroundClick(this::createPointOnGround);
         viewport.setOnContextMenu((screenX, screenY) -> showDrawingPadPopup(screenX, screenY));
         app.getKernel().attach(this);
+        // 监听 3D 视图设置变化, 同步 Options 对话框/工具栏/恢复默认设置触发的刷新
+        EuclidianSettings evSettings = app.getSettings().getEuclidian(-1);
+        if (evSettings != null) {
+            listenedSettings = evSettings;
+            listenedSettings.addListener(this);
+        }
         app.getSelectionManager().addSelectionListener((geo, addToSelection) -> markDirty());
         viewport.widthProperty().addListener((obs, oldV, newV) -> {
             if (newV.doubleValue() > 20.0) {
@@ -500,12 +508,51 @@ public class GfvEuclidian3DView extends BorderPane implements View {
      */
     public void dispose() {
         detached = true;
+        if (listenedSettings != null) {
+            try {
+                listenedSettings.removeListener(this);
+            } catch (RuntimeException e) {
+                Log.debug(e);
+            }
+            listenedSettings = null;
+        }
         try {
             app.getKernel().detach(this);
         } catch (RuntimeException e) {
             Log.debug(e);
         }
         viewport.dispose();
+    }
+
+    /**
+     * 3D 设置变化回调: 同步投影/背景/工具条状态并重建场景, 保持当前相机旋转姿态不被重置.
+     *
+     * @param settings 设置容器
+     */
+    @Override
+    public void settingsChanged(EuclidianSettings settings) {
+        if (!(settings instanceof EuclidianSettings3D settings3D)) {
+            return;
+        }
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> settingsChanged(settings3D));
+            return;
+        }
+        if (detached || updatingControls) {
+            return;
+        }
+        try {
+            boolean orthographic = settings3D.getProjection() != 1;
+            if (viewport.isOrthographic() != orthographic) {
+                viewport.setOrthographic(orthographic);
+            }
+            updateBackgroundColor();
+            syncControlsFromSettings();
+            updateProjectionButtonText();
+            rebuildNow();
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
     }
 
     // ------------------------------------------------------------------

@@ -32,7 +32,6 @@ import com.bingbaihanji.geo.common.plugin.ScriptManager;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
-import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
 import com.bingbaihanji.geo.common.ownership.GlobalScope;
 import com.bingbaihanji.geo.common.ownership.SuiteScope;
 import com.bingbaihanji.geo.common.util.CopyPaste;
@@ -86,7 +85,7 @@ public class GfvApp extends AppCommon implements AppDI {
     private GgbAPIHeadless ggbApi;
 
     public GfvApp() {
-        super(createLocalization(), new FxAwtFactory(), new AppConfigDefault());
+        super(createLocalization(), new FxAwtFactory(), new GfvAppConfig());
         // 首次启动默认简体中文, 之后由偏好文件中的语言设置覆盖
         setLocale(DEFAULT_LOCALE);
         I18nUtil.switchLocale(DEFAULT_LOCALE);
