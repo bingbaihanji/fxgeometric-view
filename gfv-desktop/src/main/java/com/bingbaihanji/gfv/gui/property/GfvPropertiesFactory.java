@@ -63,6 +63,8 @@ public final class GfvPropertiesFactory extends ClassicPropertiesFactory {
                                 new AxesColorProperty(localization, settings)),
                         new PlaneVisibilityProperty(localization, settings),
                         new BackgroundColorProperty(localization, settings),
+                        new GfvShowClippingProperty(localization, settings),
+                        new GfvUseClippingProperty(localization, settings),
                         new ClippingBoxSizeProperty(localization, settings),
                         new GfvProjectionProperty(localization, settings)));
     }

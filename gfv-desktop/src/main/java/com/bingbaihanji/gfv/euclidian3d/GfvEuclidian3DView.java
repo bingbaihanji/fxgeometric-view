@@ -8,6 +8,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.euclidian3D.EuclidianView3DInterface;
 import com.bingbaihanji.geo.common.kernel.View;
 import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
@@ -21,16 +22,22 @@ import com.bingbaihanji.geo.common.main.settings.SettingListener;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.algebra.LatexRenderer;
+import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidian3DStyleBar;
+import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidian3DStyleBar.ViewDirection;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
+import javafx.animation.Animation;
+import javafx.animation.KeyFrame;
+import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
-import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.ContextMenu;
+import javafx.scene.control.Menu;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.Separator;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
@@ -38,6 +45,8 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.VBox;
+import javafx.util.Duration;
 
 /**
  * GFV 3D 绘图区视图: 工具条 + ZONEM OpenGL 视口 + 标签覆盖层.
@@ -47,10 +56,16 @@ import javafx.scene.layout.FlowPane;
  */
 public class GfvEuclidian3DView extends BorderPane implements View, SettingListener<EuclidianSettings> {
 
+    // 旋转动画每帧旋转步长 (度) 与帧间隔 (毫秒)
+    private static final double ROTATION_STEP_DEGREES = 0.5;
+    private static final double ROTATION_FRAME_MILLIS = 16.0;
+
     private final GfvApp app;
     private final Gfv3DViewport viewport = new Gfv3DViewport();
 
+    private final VBox topBar = new VBox();
     private final FlowPane toolBar = new FlowPane();
+    private final GfvEuclidian3DStyleBar styleBar;
     private final ToggleGroup toolToggleGroup = new ToggleGroup();
     private final Map<Gfv3DToolController.Tool, ToggleButton> toolButtons =
             new EnumMap<>(Gfv3DToolController.Tool.class);
@@ -60,10 +75,6 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
             new EnumMap<>(Gfv3DToolController.Tool.class);
     private final Gfv3DToolController toolController;
     private final Button resetButton = new Button();
-    private final ToggleButton projectionButton = new ToggleButton();
-    private final CheckBox axesCheck = new CheckBox();
-    private final CheckBox gridCheck = new CheckBox();
-    private final CheckBox planeCheck = new CheckBox();
 
     private final AtomicBoolean rebuildScheduled = new AtomicBoolean();
     private volatile Gfv3DSceneSnapshot lastSnapshot;
@@ -71,6 +82,11 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
     private ContextMenu contextMenu;
     private volatile boolean updatingControls;
     private boolean detached;
+    // 旋转动画状态与已同步的设置角度, 用于区分外部角度修改与动画帧更新
+    private Timeline rotationTimeline;
+    private boolean rotationAnimating;
+    private double lastSettingsAngleA = EuclidianView3DInterface.ANGLE_ROT_OZ;
+    private double lastSettingsAngleB = EuclidianView3DInterface.ANGLE_ROT_XOY;
 
     /**
      * 构造 3D 绘图区视图.
@@ -92,9 +108,12 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
         });
         getStyleClass().add("gfv-3d-view");
         setMinSize(160, 120);
+        this.styleBar = createStyleBar();
 
         setupToolBar();
-        setTop(toolBar);
+        topBar.getStyleClass().add("gfv-3d-top-bar");
+        topBar.getChildren().addAll(toolBar, styleBar);
+        setTop(topBar);
         setCenter(viewport);
 
         viewport.setLatexImageProvider((text, size, r, g, b, bold, italic, serif) ->
@@ -167,27 +186,72 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
                 "view3d.tool.sphere.tip");
         toolButtons.get(Gfv3DToolController.Tool.NONE).setSelected(true);
 
-        resetButton.setOnAction(e -> viewport.resetCamera());
-        projectionButton.setOnAction(e -> {
-            boolean orthographic = projectionButton.isSelected();
-            viewport.setOrthographic(orthographic);
-            EuclidianSettings3D settings = settings3D();
-            if (settings != null && !updatingControls) {
-                settings.setProjection(orthographic ? 0 : 1);
-                app.setUnsaved();
-            }
-            updateProjectionButtonText();
+        resetButton.setOnAction(e -> {
+            stopRotationAnimation(true);
+            viewport.resetCamera();
         });
-        axesCheck.setOnAction(e -> applySettingsChange(
-                () -> updateAxesVisibility(axesCheck.isSelected())));
-        gridCheck.setOnAction(e -> applySettingsChange(
-                () -> settings3D().setShowGridSetting(gridCheck.isSelected())));
-        planeCheck.setOnAction(e -> applySettingsChange(
-                () -> settings3D().setShowPlate(planeCheck.isSelected())));
 
         toolBar.getChildren().addAll(toolButtons.values());
-        toolBar.getChildren().addAll(new Separator(), resetButton, projectionButton,
-                new Separator(), axesCheck, gridCheck, planeCheck);
+        toolBar.getChildren().addAll(new Separator(), resetButton);
+    }
+
+    /**
+     * 构建 3D 风格栏, 将控件动作转发到视图设置与视角操作.
+     *
+     * @return 风格栏
+     */
+    private GfvEuclidian3DStyleBar createStyleBar() {
+        return new GfvEuclidian3DStyleBar(new GfvEuclidian3DStyleBar.Actions() {
+            @Override
+            public void setPlaneVisible(boolean visible) {
+                applySettingsChange(() -> {
+                    EuclidianSettings3D settings = settings3D();
+                    if (settings != null) {
+                        settings.setShowPlate(visible);
+                    }
+                });
+            }
+
+            @Override
+            public void setClippingCubeVisible(boolean visible) {
+                applySettingsChange(() -> GfvEuclidian3DView.this
+                        .setClippingCubeVisible(visible));
+            }
+
+            @Override
+            public void applyViewDirection(ViewDirection direction) {
+                applyViewDirectionPreset(direction);
+            }
+
+            @Override
+            public void setRotationAnimating(boolean animating) {
+                if (animating) {
+                    startRotationAnimation();
+                } else {
+                    stopRotationAnimation(true);
+                }
+            }
+
+            @Override
+            public void setOrthographic(boolean orthographic) {
+                applyProjection(orthographic);
+            }
+
+            @Override
+            public void setAxesVisible(boolean visible) {
+                applySettingsChange(() -> updateAxesVisibility(visible));
+            }
+
+            @Override
+            public void setGridVisible(boolean visible) {
+                applySettingsChange(() -> {
+                    EuclidianSettings3D settings = settings3D();
+                    if (settings != null) {
+                        settings.setShowGridSetting(visible);
+                    }
+                });
+            }
+        });
     }
 
     /**
@@ -242,7 +306,7 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
             return;
         }
         change.run();
-        updateProjectionButtonText();
+        syncControlsFromSettings();
         rebuildNow();
         app.setUnsaved();
     }
@@ -254,9 +318,145 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      */
     private void updateAxesVisibility(boolean visible) {
         EuclidianSettings3D settings = settings3D();
+        if (settings == null) {
+            return;
+        }
         settings.setShowAxis(0, visible);
         settings.setShowAxis(1, visible);
         settings.setShowAxis(2, visible);
+    }
+
+    /**
+     * 设置裁剪盒显示与启用开关.
+     *
+     * @param visible 是否显示并启用裁剪盒
+     */
+    private void setClippingCubeVisible(boolean visible) {
+        EuclidianSettings3D settings = settings3D();
+        if (settings == null) {
+            return;
+        }
+        settings.setShowClippingCube(visible);
+        settings.setUseClippingCube(visible);
+    }
+
+    /**
+     * 应用正交/透视投影并同步按钮与设置.
+     *
+     * @param orthographic 是否正交
+     */
+    private void applyProjection(boolean orthographic) {
+        if (updatingControls) {
+            return;
+        }
+        viewport.setOrthographic(orthographic);
+        EuclidianSettings3D settings = settings3D();
+        if (settings != null) {
+            settings.setProjection(orthographic ? 0 : 1);
+            app.setUnsaved();
+        }
+        syncControlsFromSettings();
+    }
+
+    /**
+     * 应用视角方向预设: 停止旋转动画, 更新相机姿态并回写设置角度.
+     *
+     * @param direction 视角预设
+     */
+    private void applyViewDirectionPreset(ViewDirection direction) {
+        if (direction == null) {
+            return;
+        }
+        if (rotationAnimating) {
+            stopRotationAnimation(false);
+        }
+        double angleA = direction.getAngleADeg();
+        double angleB = direction.getAngleBDeg();
+        viewport.setViewRotationAngles(angleA, angleB);
+        lastSettingsAngleA = angleA;
+        lastSettingsAngleB = angleB;
+        EuclidianSettings3D settings = settings3D();
+        if (settings != null) {
+            settings.setRotXYinDegrees(angleA, angleB);
+        }
+        app.setUnsaved();
+        syncControlsFromSettings();
+    }
+
+    /**
+     * 启动视角连续旋转动画: 每帧仅更新相机姿态角, 不重建场景.
+     */
+    private void startRotationAnimation() {
+        if (detached || rotationAnimating) {
+            syncControlsFromSettings();
+            return;
+        }
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::startRotationAnimation);
+            return;
+        }
+        if (rotationTimeline == null) {
+            rotationTimeline = new Timeline();
+            rotationTimeline.setCycleCount(Animation.INDEFINITE);
+            rotationTimeline.getKeyFrames().add(
+                    new KeyFrame(Duration.millis(ROTATION_FRAME_MILLIS),
+                            e -> onRotationTick()));
+        }
+        // 记录启动时的设置角度, 动画期间设置角度保持旧值直到停止时回写
+        EuclidianSettings3D settings = settings3D();
+        if (settings != null) {
+            lastSettingsAngleA = settings.getAngleA();
+            lastSettingsAngleB = settings.getAngleB();
+        }
+        rotationAnimating = true;
+        rotationTimeline.playFromStart();
+        syncControlsFromSettings();
+    }
+
+    /**
+     * 旋转动画帧回调: 仅推进绕 Oz 角度并更新轻量相机姿态.
+     */
+    private void onRotationTick() {
+        if (detached || !rotationAnimating) {
+            stopRotationAnimation(false);
+            return;
+        }
+        double angleB = viewport.getPoseAngleB();
+        double angleA = Gfv3DViewport.normalizeAngleDegrees(
+                viewport.getPoseAngleA() + ROTATION_STEP_DEGREES);
+        viewport.setViewRotationAngles(angleA, angleB);
+        styleBar.updateViewAngles(angleA, angleB);
+    }
+
+    /**
+     * 停止视角旋转动画.
+     *
+     * @param writeBackToSettings 是否把当前姿态角回写 3D 设置并标记未保存
+     */
+    private void stopRotationAnimation(boolean writeBackToSettings) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> stopRotationAnimation(writeBackToSettings));
+            return;
+        }
+        if (rotationTimeline != null) {
+            rotationTimeline.stop();
+        }
+        boolean wasAnimating = rotationAnimating;
+        rotationAnimating = false;
+        if (writeBackToSettings && wasAnimating) {
+            EuclidianSettings3D settings = settings3D();
+            if (settings != null) {
+                double angleA = viewport.getPoseAngleA();
+                double angleB = viewport.getPoseAngleB();
+                lastSettingsAngleA = angleA;
+                lastSettingsAngleB = angleB;
+                settings.setRotXYinDegrees(angleA, angleB);
+            }
+            app.setUnsaved();
+        }
+        if (wasAnimating) {
+            syncControlsFromSettings();
+        }
     }
 
     /**
@@ -276,11 +476,19 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      * 按当前 3D 设置 (旋转角/比例/投影/背景) 应用视图姿态 (文件加载后调用).
      */
     public void applyViewSettingsFromStore() {
+        stopRotationAnimation(false);
         EuclidianSettings3D settings = settings3D();
         double w = viewport.getWidth();
         double h = viewport.getHeight();
         viewport.applyGeoGebraViewSettings(settings,
                 w > 20.0 ? w : 0.0, h > 20.0 ? h : 0.0);
+        if (settings != null) {
+            lastSettingsAngleA = settings.getAngleA();
+            lastSettingsAngleB = settings.getAngleB();
+        } else {
+            lastSettingsAngleA = EuclidianView3DInterface.ANGLE_ROT_OZ;
+            lastSettingsAngleB = EuclidianView3DInterface.ANGLE_ROT_XOY;
+        }
         updateBackgroundColor();
         syncControlsFromSettings();
     }
@@ -307,18 +515,14 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      * 从 3D 设置同步工具条控件状态.
      */
     private void syncControlsFromSettings() {
-        EuclidianSettings3D settings = settings3D();
-        if (settings == null) {
+        if (styleBar == null) {
             return;
         }
+        EuclidianSettings3D settings = settings3D();
         updatingControls = true;
         try {
-            boolean axes = settings.getShowAxis(0) || settings.getShowAxis(1)
-                    || settings.getShowAxis(2);
-            axesCheck.setSelected(axes);
-            gridCheck.setSelected(settings.getShowGrid());
-            planeCheck.setSelected(settings.getShowPlate());
-            projectionButton.setSelected(viewport.isOrthographic());
+            styleBar.syncState(settings, viewport.isOrthographic(), viewport.getPoseAngleA(),
+                    viewport.getPoseAngleB(), rotationAnimating);
         } finally {
             updatingControls = false;
         }
@@ -345,24 +549,11 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
         }
         resetButton.setText(I18nUtil.getString("view3d.reset"));
         resetButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.reset.tip")));
-        axesCheck.setText(I18nUtil.getString("view3d.axes"));
-        gridCheck.setText(I18nUtil.getString("view3d.grid"));
-        planeCheck.setText(I18nUtil.getString("view3d.plane"));
-        updateProjectionButtonText();
+        styleBar.setLabels();
     }
 
     /**
-     * 更新投影切换按钮文本.
-     */
-    private void updateProjectionButtonText() {
-        String key = projectionButton.isSelected()
-                ? "view3d.projection.orthographic" : "view3d.projection.perspective";
-        projectionButton.setText(I18nUtil.getString(key));
-        projectionButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.projection.tip")));
-    }
-
-    /**
-     * 显示 3D 绘图区右键菜单 (坐标轴/网格/xOy 平面/投影/复位).
+     * 显示 3D 绘图区右键菜单 (坐标轴/网格/xOy 平面/裁剪盒/视角方向/投影/复位).
      *
      * @param screenX 屏幕 x
      * @param screenY 屏幕 y
@@ -382,6 +573,7 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
                 || settings.getShowAxis(2);
         boolean gridShown = settings == null || settings.getShowGrid();
         boolean planeShown = settings == null || settings.getShowPlate();
+        boolean clippingShown = settings != null && settings.showClippingCube();
 
         CheckMenuItem axesItem = new CheckMenuItem(I18nUtil.getString("view3d.axes"));
         axesItem.setSelected(axesShown);
@@ -392,32 +584,62 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
         CheckMenuItem gridItem = new CheckMenuItem(I18nUtil.getString("view3d.grid"));
         gridItem.setSelected(gridShown);
         gridItem.setOnAction(e -> {
-            applySettingsChange(() -> settings3D().setShowGridSetting(gridItem.isSelected()));
+            boolean visible = gridItem.isSelected();
+            applySettingsChange(() -> {
+                EuclidianSettings3D current = settings3D();
+                if (current != null) {
+                    current.setShowGridSetting(visible);
+                }
+            });
             syncControlsFromSettings();
         });
         CheckMenuItem planeItem = new CheckMenuItem(I18nUtil.getString("view3d.plane"));
         planeItem.setSelected(planeShown);
         planeItem.setOnAction(e -> {
-            applySettingsChange(() -> settings3D().setShowPlate(planeItem.isSelected()));
+            boolean visible = planeItem.isSelected();
+            applySettingsChange(() -> {
+                EuclidianSettings3D current = settings3D();
+                if (current != null) {
+                    current.setShowPlate(visible);
+                }
+            });
             syncControlsFromSettings();
         });
+        CheckMenuItem clippingItem = new CheckMenuItem(
+                I18nUtil.getString("view3d.clippingCube"));
+        clippingItem.setSelected(clippingShown);
+        clippingItem.setOnAction(e -> {
+            boolean visible = clippingItem.isSelected();
+            applySettingsChange(() -> setClippingCubeVisible(visible));
+            syncControlsFromSettings();
+        });
+        Menu viewDirectionMenu = new Menu(I18nUtil.getString("view3d.viewDirection"));
+        ToggleGroup directionGroup = new ToggleGroup();
+        ViewDirection currentDirection = ViewDirection.matching(viewport.getPoseAngleA(),
+                viewport.getPoseAngleB());
+        for (ViewDirection direction : ViewDirection.values()) {
+            RadioMenuItem directionItem = new RadioMenuItem(
+                    I18nUtil.getString(direction.getTextKey()));
+            directionItem.setToggleGroup(directionGroup);
+            directionItem.setSelected(direction == currentDirection);
+            directionItem.setOnAction(e -> applyViewDirectionPreset(direction));
+            viewDirectionMenu.getItems().add(directionItem);
+        }
         CheckMenuItem projectionItem = new CheckMenuItem(
                 I18nUtil.getString("view3d.projection.tip"));
         projectionItem.setSelected(viewport.isOrthographic());
         projectionItem.setOnAction(e -> {
-            boolean orthographic = projectionItem.isSelected();
-            viewport.setOrthographic(orthographic);
-            if (settings != null && !updatingControls) {
-                settings.setProjection(orthographic ? 0 : 1);
-                app.setUnsaved();
-            }
+            applyProjection(projectionItem.isSelected());
             syncControlsFromSettings();
-            updateProjectionButtonText();
         });
         MenuItem resetItem = new MenuItem(I18nUtil.getString("view3d.reset"));
-        resetItem.setOnAction(e -> viewport.resetCamera());
-        contextMenu.getItems().addAll(axesItem, gridItem, planeItem, new SeparatorMenuItem(),
-                projectionItem, resetItem);
+        resetItem.setOnAction(e -> {
+            stopRotationAnimation(true);
+            viewport.resetCamera();
+        });
+        contextMenu.getItems().addAll(axesItem, gridItem, planeItem, clippingItem,
+                new SeparatorMenuItem(), viewDirectionMenu, projectionItem, new SeparatorMenuItem(),
+                resetItem);
         contextMenu.show(viewport, screenX, screenY);
     }
 
@@ -644,6 +866,7 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      * 释放资源: 从 Kernel 分离并销毁 GL 视口.
      */
     public void dispose() {
+        stopRotationAnimation(false);
         detached = true;
         if (listenedSettings != null) {
             try {
@@ -662,7 +885,10 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
     }
 
     /**
-     * 3D 设置变化回调: 同步投影/背景/工具条状态并重建场景, 保持当前相机旋转姿态不被重置.
+     * 3D 设置变化回调: 同步投影/背景/风格栏状态并重建场景.
+     * <p>
+     * 外部修改旋转角时停止旋转动画并应用新视角; 动画运行期间对其它设置的修改
+     * 不重置当前相机姿态, 保持持续旋转.
      *
      * @param settings 设置容器
      */
@@ -679,17 +905,39 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
             return;
         }
         try {
+            double newAngleA = settings3D.getAngleA();
+            double newAngleB = settings3D.getAngleB();
+            boolean anglesChanged = !approxEqual(newAngleA, lastSettingsAngleA)
+                    || !approxEqual(newAngleB, lastSettingsAngleB);
+            lastSettingsAngleA = newAngleA;
+            lastSettingsAngleB = newAngleB;
+            if (anglesChanged) {
+                if (rotationAnimating) {
+                    stopRotationAnimation(false);
+                }
+                viewport.setViewRotationAngles(newAngleA, newAngleB);
+            }
             boolean orthographic = settings3D.getProjection() != 1;
             if (viewport.isOrthographic() != orthographic) {
                 viewport.setOrthographic(orthographic);
             }
             updateBackgroundColor();
             syncControlsFromSettings();
-            updateProjectionButtonText();
             rebuildNow();
         } catch (RuntimeException e) {
             Log.debug(e);
         }
+    }
+
+    /**
+     * 比较两个角度值是否一致.
+     *
+     * @param first 第一个值
+     * @param second 第二个值
+     * @return 是否在误差范围内相等
+     */
+    private static boolean approxEqual(double first, double second) {
+        return Math.abs(first - second) <= 1.0e-9;
     }
 
     // ------------------------------------------------------------------

@@ -116,8 +116,8 @@ public final class Gfv3DViewport extends StackPane {
     private volatile double[] pendingToolClick;
 
     // GeoGebra 3D 视图姿态 (角度/比例/投影), 由 <euclidianView3D> 设置应用
-    private double poseAngleA = -60.0;
-    private double poseAngleB = 20.0;
+    private volatile double poseAngleA = -60.0;
+    private volatile double poseAngleB = 20.0;
     private double poseScale = 50.0;
     private boolean poseOrthographic = true;
     private volatile double logicalWidth = 640.0;
@@ -798,6 +798,68 @@ public final class Gfv3DViewport extends StackPane {
         camera.setMinDistance(Math.max(0.2f, distance * 0.05f));
         camera.setMaxDistance(Math.max(120.0f, distance * 12.0f));
         updateOverlay();
+    }
+
+    /**
+     * 轻量设置视角旋转角并更新相机姿态, 不重建场景 (应在 FX 线程调用).
+     * <p>
+     * 非 FX 线程调用时转投 FX 事件队列; 更新后的姿态角会被后续
+     * {@link #resetCamera()} 与尺寸变化回调复用, 并与 {@link #applyGeoGebraViewSettings}
+     * 写入的姿态保持兼容.
+     *
+     * @param angleADeg 绕 Oz 旋转角 (度)
+     * @param angleBDeg 绕 xOy 倾斜角 (度)
+     */
+    public void setViewRotationAngles(double angleADeg, double angleBDeg) {
+        if (!Double.isFinite(angleADeg) || !Double.isFinite(angleBDeg)) {
+            return;
+        }
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> setViewRotationAngles(angleADeg, angleBDeg));
+            return;
+        }
+        poseAngleA = angleADeg;
+        poseAngleB = angleBDeg;
+        if (logicalWidth > 20.0 && logicalHeight > 20.0) {
+            posePendingForSize = false;
+            applyStoredPose(logicalWidth, logicalHeight);
+        } else {
+            // 逻辑尺寸尚未确定时延迟到尺寸回调再应用到相机
+            posePendingForSize = true;
+        }
+    }
+
+    /**
+     * @return 当前保存的绕 Oz 旋转角 (度)
+     */
+    public double getPoseAngleA() {
+        return poseAngleA;
+    }
+
+    /**
+     * @return 当前保存的绕 xOy 倾斜角 (度)
+     */
+    public double getPoseAngleB() {
+        return poseAngleB;
+    }
+
+    /**
+     * 将角度归一化到 [-180, 180) 区间, 供旋转动画循环使用.
+     *
+     * @param angleDeg 任意角度 (度)
+     * @return 归一化角度; 非有限值原样返回
+     */
+    public static double normalizeAngleDegrees(double angleDeg) {
+        if (!Double.isFinite(angleDeg)) {
+            return angleDeg;
+        }
+        double normalized = angleDeg % 360.0;
+        if (normalized < -180.0) {
+            normalized += 360.0;
+        } else if (normalized >= 180.0) {
+            normalized -= 360.0;
+        }
+        return normalized;
     }
 
     /**
