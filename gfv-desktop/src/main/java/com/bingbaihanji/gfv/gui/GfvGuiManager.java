@@ -1714,7 +1714,7 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void showWebpageExport() {
-        guiPlaceholder("feature.webpageExport");
+        com.bingbaihanji.gfv.gui.dialog.GfvWorksheetExportDialog.show(app, this);
     }
 
     @Override

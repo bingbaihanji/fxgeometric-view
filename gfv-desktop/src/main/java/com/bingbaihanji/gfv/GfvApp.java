@@ -139,6 +139,18 @@ public class GfvApp extends AppCommon implements AppDI {
         return guiManager == null ? 700 : guiManager.getPreferredWindowHeight();
     }
 
+    // 返回当前窗口宽度, 供网页导出等公共流程使用
+    @Override
+    public double getWidth() {
+        return getWindowWidth();
+    }
+
+    // 返回当前窗口高度, 供网页导出等公共流程使用
+    @Override
+    public double getHeight() {
+        return getWindowHeight();
+    }
+
     @Override
     public CommandDispatcher newCommandDispatcher(Kernel cmdKernel) {
         // 启用 3D 命令处理器工厂（Segment/Line/Plane/Sphere/Cube 等）

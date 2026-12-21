@@ -176,28 +176,22 @@ class GfvVirtualKeyboardLayoutTest {
 
     @Test
     void fxViewRendersWeightedButtonsAndHandlesBasicInput() throws Exception {
-        boolean startedHere = false;
+        boolean alreadyStarted = false;
         CountDownLatch startupLatch = new CountDownLatch(1);
         try {
             Platform.startup(startupLatch::countDown);
-            startedHere = true;
-        } catch (IllegalStateException alreadyStarted) {
-            startedHere = false;
+        } catch (IllegalStateException e) {
+            // 工具包已由同 JVM 内其他测试初始化
+            alreadyStarted = true;
         } catch (RuntimeException unavailable) {
             Assumptions.assumeTrue(false, "JavaFX toolkit unavailable: " + unavailable.getMessage());
             return;
         }
-        try {
-            if (startedHere && !startupLatch.await(10, TimeUnit.SECONDS)) {
-                Assumptions.assumeTrue(false, "JavaFX toolkit startup timed out");
-                return;
-            }
-            runFxAssertions();
-        } finally {
-            if (startedHere) {
-                Platform.exit();
-            }
+        if (!alreadyStarted && !startupLatch.await(10, TimeUnit.SECONDS)) {
+            Assumptions.assumeTrue(false, "JavaFX toolkit startup timed out");
+            return;
         }
+        runFxAssertions();
     }
 
     private void runFxAssertions() throws Exception {

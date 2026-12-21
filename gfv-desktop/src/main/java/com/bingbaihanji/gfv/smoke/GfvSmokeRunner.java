@@ -248,6 +248,8 @@ public final class GfvSmokeRunner {
             boolean imageOk = false;
             boolean thumbnailOk = false;
             boolean newWindowOk = false;
+            boolean worksheetOk = false;
+            boolean probXmlOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -322,9 +324,28 @@ public final class GfvSmokeRunner {
                     cp.firstStep();
                     cp.nextStep();
                     cp.lastStep();
+                    String cpHtml = com.bingbaihanji.geo.common.gui.view.consprotocol
+                            .ConstructionProtocolView.getHTML(null, app.getLocalization(),
+                                    app.getKernel(), cp.getColumns(), true);
+                    boolean cpBreakpointOk = false;
+                    if (cp.getData() != null && cp.getData().getRowCount() > 0) {
+                        var firstRow = cp.getData().getRow(0);
+                        var firstGeo = firstRow.getGeo();
+                        boolean oldBreak = firstGeo.isConsProtocolBreakpoint();
+                        firstGeo.setConsProtocolBreakpoint(!oldBreak);
+                        cp.update();
+                        boolean toggled = firstGeo.isConsProtocolBreakpoint() != oldBreak;
+                        firstGeo.setConsProtocolBreakpoint(oldBreak);
+                        cp.update();
+                        cpBreakpointOk = toggled;
+                    }
                     consprotOk = gui.showView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL)
                             && cp.getRowCount() > 0
-                            && gui.getConstructionProtocolView() == cp;
+                            && gui.getConstructionProtocolView() == cp
+                            && cpHtml != null && cpHtml.contains("<table")
+                            && cpBreakpointOk;
+                    System.out.println("GFV_SMOKE_CONSPROT_HTML ok=" + consprotOk
+                            + " htmlLen=" + (cpHtml == null ? 0 : cpHtml.length()));
                     File cpPng = new File(input.getAbsolutePath() + ".construction-protocol.png");
                     saveNodeSnapshot(cp.getNode(), cpPng);
                     System.out.println("GFV_SMOKE_CONSPROT_PNG " + cpPng.getAbsolutePath());
@@ -337,15 +358,27 @@ public final class GfvSmokeRunner {
                 if (cas != null) {
                     String casNumeric = cas.evaluateInput("2+3");
                     String casFactor = cas.evaluateInput("Factor[x^2-1]");
+                    String casAssign = cas.evaluateInput("a=1");
+                    String casDependent = cas.evaluateInput("a+1");
+                    String casRowRef = cas.evaluateInput("$1+2");
+                    com.bingbaihanji.geo.common.kernel.geos.GeoCasCell casCell =
+                            app.getKernel().getConstruction().getCasCell(2);
+                    boolean casTwinOk = casCell != null && casCell.hasTwinGeo();
+                    boolean casDependencyOk = casAssign != null && casDependent != null
+                            && "2".equals(casDependent.trim()) && casRowRef != null
+                            && "7".equals(casRowRef.trim()) && casTwinOk;
                     frame.getRoot().applyCss();
                     frame.getRoot().layout();
                     cas.applyCss();
                     cas.layout();
                     System.out.println("GFV_SMOKE_CAS_RESULTS " + casNumeric + " | " + casFactor);
-                    casOk = gui.showView(GfvApp.VIEW_CAS) && cas.getRowCount() >= 2
+                    System.out.println("GFV_SMOKE_CAS_DEPS dep=" + casDependent
+                            + " rowRef=" + casRowRef + " twin=" + casTwinOk);
+                    casOk = gui.showView(GfvApp.VIEW_CAS) && cas.getRowCount() >= 5
                             && casNumeric != null && casNumeric.trim().equals("5")
                             && casFactor != null && !casFactor.startsWith("Error")
-                            && !casFactor.equalsIgnoreCase("undefined");
+                            && !casFactor.equalsIgnoreCase("undefined")
+                            && casDependencyOk;
                     File casPng = new File(input.getAbsolutePath() + ".cas.png");
                     saveNodeSnapshot(cas, casPng);
                     System.out.println("GFV_SMOKE_CAS_PNG " + casPng.getAbsolutePath());
@@ -399,6 +432,14 @@ public final class GfvSmokeRunner {
                             com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings.Dist.NORMAL);
                     prob.setBoundsForTest(-1, 1);
                     boolean probExportOk = prob.exportToGraphicsView();
+                    com.bingbaihanji.geo.common.io.XMLStringBuilder probXml =
+                            new com.bingbaihanji.geo.common.io.XMLStringBuilder();
+                    com.bingbaihanji.gfv.gui.view.GfvProbabilityCalculatorXml.write(probXml,
+                            app.getSettings().getProbCalcSettings());
+                    String probXmlText = probXml.toString();
+                    probXmlOk = probXmlText.contains("<probabilityCalculator")
+                            && probXmlText.contains("<distribution")
+                            && probXmlText.contains("<interval");
                     frame.getRoot().applyCss();
                     frame.getRoot().layout();
                     prob.applyCss();
@@ -406,7 +447,8 @@ public final class GfvSmokeRunner {
                     prob.redrawPlot();
                     probOk = gui.showView(GfvApp.VIEW_PROBABILITY_CALCULATOR)
                             && Math.abs(intervalProb - 0.682689) < 0.002 && dragOk
-                            && tableOk && probStatsOk && probExportOk && discreteExportOk;
+                            && tableOk && probStatsOk && probExportOk && discreteExportOk
+                            && probXmlOk;
                     System.out.println("GFV_SMOKE_PROB_RESULT " + intervalProb + " | "
                             + prob.getResultText());
                     System.out.println("GFV_SMOKE_PROB_TABLE rows=" + tableRows + " sum="
@@ -414,7 +456,7 @@ public final class GfvSmokeRunner {
                     System.out.println("GFV_SMOKE_PROB_STATS p=" + statP + " z=" + statZ + " chiDf="
                             + chiDf + " chiStat=" + chiStat + " textLen=" + statText.length());
                     System.out.println("GFV_SMOKE_PROB_EXPORT ok=" + probExportOk
-                            + " discreteOk=" + discreteExportOk);
+                            + " discreteOk=" + discreteExportOk + " xml=" + probXmlOk);
                     File probPng = new File(input.getAbsolutePath() + ".probability.png");
                     saveNodeSnapshot(prob, probPng);
                     System.out.println("GFV_SMOKE_PROBABILITY_PNG " + probPng.getAbsolutePath());
@@ -521,6 +563,23 @@ public final class GfvSmokeRunner {
                 System.out.println("GFV_SMOKE_EXPORT png=" + expPng.length() + " svg="
                         + expSvg.length() + " pdf=" + expPdf.length() + " svgVector=" + svgVector
                         + " pdfVector=" + pdfVector);
+                try {
+                    File wsFile = new File(input.getAbsolutePath() + ".worksheet.html");
+                    boolean wsExported = com.bingbaihanji.gfv.export.GfvWorksheetExporter
+                            .exportHtml(app, wsFile, "Worksheet above", "Worksheet below");
+                    String wsText = Files.exists(wsFile.toPath())
+                            ? Files.readString(wsFile.toPath(),
+                                    java.nio.charset.StandardCharsets.UTF_8)
+                            : "";
+                    worksheetOk = wsExported && wsText.contains("deployggb.js")
+                            && wsText.contains("ggbBase64")
+                            && wsText.contains("Worksheet above")
+                            && wsText.contains("Worksheet below");
+                    System.out.println("GFV_SMOKE_WORKSHEET ok=" + worksheetOk
+                            + " bytes=" + wsFile.length());
+                } catch (Exception wsEx) {
+                    System.out.println("GFV_SMOKE_WORKSHEET_ERROR " + wsEx);
+                }
 
                 // 9) 鼠标绘制事件回归: 拖拽创建模式在按下时提前 release 事件, 不应再触发 NPE
                 try {
@@ -946,6 +1005,7 @@ public final class GfvSmokeRunner {
                     + " helpMenu=" + helpMenuOk + " image=" + imageOk + " thumb=" + thumbnailOk
                     + " newWindow=" + newWindowOk + " settings3d=" + settings3dOk
                     + " stl=" + stlOk + " tex=" + texOk
+                    + " worksheet=" + worksheetOk + " probXml=" + probXmlOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
@@ -954,7 +1014,7 @@ public final class GfvSmokeRunner {
                     && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
                     && export2dCompatOk && export3dCompatOk && exportTextOk
                     && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
-                    && newWindowOk && settings3dOk && stlOk && texOk;
+                    && newWindowOk && settings3dOk && stlOk && texOk && worksheetOk && probXmlOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

@@ -132,7 +132,7 @@ public class GfvMenuBar extends MenuBar {
         Menu export = menu("Export");
         export.getItems().addAll(
                 item("DrawingPadAsPicture", null, "menu-file-export", gui::showGraphicExport),
-                disabled("DynamicWorksheetAsWebpage"),
+                item("DynamicWorksheetAsWebpage", null, "menu-file-export", gui::showWebpageExport),
                 item("Download.3DPrint", null, null, gui::show3DStlExport),
                 new SeparatorMenuItem(),
                 item("DrawingPadAsPSTricks", null, null, gui::showPSTricksExport),

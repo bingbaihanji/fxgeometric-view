@@ -42,7 +42,7 @@ public class MathKeyboardFactory implements KeyboardModelFactory {
 	 * @param characterProvider character provider
 	 */
 	public MathKeyboardFactory(CharacterProvider characterProvider) {
-		charProvider = characterProvider;
+		this.charProvider = characterProvider;
 	}
 
 	@Override

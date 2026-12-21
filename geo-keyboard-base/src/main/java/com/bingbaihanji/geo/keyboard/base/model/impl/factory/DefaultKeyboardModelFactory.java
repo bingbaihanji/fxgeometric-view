@@ -40,7 +40,7 @@ public class DefaultKeyboardModelFactory implements KeyboardModelFactory {
 	 * @param characterProvider character provider
 	 */
 	public DefaultKeyboardModelFactory(CharacterProvider characterProvider) {
-		charProvider = characterProvider;
+		this.charProvider = characterProvider;
 	}
 
 	@Override

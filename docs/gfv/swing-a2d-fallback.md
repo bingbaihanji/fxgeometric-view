@@ -100,3 +100,13 @@
 - 持久化：`GfvApp`/`GfvGuiManager` 在界面 XML 中写出 `<probabilityCalculator>`（分布参数、区间与统计集合），加载文件后 `syncFromSettings()`/`syncFromCollection()` 同步视图与统计子页状态（含卡方网格维度修正）。
 - 测试与冒烟：新增 `GfvStatisticsHtmlRendererTest`；冒烟概率计算器段增加概率表格校验（二项分布 n=20 行数、概率和、高亮行数）、统计子页 Z 检验与卡方检验数值校验、离散与连续分布导出到绘图区校验。
 - 兜底复核：统计与卡方面板均为 JavaFX 控件，无新增 Swing/AWT 兜底项。
+
+## M7-B 状态（第四批）
+
+- CAS 单元格联动：`GfvCasView` 保持 JavaFX 节点并经内部 `CASView` 控制器复用公共 `CASInputHandler`，`GfvCasTable` 直接操作构造中的真实 `GeoCasCell` 行，支持依赖单元格与行引用（`$n`/`$`/`#n`）、行编辑/删除/重编号、输出公式渲染与 twin geo 绘图区显隐切换。
+- 构图协议增强：断点列与“仅显示断点”开关、TableView 拖拽重排（调用 `Construction.moveInConstructionList` 并处理约束失败）、HTML 导出/复制对话框（复用公共 `ConstructionProtocolView.getHTML`，可选绘图区 PNG 图片）。
+- 虚拟键盘完整布局：改用 `geo-keyboard-base` 键盘模型与 `KeyboardRowDefinitionProvider`/`LocalizedTemplateKeyProvider`，提供字母/数字/希腊/数学/函数/特殊符号完整布局、大小写切换与模板键，修复 `geo-keyboard-base` 工厂构造器字段自赋值缺陷。
+- 动态练习网页导出：新增 `GfvWorksheetExporter`/`GfvWorksheetExportDialog`，复用公共 `HTML5Export` 生成含 `ggbBase64` 的 HTML 页面，支持上方/下方说明文本与宽高参数；`GBufferedImageFx.getBase64()` 补齐 `data:image/png;base64,` 前缀；File > Export 启用 `DynamicWorksheetAsWebpage`。
+- 概率设置持久化收尾：新增 `GfvProbabilityCalculatorXml`，视图未创建时也能从 `ProbabilityCalculatorSettings` 写出完整 `<probabilityCalculator>`；视图修改分布/参数/累计/区间/统计集合时同步写回设置；`GfvStatisticsHtmlRenderer` 支持常见行内标签、上下标与数字实体。
+- 测试与冒烟：新增 `GfvCasCellTest`（6）、`GfvConstructionProtocolHtmlTest`（5）、`GfvVirtualKeyboardLayoutTest`（5）、`GfvWorksheetExporterTest`（11）、`GfvProbabilitySettingsXmlTest`（2）、`GBufferedImageFxTest`（1）并扩展 `GfvStatisticsHtmlRendererTest` 至 9 项；全量测试 116 项通过；标准 smoke 输出 `GFV_SMOKE_CONSPROT_HTML`、`GFV_SMOKE_CAS_DEPS`、`GFV_SMOKE_WORKSHEET`、`GFV_SMOKE_PROB_EXPORT ... xml=true` 与 `GFV_SMOKE_OK`。
+- 兜底复核：本批均为 JavaFX/纯 Java 实现，无新增 Swing/AWT 兜底项，FB 清单状态不变（FB-01/03/06/07/08 待大块 2 收敛）。

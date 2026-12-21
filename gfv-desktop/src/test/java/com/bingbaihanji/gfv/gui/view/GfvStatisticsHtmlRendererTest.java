@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -25,29 +24,17 @@ import javafx.scene.paint.Color;
  */
 class GfvStatisticsHtmlRendererTest {
 
-    // 是否由本测试类启动了 JavaFX 工具包
-    private static boolean fxStarted;
-
-    // 渲染节点测试前启动 JavaFX 工具包
+    // 渲染节点测试前启动 JavaFX 工具包, 工具包由同一 JVM 内后续测试复用
     @BeforeAll
     static void startJavaFxToolkit() {
         try {
             CountDownLatch latch = new CountDownLatch(1);
             Platform.startup(latch::countDown);
-            fxStarted = latch.await(10, TimeUnit.SECONDS);
+            latch.await(10, TimeUnit.SECONDS);
         } catch (IllegalStateException e) {
             // 工具包已初始化, 无需重复启动
-            fxStarted = true;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    // 测试结束后关闭由本测试类启动的 JavaFX 工具包
-    @AfterAll
-    static void stopJavaFxToolkit() {
-        if (fxStarted) {
-            Platform.exit();
         }
     }
 
