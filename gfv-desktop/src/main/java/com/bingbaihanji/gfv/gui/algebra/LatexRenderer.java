@@ -9,6 +9,7 @@ import com.bingbaihanji.geo.common.awt.GColor;
 import com.bingbaihanji.geo.common.awt.GFont;
 import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.geo.desktop.awt.AwtFactoryD;
 import com.bingbaihanji.gfv.GfvApp;
 import com.himamis.retex.renderer.desktop.FactoryProviderDesktop;
 import com.himamis.retex.renderer.desktop.graphics.Graphics2DD;
@@ -86,7 +87,14 @@ public final class LatexRenderer {
                     java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             Graphics2DD retexGraphics = new Graphics2DD(awtGraphics);
             HasForegroundColor foreground = () -> color;
-            icon.paintIcon(foreground, retexGraphics, 0, 0);
+            // retex desktop Graphics2DD 需要 desktop G* 形状, 绘制期间切换 AwtFactory 原型
+            AwtFactory previous = AwtFactory.getPrototype();
+            try {
+                AwtFactory.setPrototype(new AwtFactoryD());
+                icon.paintIcon(foreground, retexGraphics, 0, 0);
+            } finally {
+                AwtFactory.setPrototype(previous);
+            }
             awtGraphics.dispose();
             int[] pixels = buffered.getRGB(0, 0, width, height, null, 0, width);
             WritableImage fxImage = new WritableImage(width, height);

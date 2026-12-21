@@ -62,6 +62,7 @@ public class GfvMenuBar extends MenuBar {
     private CheckMenuItem constructionProtocolItem;
     private CheckMenuItem probabilityItem;
     private CheckMenuItem dataAnalysisItem;
+    private CheckMenuItem euclidian3DItem;
     private CheckMenuItem virtualKeyboardItem;
     private MenuItem newItem;
     private RadioMenuItem roundingSelection;
@@ -239,6 +240,9 @@ public class GfvMenuBar extends MenuBar {
         dataAnalysisItem = new CheckMenuItem(loc.getMenu("DataAnalysis"));
         dataAnalysisItem.setOnAction(e ->
                 gui.setShowView(dataAnalysisItem.isSelected(), App.VIEW_DATA_ANALYSIS));
+        euclidian3DItem = new CheckMenuItem(loc.getMenu("GraphicsView3D"));
+        euclidian3DItem.setOnAction(e ->
+                gui.setShowView(euclidian3DItem.isSelected(), App.VIEW_EUCLIDIAN3D));
         virtualKeyboardItem = new CheckMenuItem(loc.getMenu("VirtualKeyboard"));
         virtualKeyboardItem.setOnAction(e -> gui.setVirtualKeyboardVisible(virtualKeyboardItem.isSelected()));
 
@@ -254,7 +258,8 @@ public class GfvMenuBar extends MenuBar {
 
         view.getItems().addAll(
                 algebraViewItem, styleBarItem, inputBarItem, new SeparatorMenuItem(),
-                spreadsheetItem, casItem, constructionProtocolItem, probabilityItem, dataAnalysisItem,
+                euclidian3DItem, spreadsheetItem, casItem, constructionProtocolItem, probabilityItem,
+                dataAnalysisItem,
                 new SeparatorMenuItem(), virtualKeyboardItem, new SeparatorMenuItem(),
                 refresh, recompute, new SeparatorMenuItem(), layout);
         view.setOnShowing(e -> syncViewChecks());
@@ -411,6 +416,9 @@ public class GfvMenuBar extends MenuBar {
         }
         if (dataAnalysisItem != null) {
             dataAnalysisItem.setSelected(gui.showView(App.VIEW_DATA_ANALYSIS));
+        }
+        if (euclidian3DItem != null) {
+            euclidian3DItem.setSelected(gui.showView(App.VIEW_EUCLIDIAN3D));
         }
         if (virtualKeyboardItem != null) {
             virtualKeyboardItem.setSelected(gui.isVirtualKeyboardVisible());

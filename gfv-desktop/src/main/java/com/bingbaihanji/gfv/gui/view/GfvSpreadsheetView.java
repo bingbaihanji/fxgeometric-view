@@ -119,7 +119,8 @@ public final class GfvSpreadsheetView extends VBox {
             column.setPrefWidth(92);
             column.setCellValueFactory(data -> {
                 SpreadsheetRow row = data.getValue();
-                Object value = row == null ? null : model.getValueAt(row.index(), colIndex);
+                // 文件加载/清空构造期间单元格模型尺寸可能瞬时为 0, 这里安全取值
+                Object value = row == null ? null : safeValueAt(model, row.index(), colIndex);
                 return new ReadOnlyObjectWrapper<>(value instanceof GeoElement ? (GeoElement) value : null);
             });
             column.setCellFactory(
@@ -243,8 +244,25 @@ public final class GfvSpreadsheetView extends VBox {
         if (row < 0 || column < 0) {
             return null;
         }
-        Object value = model.getValueAt(row, column);
+        Object value = safeValueAt(model, row, column);
         return value instanceof GeoElement ? (GeoElement) value : null;
+    }
+
+    /**
+     * 安全读取表格模型单元格值 (模型尺寸变更期间越界返回 null).
+     *
+     * @param model 表格模型
+     * @param row 行
+     * @param column 列
+     * @return 单元格值, 不可用时返回 null
+     */
+    private static Object safeValueAt(com.bingbaihanji.geo.common.main.SpreadsheetTableModel model,
+            int row, int column) {
+        try {
+            return model.getValueAt(row, column);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public static String formatCell(GeoElement geo) {

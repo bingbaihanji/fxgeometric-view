@@ -12,6 +12,8 @@ import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.euclidian.EuclidianController;
 import com.bingbaihanji.geo.common.euclidian.EuclidianView;
 import com.bingbaihanji.geo.common.gui.Layout;
+import com.bingbaihanji.geo.common.jre.kernel.commands.CommandDispatcher3DJre;
+import com.bingbaihanji.geo.common.io.XMLStringBuilder;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraView;
 import com.bingbaihanji.geo.common.jre.headless.AppCommon;
 import com.bingbaihanji.geo.common.jre.headless.AppDI;
@@ -21,12 +23,16 @@ import com.bingbaihanji.geo.common.jre.headless.Utf8Control;
 import com.bingbaihanji.geo.common.jre.io.MyXMLioJre;
 import com.bingbaihanji.geo.common.kernel.Construction;
 import com.bingbaihanji.geo.common.kernel.Kernel;
+import com.bingbaihanji.geo.common.kernel.commands.CommandDispatcher;
 import com.bingbaihanji.geo.common.main.App;
+import com.bingbaihanji.geo.common.main.AppCompanion;
 import com.bingbaihanji.geo.common.main.DialogManager;
 import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
 import com.bingbaihanji.geo.common.main.GuiManagerInterface;
 import com.bingbaihanji.geo.common.plugin.GgbAPI;
 import com.bingbaihanji.geo.common.plugin.ScriptManager;
+import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
+import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
 import com.bingbaihanji.geo.common.ownership.GlobalScope;
@@ -129,6 +135,34 @@ public class GfvApp extends AppCommon implements AppDI {
     @Override
     protected int getWindowHeight() {
         return guiManager == null ? 700 : guiManager.getPreferredWindowHeight();
+    }
+
+    @Override
+    public CommandDispatcher newCommandDispatcher(Kernel cmdKernel) {
+        // 启用 3D 命令处理器工厂（Segment/Line/Plane/Sphere/Cube 等）
+        return new CommandDispatcher3DJre(cmdKernel);
+    }
+
+    @Override
+    protected AppCompanion newAppCompanion() {
+        return new GfvApp3DCompanion(this);
+    }
+
+    @Override
+    public boolean is3D() {
+        // GFV 使用 Kernel3D 以支持 3D 对象与命令
+        return true;
+    }
+
+    @Override
+    public void getCompleteUserInterfaceXML(boolean asPreference, XMLStringBuilder sb) {
+        // 保存 2D 视图与布局设置
+        super.getCompleteUserInterfaceXML(asPreference, sb);
+        // 保存 3D 视图设置, 由 MyXMLHandler3D 读取
+        EuclidianSettings settings = getSettings().getEuclidian(-1);
+        if (settings instanceof EuclidianSettings3D settings3D) {
+            settings3D.getXML(sb, asPreference);
+        }
     }
 
     private static LocalizationCommon createLocalization() {

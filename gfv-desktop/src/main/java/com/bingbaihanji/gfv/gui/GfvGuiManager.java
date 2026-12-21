@@ -20,6 +20,7 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.OptionType;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.GfvFrame;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
@@ -74,6 +75,7 @@ public class GfvGuiManager extends GuiManager {
     private GfvProbabilityCalculatorView probabilityView;
     private GfvDataAnalysisView dataAnalysisView;
     private GfvVirtualKeyboard virtualKeyboard;
+    private GfvEuclidian3DView euclidian3DView;
     private String toolbarDefinition;
     private final LinkedList<File> recentFiles = new LinkedList<>();
     private final List<GfvPropertiesDialog> propertyDialogs = new ArrayList<>();
@@ -216,6 +218,7 @@ public class GfvGuiManager extends GuiManager {
             case GfvApp.VIEW_CONSTRUCTION_PROTOCOL -> layout.isExtraViewShowing(viewID);
             case GfvApp.VIEW_PROBABILITY_CALCULATOR -> layout.isExtraViewShowing(viewID);
             case GfvApp.VIEW_DATA_ANALYSIS -> layout.isExtraViewShowing(viewID);
+            case GfvApp.VIEW_EUCLIDIAN3D -> layout.isExtraViewShowing(viewID);
             default -> false;
         };
     }
@@ -267,6 +270,12 @@ public class GfvGuiManager extends GuiManager {
             } else {
                 detachDataAnalysisView();
             }
+        } else if (viewId == GfvApp.VIEW_EUCLIDIAN3D) {
+            if (visible) {
+                attachEuclidian3DView();
+            } else {
+                detachEuclidian3DView();
+            }
         }
         updateMenubar();
     }
@@ -289,6 +298,10 @@ public class GfvGuiManager extends GuiManager {
 
     public GfvDataAnalysisView getGfvDataAnalysisView() {
         return dataAnalysisView;
+    }
+
+    public GfvEuclidian3DView getGfvEuclidian3DView() {
+        return euclidian3DView;
     }
 
     public GfvVirtualKeyboard getVirtualKeyboard() {
@@ -1161,6 +1174,9 @@ public class GfvGuiManager extends GuiManager {
         if (virtualKeyboard != null) {
             virtualKeyboard.setLabels();
         }
+        if (euclidian3DView != null) {
+            euclidian3DView.setLabels();
+        }
         if (layout != null) {
             layout.setExtraViewTitle(GfvApp.VIEW_SPREADSHEET, extraViewTitle(GfvApp.VIEW_SPREADSHEET));
             layout.setExtraViewTitle(GfvApp.VIEW_CAS, extraViewTitle(GfvApp.VIEW_CAS));
@@ -1170,6 +1186,8 @@ public class GfvGuiManager extends GuiManager {
                     extraViewTitle(GfvApp.VIEW_PROBABILITY_CALCULATOR));
             layout.setExtraViewTitle(GfvApp.VIEW_DATA_ANALYSIS,
                     extraViewTitle(GfvApp.VIEW_DATA_ANALYSIS));
+            layout.setExtraViewTitle(GfvApp.VIEW_EUCLIDIAN3D,
+                    extraViewTitle(GfvApp.VIEW_EUCLIDIAN3D));
         }
     }
 
@@ -1186,6 +1204,7 @@ public class GfvGuiManager extends GuiManager {
             case GfvApp.VIEW_CONSTRUCTION_PROTOCOL -> app.getLocalization().getMenu("ConstructionProtocol");
             case GfvApp.VIEW_PROBABILITY_CALCULATOR -> app.getLocalization().getMenu("ProbabilityCalculator");
             case GfvApp.VIEW_DATA_ANALYSIS -> app.getLocalization().getMenu("DataAnalysis");
+            case GfvApp.VIEW_EUCLIDIAN3D -> app.getLocalization().getMenu("GraphicsView3D");
             default -> "";
         };
     }
@@ -1450,6 +1469,30 @@ public class GfvGuiManager extends GuiManager {
     public void detachDataAnalysisView() {
         if (layout != null) {
             layout.hideExtraView(GfvApp.VIEW_DATA_ANALYSIS);
+        }
+    }
+
+    /**
+     * 显示 3D 绘图区 (懒创建, 复用 ZONEM OpenGL 视口).
+     */
+    public void attachEuclidian3DView() {
+        if (euclidian3DView == null) {
+            euclidian3DView = new GfvEuclidian3DView(app);
+        } else {
+            euclidian3DView.setLabels();
+            euclidian3DView.rebuildNow();
+        }
+        layout.showExtraView(GfvApp.VIEW_EUCLIDIAN3D,
+                extraViewTitle(GfvApp.VIEW_EUCLIDIAN3D), euclidian3DView);
+        layout.updateVisibility();
+    }
+
+    /**
+     * 隐藏 3D 绘图区.
+     */
+    public void detachEuclidian3DView() {
+        if (layout != null) {
+            layout.hideExtraView(GfvApp.VIEW_EUCLIDIAN3D);
         }
     }
 

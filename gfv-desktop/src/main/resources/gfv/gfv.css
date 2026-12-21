@@ -575,3 +575,22 @@
 .gfv-vk-action {
     -fx-background-color: #e8eef8;
 }
+
+.gfv-3d-toolbar {
+    -fx-background-color: #f5f5f5;
+    -fx-border-color: #d6d6d6;
+    -fx-border-width: 0 0 1 0;
+}
+
+.gfv-3d-toolbar .button, .gfv-3d-toolbar .toggle-button {
+    -fx-font-size: 12px;
+    -fx-padding: 2 6 2 6;
+}
+
+.gfv-3d-toolbar .check-box {
+    -fx-font-size: 12px;
+}
+
+.gfv-3d-viewport {
+    -fx-background-color: #ffffff;
+}

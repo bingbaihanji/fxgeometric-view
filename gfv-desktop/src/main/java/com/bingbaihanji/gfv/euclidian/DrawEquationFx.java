@@ -10,6 +10,7 @@ import com.bingbaihanji.geo.common.awt.GGraphics2D;
 import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoElementND;
 import com.bingbaihanji.geo.common.main.App;
+import com.bingbaihanji.geo.desktop.awt.AwtFactoryD;
 import com.bingbaihanji.geo.javafx.awt.MyImageFx;
 import com.himamis.retex.renderer.desktop.FactoryProviderDesktop;
 import com.himamis.retex.renderer.desktop.graphics.Graphics2DD;
@@ -81,7 +82,14 @@ public class DrawEquationFx extends DrawEquation {
                     return fgColor;
                 }
             };
-            icon.paintIcon(foreground, retexGraphics, 0, 0);
+            // retex desktop Graphics2DD 需要 desktop G* 形状, 绘制期间切换 AwtFactory 原型
+            AwtFactory previous = AwtFactory.getPrototype();
+            try {
+                AwtFactory.setPrototype(new AwtFactoryD());
+                icon.paintIcon(foreground, retexGraphics, 0, 0);
+            } finally {
+                AwtFactory.setPrototype(previous);
+            }
             awtGraphics.dispose();
             g2.drawImage(new MyImageFx(toFxImage(image)), x, y);
         }

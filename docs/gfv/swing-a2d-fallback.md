@@ -50,3 +50,10 @@
   - 脚本 `GfvScriptManager`/`GfvCallJavaScript`/`GfvGeoGebraGlobal`/`GfvApiDelegate`（Rhino 1.8.1，沙箱 ClassShutter 白名单，`ggbApplet` 复用 `GgbAPIHeadless`，接入 `GeoScriptRunner`；GgbAPI PNG 导出调用导出服务）；
   - 导出 `GfvExportService`/`GfvExportDialog`：PNG 为 JavaFX Canvas 快照经 AWT/ImageIO 编码（FB-03）；SVG（嵌入 PNG `<image>`）与 PDF（iText 5 嵌入 PNG）首期均为位图包装简化，不是矢量导出/不可选中文字，后续替换。
 - M4 简化项（后续补齐）：表格未接入新版 `Spreadsheet` 核心的单元格编辑 MathField、剪贴板/区域填充/样式栏；构图协议未实现拖拽排序、断点勾选和导出 HTML；CAS 视图未与 `GeoCasCell`/绘图/依赖单元格联动；概率计算器未移植概率表格、统计子页、可拖拽区间控制点与导出到绘图区；数据分析未移植统计检验/回归/分布拟合；虚拟键盘为常用键位简版；SVG/PDF 为位图包装。
+
+## M5 状态
+
+- 3D 绘图区未新增 Swing/AWT UI 兜底：渲染后端接入 ZONEM（`zonem-api`/`zonem-foundation`/`zonem-core`/`zonem-draw-opengl` + `openglfx-lwjgl` 的 JavaFX `GLCanvas`，OpenGL 3.3 Core / LWJGL），复用 `OpenGlRenderer`、`ArcballCamera` 与 `RenderFrame`/`RenderItem`/`RenderMeshData` 渲染契约；`Gfv3DViewport` 将 GeoGebra 3D 几何打包为 16 float 标准顶点与点/线/三角形网格批次，标签使用 JavaFX `Canvas` 覆盖层投影绘制。
+- 内核复用 `geo-common` 的 `Kernel3D`/`GeoFactory3D`/`CommandDispatcher3DJre` 与 3D 对象（`GeoPoint3D`/`GeoSegment3D`/`GeoLine3D`/`GeoRay3D`/`GeoVector3D`/`GeoPolyLine3D`/`GeoPolygon3D`/`GeoPolyhedron`/`GeoPlane3D`/`GeoQuadric3D`/`GeoQuadric3DPart`/`GeoConic3D` 等）；`GfvApp3DCompanion` 与 `GfvApp.getCompleteUserInterfaceXML` 负责 `<euclidianView3D>` 设置读写。
+- 复用既有兜底项：FB-01（代数区/3D 公式仍经 retex AWT 离屏渲染，绘制期间临时切换 `AwtFactoryD` 原型以避免 `Graphics2DD` 对桌面形状的强转失败）；FB-03（3D 截图读取 `renderer.readPixels()` 后用 ImageIO 写 PNG，仅测试/截图路径）。FB-05 打印、FB-08 MathField 状态不变。
+- M5 简化项（后续补齐）：3D 线宽固定 1px（未实现粗线/线型/虚线）；3D 工具条仅提供“3D 点”落点工具与复位/投影/坐标轴/网格/xOy 平面开关，其余 3D 对象通过输入栏命令或代数区创建；未移植 `EuclidianView3D`/`EuclidianView3D` 的 JOGL 绘制管线、3D 风格栏、剪裁立方体、斜投影/立体眼镜/AR、3D 设置完整面板与 3D 导出（STL/COLLADA/PSTricks/网页导出）；平面视图（`EuclidianViewForPlane`）未移植；`GeoConic3D` 仅绘制圆/椭圆，双曲线/抛物线、隐式曲线/曲面、参数曲面/三角网格、文本与角度等暂未绘制；3D 标签为覆盖层简化样式；鼠标仅支持左键拖拽旋转、右键/中键/Shift+左键平移、滚轮缩放、点击 GPU 拾取，暂无惯性/键盘快捷键/悬停预览；辅助对象（多面体棱/面/顶点）不显示标签。

@@ -44,6 +44,19 @@ public abstract class AwtFactory {
 	}
 
 	/**
+	 * Replace the global AWT factory prototype. Used temporarily by transition
+	 * code that must paint with desktop implementations.
+	 *
+	 * @param p
+	 *            new prototype, may be null to reset
+	 */
+	public static void setPrototype(AwtFactory p) {
+		synchronized (lock) {
+			prototype = p;
+		}
+	}
+
+	/**
 	 * @return a new affine transform
 	 */
 	public abstract GAffineTransform newAffineTransform();

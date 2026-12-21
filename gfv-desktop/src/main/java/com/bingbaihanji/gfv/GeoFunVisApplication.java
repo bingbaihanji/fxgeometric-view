@@ -243,6 +243,10 @@ public class GeoFunVisApplication extends Application {
             boolean exportOk = false;
             boolean drawOk = false;
             boolean viewLangOk = false;
+            boolean view3dOk = false;
+            boolean pick3dOk = false;
+            boolean save3dOk = false;
+            boolean reload3dOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -466,6 +470,7 @@ public class GeoFunVisApplication extends Application {
                 gui.setShowView(true, GfvApp.VIEW_CAS);
                 gui.setShowView(true, GfvApp.VIEW_PROBABILITY_CALCULATOR);
                 gui.setShowView(true, GfvApp.VIEW_DATA_ANALYSIS);
+                gui.setShowView(true, GfvApp.VIEW_EUCLIDIAN3D);
                 app.setLanguage("zh-CN");
                 frame.getRoot().applyCss();
                 frame.getRoot().layout();
@@ -476,11 +481,89 @@ public class GeoFunVisApplication extends Application {
                         && "概率计算器".equals(gui.getGfvLayout()
                                 .getExtraViewTitle(GfvApp.VIEW_PROBABILITY_CALCULATOR))
                         && "数据分析".equals(gui.getGfvLayout().getExtraViewTitle(GfvApp.VIEW_DATA_ANALYSIS))
+                        && "3D绘图区".equals(gui.getGfvLayout()
+                                .getExtraViewTitle(GfvApp.VIEW_EUCLIDIAN3D))
                         && "就绪".equals(gui.getGfvLayout().getStatusLabel().getText());
                 File i18nPng = new File(input.getAbsolutePath() + ".i18n-window.png");
                 saveSceneSnapshot(frame.getScene(), i18nPng);
                 System.out.println("GFV_SMOKE_I18N_PNG " + i18nPng.getAbsolutePath());
                 app.setLanguage("en");
+
+                // 11) M5 3D 绘图区: ZONEM OpenGL 渲染、3D 对象、GPU 拾取、截图与 3D .ggb 往返
+                gui.setShowView(true, GfvApp.VIEW_EUCLIDIAN3D);
+                frame.getRoot().applyCss();
+                frame.getRoot().layout();
+                com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView view3d =
+                        gui.getGfvEuclidian3DView();
+                com.bingbaihanji.gfv.euclidian3d.Gfv3DViewport vp3d =
+                        view3d == null ? null : view3d.getViewport();
+                if (view3d != null && vp3d != null) {
+                    String[] cmds3d = {
+                        "P3=(0,0,0)", "Q3=(1,0.5,0)", "R3=(1,1,0)", "cube3=Cube(P3,Q3,R3)",
+                        "sph3=Sphere((3,0,2),1)", "seg3=Segment((0,0,0),(2,2,2))",
+                        "cir3=Circle((0,0,0),1.5)"
+                    };
+                    for (String c : cmds3d) {
+                        try {
+                            app.getKernel().getAlgebraProcessor().processAlgebraCommand(c, false);
+                        } catch (Throwable t) {
+                            t.printStackTrace();
+                        }
+                    }
+                    frame.getRoot().applyCss();
+                    frame.getRoot().layout();
+                    view3d.rebuildNow();
+                    boolean firstFrame3d = vp3d.waitForFirstFrame(5000);
+                    File png3d = new File(input.getAbsolutePath() + ".3d.png");
+                    boolean captured3d = vp3d.captureToPng(png3d, 5000);
+                    int nonBg3d = countNonBackgroundPixels(png3d);
+                    System.out.println("GFV_SMOKE_3D first=" + firstFrame3d + " frames="
+                            + vp3d.getFrameCount() + " objects=" + view3d.getSnapshotObjectCount()
+                            + " labels=" + view3d.getLabelCount() + " pickable="
+                            + view3d.getPickableCount() + " uploaded=" + vp3d.getRenderedObjectCount()
+                            + " drawCalls=" + vp3d.getLastDrawCalls() + " glFailures="
+                            + vp3d.getGlFailureCount() + " pngNonBg=" + nonBg3d);
+                    view3dOk = firstFrame3d && captured3d && nonBg3d > 1000
+                            && view3d.getSnapshotObjectCount() >= 5 && view3d.getLabelCount() > 0
+                            && vp3d.getFrameCount() > 0 && vp3d.getRenderedObjectCount() > 0
+                            && vp3d.getLastDrawCalls() > 0 && vp3d.getGlFailureCount() == 0
+                            && gui.showView(GfvApp.VIEW_EUCLIDIAN3D);
+                    // GPU 拾取球面中心投影点
+                    double[] pickScreen3d = vp3d.requestPickAtGeoPoint(3, 0, 2);
+                    boolean picked3d = vp3d.awaitPick(4000);
+                    int pickId3d = vp3d.getLastPickId();
+                    String pickedLabel3d = view3d.getGeoLabelForPickId(pickId3d);
+                    System.out.println("GFV_SMOKE_3D_PICK screen="
+                            + (pickScreen3d == null ? "null" : pickScreen3d[0] + "," + pickScreen3d[1])
+                            + " picked=" + picked3d + " id=" + pickId3d + " label="
+                            + pickedLabel3d);
+                    pick3dOk = picked3d && pickId3d > 0 && "sph3".equals(pickedLabel3d);
+                    // 3D 保存与 XML 校验
+                    File out3d = new File(input.getAbsolutePath() + ".3d.roundtrip.ggb");
+                    boolean saved3d = app.saveFile(out3d);
+                    boolean xml3d = zipFileContains(out3d, "geogebra.xml", "euclidianView3D")
+                            && zipFileContains(out3d, "geogebra.xml", "point3d");
+                    save3dOk = saved3d && xml3d && out3d.length() > 0;
+                    // 重载 3D 文件
+                    boolean reloaded3d = app.loadFile(out3d);
+                    gui.updateGUIafterLoadFile(reloaded3d, false);
+                    frame.getRoot().applyCss();
+                    frame.getRoot().layout();
+                    view3d.rebuildNow();
+                    boolean reloadedSph = app.getKernel().lookupLabel("sph3") != null;
+                    // 强制渲染一帧重载后的场景快照, 并验证 GL 网格已上传
+                    File png3dReload = new File(input.getAbsolutePath() + ".3d-reload.png");
+                    boolean reloadCaptured = vp3d.captureToPng(png3dReload, 5000);
+                    reload3dOk = reloaded3d && reloadedSph && reloadCaptured
+                            && view3d.getSnapshotObjectCount() >= 5
+                            && vp3d.getRenderedObjectCount() > 0;
+                    System.out.println("GFV_SMOKE_3D_FILE saved=" + saved3d + " xml=" + xml3d
+                            + " reloaded=" + reloaded3d + " sph=" + reloadedSph
+                            + " snapshotObj=" + view3d.getSnapshotObjectCount());
+                    File png3dFinal = new File(input.getAbsolutePath() + ".3d-window.png");
+                    saveSceneSnapshot(frame.getScene(), png3dFinal);
+                    System.out.println("GFV_SMOKE_3D_PNG " + png3dFinal.getAbsolutePath());
+                }
             } catch (Throwable t) {
                 t.printStackTrace();
             }
@@ -496,12 +579,14 @@ public class GeoFunVisApplication extends Application {
                     + " prob=" + probOk + " stats=" + statsOk + " script=" + scriptOk
                     + " keyboard=" + keyboardOk + " export=" + exportOk + " draw=" + drawOk
                     + " viewLang=" + viewLangOk + " slider=" + sliderOk + " help=" + helpOk
+                    + " view3d=" + view3dOk + " pick3d=" + pick3dOk + " save3d=" + save3dOk
+                    + " reload3d=" + reload3dOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
                     && languageOk && prefsOk && sheetOk && consprotOk && casOk && probOk
                     && statsOk && scriptOk && keyboardOk && exportOk && drawOk && viewLangOk
-                    && sliderOk && helpOk;
+                    && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });
@@ -535,6 +620,55 @@ public class GeoFunVisApplication extends Application {
         }
         WritableImage fxImage = scene.snapshot(null);
         writePng(fxImage, out);
+    }
+
+    private static int countNonBackgroundPixels(File png) {
+        if (png == null || !png.exists()) {
+            return 0;
+        }
+        try {
+            BufferedImage img = ImageIO.read(png);
+            if (img == null || img.getWidth() <= 2 || img.getHeight() <= 2) {
+                return 0;
+            }
+            int bg = img.getRGB(2, 2) & 0xFFFFFF;
+            int br = (bg >> 16) & 0xFF;
+            int bgc = (bg >> 8) & 0xFF;
+            int bb = bg & 0xFF;
+            int count = 0;
+            for (int y = 0; y < img.getHeight(); y++) {
+                for (int x = 0; x < img.getWidth(); x++) {
+                    int c = img.getRGB(x, y);
+                    int dr = Math.abs(((c >> 16) & 0xFF) - br);
+                    int dg = Math.abs(((c >> 8) & 0xFF) - bgc);
+                    int db = Math.abs((c & 0xFF) - bb);
+                    if (dr + dg + db > 30) {
+                        count++;
+                    }
+                }
+            }
+            return count;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private static boolean zipFileContains(File zipFile, String entryName, String needle) {
+        if (zipFile == null || !zipFile.exists()) {
+            return false;
+        }
+        try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(zipFile)) {
+            java.util.zip.ZipEntry entry = zf.getEntry(entryName);
+            if (entry == null) {
+                return false;
+            }
+            try (java.io.InputStream is = zf.getInputStream(entry)) {
+                String content = new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                return content.contains(needle);
+            }
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private static void writePng(WritableImage fxImage, File out) throws Exception {

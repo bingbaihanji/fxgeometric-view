@@ -1,0 +1,455 @@
+package com.bingbaihanji.gfv.euclidian3d;
+
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.kernel.View;
+import com.bingbaihanji.geo.common.kernel.ModeSetter;
+import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
+import com.bingbaihanji.geo.common.kernel.geos.GProperty;
+import com.bingbaihanji.geo.common.kernel.kernelND.GeoElementND;
+import com.bingbaihanji.geo.common.main.App;
+import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
+import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
+import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
+
+import javafx.application.Platform;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Separator;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
+
+/**
+ * GFV 3D 绘图区视图: 工具条 + ZONEM OpenGL 视口 + 标签覆盖层.
+ * <p>
+ * 通过公共 {@link View} 接口注册到 Kernel, 接收 3D 对象更新并重建场景快照;
+ * 支持 3D 点落点工具、相机复位/正交切换、坐标轴/网格/平面显示开关与 GPU 拾取选中.
+ */
+public class GfvEuclidian3DView extends BorderPane implements View {
+
+    private final GfvApp app;
+    private final Gfv3DViewport viewport = new Gfv3DViewport();
+
+    private final FlowPane toolBar = new FlowPane();
+    private final ToggleButton pointToolButton = new ToggleButton();
+    private final Button resetButton = new Button();
+    private final ToggleButton projectionButton = new ToggleButton();
+    private final CheckBox axesCheck = new CheckBox();
+    private final CheckBox gridCheck = new CheckBox();
+    private final CheckBox planeCheck = new CheckBox();
+
+    private final AtomicBoolean rebuildScheduled = new AtomicBoolean();
+    private volatile Gfv3DSceneSnapshot lastSnapshot;
+    private volatile boolean updatingControls;
+    private boolean detached;
+
+    /**
+     * 构造 3D 绘图区视图.
+     *
+     * @param app 应用对象
+     */
+    public GfvEuclidian3DView(GfvApp app) {
+        this.app = app;
+        getStyleClass().add("gfv-3d-view");
+        setMinSize(160, 120);
+
+        setupToolBar();
+        setTop(toolBar);
+        setCenter(viewport);
+
+        viewport.setOnPickResult(this::handlePickResult);
+        viewport.setOnGroundClick(this::createPointOnGround);
+        app.getKernel().attach(this);
+        app.getSelectionManager().addSelectionListener((geo, addToSelection) -> markDirty());
+
+        setLabels();
+        syncControlsFromSettings();
+        updateBackgroundColor();
+        rebuildNow();
+    }
+
+    /**
+     * 构建顶部工具条.
+     */
+    private void setupToolBar() {
+        toolBar.setAlignment(Pos.CENTER_LEFT);
+        toolBar.setHgap(4);
+        toolBar.setVgap(3);
+        toolBar.setPadding(new Insets(3, 6, 3, 6));
+        toolBar.getStyleClass().add("gfv-3d-toolbar");
+
+        pointToolButton.setOnAction(e -> {
+            viewport.setPointToolActive(pointToolButton.isSelected());
+            setLabels();
+        });
+        resetButton.setOnAction(e -> viewport.resetCamera());
+        projectionButton.setOnAction(e -> {
+            viewport.setOrthographic(projectionButton.isSelected());
+            updateProjectionButtonText();
+        });
+        axesCheck.setOnAction(e -> applySettingsChange(
+                () -> updateAxesVisibility(axesCheck.isSelected())));
+        gridCheck.setOnAction(e -> applySettingsChange(
+                () -> settings3D().setShowGridSetting(gridCheck.isSelected())));
+        planeCheck.setOnAction(e -> applySettingsChange(
+                () -> settings3D().setShowPlate(planeCheck.isSelected())));
+
+        toolBar.getChildren().addAll(pointToolButton, resetButton, projectionButton,
+                new Separator(), axesCheck, gridCheck, planeCheck);
+    }
+
+    /**
+     * 执行设置修改并刷新界面与场景.
+     *
+     * @param change 设置修改动作
+     */
+    private void applySettingsChange(Runnable change) {
+        if (updatingControls) {
+            return;
+        }
+        change.run();
+        updateProjectionButtonText();
+        rebuildNow();
+        app.setUnsaved();
+    }
+
+    /**
+     * 设置所有坐标轴可见性.
+     *
+     * @param visible 是否可见
+     */
+    private void updateAxesVisibility(boolean visible) {
+        EuclidianSettings3D settings = settings3D();
+        settings.setShowAxis(0, visible);
+        settings.setShowAxis(1, visible);
+        settings.setShowAxis(2, visible);
+    }
+
+    /**
+     * 获取 3D 设置对象.
+     *
+     * @return 3D 设置
+     */
+    private EuclidianSettings3D settings3D() {
+        EuclidianSettings settings = app.getSettings().getEuclidian(-1);
+        if (settings instanceof EuclidianSettings3D settings3D) {
+            return settings3D;
+        }
+        return null;
+    }
+
+    /**
+     * 从 3D 设置同步工具条控件状态.
+     */
+    private void syncControlsFromSettings() {
+        EuclidianSettings3D settings = settings3D();
+        if (settings == null) {
+            return;
+        }
+        updatingControls = true;
+        try {
+            boolean axes = settings.getShowAxis(0) || settings.getShowAxis(1)
+                    || settings.getShowAxis(2);
+            axesCheck.setSelected(axes);
+            gridCheck.setSelected(settings.getShowGrid());
+            planeCheck.setSelected(settings.getShowPlate());
+            projectionButton.setSelected(viewport.isOrthographic());
+        } finally {
+            updatingControls = false;
+        }
+    }
+
+    /**
+     * 应用本地化文案.
+     */
+    public void setLabels() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::setLabels);
+            return;
+        }
+        pointToolButton.setText(I18nUtil.getString("view3d.pointTool"));
+        pointToolButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.pointTool.tip")));
+        resetButton.setText(I18nUtil.getString("view3d.reset"));
+        resetButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.reset.tip")));
+        axesCheck.setText(I18nUtil.getString("view3d.axes"));
+        gridCheck.setText(I18nUtil.getString("view3d.grid"));
+        planeCheck.setText(I18nUtil.getString("view3d.plane"));
+        updateProjectionButtonText();
+    }
+
+    /**
+     * 更新投影切换按钮文本.
+     */
+    private void updateProjectionButtonText() {
+        String key = projectionButton.isSelected()
+                ? "view3d.projection.orthographic" : "view3d.projection.perspective";
+        projectionButton.setText(I18nUtil.getString(key));
+        projectionButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.projection.tip")));
+    }
+
+    /**
+     * 更新视口背景色.
+     */
+    private void updateBackgroundColor() {
+        EuclidianSettings3D settings = settings3D();
+        GColor bg = settings == null ? null : settings.getBackground();
+        if (bg != null) {
+            viewport.setBackgroundColor(bg.getRed(), bg.getGreen(), bg.getBlue());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 场景重建
+    // ------------------------------------------------------------------
+
+    /**
+     * 标记场景需要重建 (合并多次通知).
+     */
+    private void markDirty() {
+        if (detached) {
+            return;
+        }
+        if (!rebuildScheduled.compareAndSet(false, true)) {
+            return;
+        }
+        Platform.runLater(() -> {
+            rebuildScheduled.set(false);
+            if (!detached) {
+                rebuildNow();
+            }
+        });
+    }
+
+    /**
+     * 立即重建场景快照并提交给视口 (FX 线程调用).
+     */
+    public void rebuildNow() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::rebuildNow);
+            return;
+        }
+        if (detached) {
+            return;
+        }
+        try {
+            updateBackgroundColor();
+            syncControlsFromSettings();
+            Set<GeoElement> selected = new LinkedHashSet<>(
+                    app.getSelectionManager().getSelectedGeos());
+            Gfv3DSceneSnapshot snapshot = Gfv3DSceneBuilder.build(app, selected);
+            lastSnapshot = snapshot;
+            viewport.setSnapshot(snapshot);
+        } catch (Throwable t) {
+            Log.warn("GFV 3D 场景重建失败: " + t.getClass().getSimpleName() + ": "
+                    + t.getMessage());
+            Log.debug(t);
+        }
+    }
+
+    /**
+     * 处理 GPU 拾取结果 (FX 线程回调).
+     *
+     * @param pickId ZONEM pickId, 未命中为 -1
+     */
+    private void handlePickResult(int pickId) {
+        Gfv3DSceneSnapshot snapshot = lastSnapshot;
+        GeoElement picked = snapshot == null ? null : snapshot.geoForPickId(pickId);
+        if (app.getSelectionManager().getSelectedGeos().size() == 1
+                && picked != null
+                && app.getSelectionManager().getSelectedGeos().contains(picked)) {
+            return;
+        }
+        app.getSelectionManager().clearSelectedGeos(false);
+        if (picked != null) {
+            // 不用 addSelectedGeoForEV, 避免公共代码通过 getEuclidianView3D() 访问未移植视图
+            app.getSelectionManager().addSelectedGeo((GeoElementND) picked, false, true);
+        }
+        rebuildNow();
+    }
+
+    /**
+     * 在 xOy 平面创建 3D 点.
+     *
+     * @param x GeoGebra x
+     * @param y GeoGebra y
+     */
+    private void createPointOnGround(double x, double y) {
+        String command = "(" + formatCoord(x) + "," + formatCoord(y) + ",0)";
+        try {
+            app.getKernel().getAlgebraProcessor().processAlgebraCommand(command, true);
+            app.setUnsaved();
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+    }
+
+    /**
+     * 格式化坐标数值.
+     *
+     * @param value 数值
+     * @return 字符串
+     */
+    private static String formatCoord(double value) {
+        String s = String.format(Locale.ROOT, "%.3f", value);
+        if (s.contains(".")) {
+            s = s.replaceAll("0+$", "");
+            if (s.endsWith(".")) {
+                s = s.substring(0, s.length() - 1);
+            }
+        }
+        return s;
+    }
+
+    // ------------------------------------------------------------------
+    // 公共接口 (供 GUI/冒烟)
+    // ------------------------------------------------------------------
+
+    /**
+     * @return 3D 视口
+     */
+    public Gfv3DViewport getViewport() {
+        return viewport;
+    }
+
+    /**
+     * @return 最近一次快照对象数
+     */
+    public int getSnapshotObjectCount() {
+        Gfv3DSceneSnapshot snapshot = lastSnapshot;
+        return snapshot == null ? 0 : snapshot.getObjects().size();
+    }
+
+    /**
+     * @return 最近一次快照标签数
+     */
+    public int getLabelCount() {
+        Gfv3DSceneSnapshot snapshot = lastSnapshot;
+        return snapshot == null ? 0 : snapshot.getLabelCount();
+    }
+
+    /**
+     * @return 最近一次快照可拾取对象数
+     */
+    public int getPickableCount() {
+        Gfv3DSceneSnapshot snapshot = lastSnapshot;
+        return snapshot == null ? 0 : snapshot.getPickableCount();
+    }
+
+    /**
+     * 按 pickId 查找对象标签.
+     *
+     * @param pickId GPU 拾取返回的 id
+     * @return 对象标签, 未命中返回 null
+     */
+    public String getGeoLabelForPickId(int pickId) {
+        Gfv3DSceneSnapshot snapshot = lastSnapshot;
+        GeoElement geo = snapshot == null ? null : snapshot.geoForPickId(pickId);
+        return geo == null ? null : geo.getLabelSimple();
+    }
+
+    /**
+     * 释放资源: 从 Kernel 分离并销毁 GL 视口.
+     */
+    public void dispose() {
+        detached = true;
+        try {
+            app.getKernel().detach(this);
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+        viewport.dispose();
+    }
+
+    // ------------------------------------------------------------------
+    // Kernel View 接口实现
+    // ------------------------------------------------------------------
+
+    // 添加对象时标记场景重建
+    @Override
+    public void add(GeoElement geo) {
+        markDirty();
+    }
+
+    // 移除对象时标记场景重建
+    @Override
+    public void remove(GeoElement geo) {
+        markDirty();
+    }
+
+    // 重命名对象时标记场景重建
+    @Override
+    public void rename(GeoElement geo) {
+        markDirty();
+    }
+
+    // 对象值更新时标记场景重建
+    @Override
+    public void update(GeoElement geo) {
+        markDirty();
+    }
+
+    // 样式更新时标记场景重建
+    @Override
+    public void updateVisualStyle(GeoElement geo, GProperty prop) {
+        markDirty();
+    }
+
+    // 辅助属性更新时标记场景重建
+    @Override
+    public void updateAuxiliaryObject(GeoElement geo) {
+        markDirty();
+    }
+
+    // 内核请求重绘时标记场景重建
+    @Override
+    public void repaintView() {
+        markDirty();
+    }
+
+    // 3D 视口自行驱动渲染, 不参与内核建议重绘
+    @Override
+    public boolean suggestRepaint() {
+        return false;
+    }
+
+    // 重置视图到默认相机并重建场景
+    @Override
+    public void reset() {
+        viewport.resetCamera();
+        markDirty();
+    }
+
+    // 清空视图时标记场景重建
+    @Override
+    public void clearView() {
+        markDirty();
+    }
+
+    // 3D 视图工具为本地工具, 不跟随全局 2D 模式
+    @Override
+    public void setMode(int mode, ModeSetter m) {
+        // 3D 视图工具为视图本地工具, 不跟随全局 2D 模式
+    }
+
+    // 返回 3D 视图编号
+    @Override
+    public int getViewID() {
+        return App.VIEW_EUCLIDIAN3D;
+    }
+
+    // 返回视口是否持有焦点
+    @Override
+    public boolean hasFocus() {
+        return viewport.isFocused();
+    }
+}
