@@ -13,6 +13,7 @@
     <groupId>com.bingbaihanji</groupId>
     <artifactId>FXGeometricView</artifactId>
     <version>1.0-SNAPSHOT</version>
+    <description>FXGeometricView 旧版应用过渡模块：保留现有 JavaFX 绘图功能，功能被 GFV 桌面壳逐项替代后删除（已移除 .fxgeo 序列化）</description>
 
     <properties>
         <java.version>17</java.version>

@@ -22,6 +22,8 @@
         <module>geogebra-common-jre</module>
         <module>geogebra-canvas-desktop</module>
         <module>geogebra-renderer-desktop</module>
+        <module>geogebra-canvas-javafx</module>
+        <module>gfv-desktop</module>
         <module>fxgeometric-legacy</module>
     </modules>
 
