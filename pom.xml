@@ -21,8 +21,6 @@
         <module>geo-common</module>
         <module>geo-giac-jni</module>
         <module>geo-common-jre</module>
-        <module>geo-canvas-desktop</module>
-        <module>geo-renderer-desktop</module>
         <module>geo-ggbjdk</module>
         <module>geo-canvas-javafx</module>
         <module>gfv-desktop</module>
