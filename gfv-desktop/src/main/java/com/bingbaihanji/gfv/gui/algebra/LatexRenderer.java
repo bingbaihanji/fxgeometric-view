@@ -51,19 +51,42 @@ public final class LatexRenderer {
         if (latex == null || latex.isEmpty()) {
             return new Label("");
         }
+        Image fxImage = renderImage(app, latex, fontSize, color, bold, italic);
+        if (fxImage == null) {
+            return fallback(latex, fontSize);
+        }
+        ImageView view = new ImageView(fxImage);
+        view.setSmooth(true);
+        return view;
+    }
+
+    /**
+     * 将 LaTeX 字符串渲染为 JavaFX 图像 (带缓存, 失败返回 null).
+     *
+     * @param app 应用
+     * @param latex LaTeX 表达式
+     * @param fontSize 字号
+     * @param color 颜色
+     * @param bold 是否加粗
+     * @param italic 是否斜体
+     * @return JavaFX 图像或 null
+     */
+    public static Image renderImage(GfvApp app, String latex, int fontSize, GColor color,
+            boolean bold, boolean italic) {
+        if (latex == null || latex.isEmpty() || color == null) {
+            return null;
+        }
         String key = latex + "|" + fontSize + "|" + color.getARGB() + "|" + bold + "|" + italic;
         Image cached = CACHE.get(key);
         if (cached != null) {
-            ImageView view = new ImageView(cached);
-            view.setSmooth(true);
-            return view;
+            return cached;
         }
         try {
             if (FactoryProvider.getInstance() == null) {
                 FactoryProvider.setInstance(new FactoryProviderDesktop());
             }
             if (!(app.getDrawEquation() instanceof com.bingbaihanji.gfv.euclidian.DrawEquationFx)) {
-                return fallback(latex, fontSize);
+                return null;
             }
             com.bingbaihanji.gfv.euclidian.DrawEquationFx de =
                     (com.bingbaihanji.gfv.euclidian.DrawEquationFx) app.getDrawEquation();
@@ -101,12 +124,10 @@ public final class LatexRenderer {
             fxImage.getPixelWriter().setPixels(0, 0, width, height,
                     PixelFormat.getIntArgbInstance(), pixels, 0, width);
             CACHE.put(key, fxImage);
-            ImageView view = new ImageView(fxImage);
-            view.setSmooth(true);
-            return view;
+            return fxImage;
         } catch (Throwable t) {
             Log.debug(t);
-            return fallback(latex, fontSize);
+            return null;
         }
     }
 

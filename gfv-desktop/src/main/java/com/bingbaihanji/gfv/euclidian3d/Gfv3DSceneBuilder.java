@@ -5,9 +5,11 @@ import java.util.List;
 import java.util.Set;
 
 import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GFont;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoAxis3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoClippingCube3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoConic3D;
+import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoCurveCartesian3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoCoordSys1D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoCursor3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoElement3D;
@@ -23,11 +25,13 @@ import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoQuadric3DLimited;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoRay3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoSegment3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoSpace;
+import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoSurfaceCartesian3D;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoVector3D;
 import com.bingbaihanji.geo.common.kernel.Kernel;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GeoPoint;
 import com.bingbaihanji.geo.common.kernel.geos.GeoPoly;
+import com.bingbaihanji.geo.common.kernel.geos.GeoText;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoPointND;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoQuadricNDConstants;
 import com.bingbaihanji.geo.common.kernel.matrix.CoordSys;
@@ -62,19 +66,32 @@ public final class Gfv3DSceneBuilder {
      * @return 场景快照
      */
     public static Gfv3DSceneSnapshot build(App app, Set<GeoElement> selected) {
+        return build(app, selected, 8.0f);
+    }
+
+    /**
+     * 根据当前构造与视图范围生成 3D 场景快照.
+     *
+     * @param app 应用对象
+     * @param selected 当前选中对象集合
+     * @param extent 坐标轴/网格/平面半边长 (世界单位)
+     * @return 场景快照
+     */
+    public static Gfv3DSceneSnapshot build(App app, Set<GeoElement> selected, float extent) {
         Gfv3DSceneSnapshot.Builder builder = new Gfv3DSceneSnapshot.Builder();
         Kernel kernel = app.getKernel();
         EuclidianSettings settings = app.getSettings().getEuclidian(-1);
-        float extent = 8.0f;
+        float safeExtent = Math.max(2.0f, Math.min(80.0f, extent));
+        int baseFontSize = app.getFontSize();
         // 1) 绘制坐标轴/网格/底板装饰
-        buildDecorations(builder, settings, extent);
+        buildDecorations(builder, settings, safeExtent);
         // 2) 遍历构造中的对象
         for (GeoElement geo : kernel.getConstruction().getGeoSetConstructionOrder()) {
             if (shouldSkipGeo(geo)) {
                 continue;
             }
             boolean isSelected = selected != null && selected.contains(geo);
-            buildGeo(builder, geo, isSelected, extent);
+            buildGeo(builder, geo, isSelected, safeExtent, baseFontSize);
         }
         return builder.build();
     }
@@ -111,18 +128,9 @@ public final class Gfv3DSceneBuilder {
      */
     private static void buildDecorations(Gfv3DSceneSnapshot.Builder builder,
             EuclidianSettings settings, float extent) {
-        int axisR = 220;
-        int axisG = 220;
-        int axisB = 220;
-        int gridR = 205;
-        int gridG = 205;
-        int gridB = 205;
-        GColor axesColor = settings == null ? null : settings.getAxesColor();
-        if (axesColor != null) {
-            axisR = axesColor.getRed();
-            axisG = axesColor.getGreen();
-            axisB = axesColor.getBlue();
-        }
+        int gridR = 180;
+        int gridG = 179;
+        int gridB = 186;
         GColor gridColor = settings == null ? null : settings.getGridColor();
         if (gridColor != null) {
             gridR = gridColor.getRed();
@@ -132,13 +140,17 @@ public final class Gfv3DSceneBuilder {
         boolean[] showAxes = settings == null
                 ? new boolean[] {true, true, true}
                 : settings.getShowAxes();
+        boolean[] showAxisNumbers = settings == null
+                ? new boolean[] {true, true, true}
+                : settings.getShowAxisNumbers();
         boolean showGrid = settings == null || settings.getShowGrid();
-        boolean showPlate = settings != null && settings instanceof EuclidianSettings3D s3d
-                && s3d.getShowPlate();
+        boolean showPlate = settings instanceof EuclidianSettings3D s3d && s3d.getShowPlate();
+        float gridStep = chooseGridStep(settings, extent);
+        float tickStep = chooseTickStep(settings, extent, gridStep);
 
-        // 1) 坐标轴 (GeoGebra 颜色: x 红, y 绿, z 蓝)
+        // 1) 坐标轴 (GeoGebra 颜色: x 红, y 绿, z 蓝) 与刻度数字
         Gfv3DSceneSnapshot.FloatList axisLines = new Gfv3DSceneSnapshot.FloatList();
-        int[][] axisColors = {{220, 50, 50}, {40, 160, 60}, {50, 90, 220}};
+        int[][] axisColors = {{210, 45, 45}, {35, 150, 60}, {45, 75, 210}};
         String[] axisLabels = {"x", "y", "z"};
         String[] customLabels = settings == null ? null : settings.getAxesLabels();
         float[][] dirs = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
@@ -147,13 +159,12 @@ public final class Gfv3DSceneBuilder {
                 continue;
             }
             int[] col = axisColors[i];
-            // 负半轴到正半轴
             float[] p1 = Gfv3DSceneSnapshot.toRenderSpace(-extent * dirs[i][0],
                     -extent * dirs[i][1], -extent * dirs[i][2]);
             float[] p2 = Gfv3DSceneSnapshot.toRenderSpace(extent * dirs[i][0],
                     extent * dirs[i][1], extent * dirs[i][2]);
             addLineSegment(axisLines, p1, p2, col[0], col[1], col[2]);
-            // 轴标签放在正半轴端点外
+            // 轴名称放在正半轴靠末端
             float labelDist = extent * 0.62f;
             float[] labelPos = Gfv3DSceneSnapshot.toRenderSpace(
                     labelDist * dirs[i][0], labelDist * dirs[i][1], labelDist * dirs[i][2]);
@@ -161,6 +172,22 @@ public final class Gfv3DSceneBuilder {
                     && !customLabels[i].isEmpty() ? customLabels[i] : axisLabels[i];
             builder.addLabel(new Gfv3DSceneSnapshot.Label(labelText, labelPos[0], labelPos[1],
                     labelPos[2], col[0], col[1], col[2], false));
+            // 坐标轴刻度数字
+            if (showAxisNumbers.length > i && showAxisNumbers[i] && tickStep > 0) {
+                int maxTick = (int) Math.floor(extent / tickStep);
+                for (int k = -maxTick; k <= maxTick; k++) {
+                    if (k == 0) {
+                        continue;
+                    }
+                    float t = k * tickStep;
+                    float[] tickPos = Gfv3DSceneSnapshot.toRenderSpace(
+                            t * dirs[i][0], t * dirs[i][1], t * dirs[i][2]);
+                    String num = formatTick(t);
+                    builder.addLabel(new Gfv3DSceneSnapshot.Label(num, tickPos[0], tickPos[1],
+                            tickPos[2], col[0], col[1], col[2], false, false, 0f, 0f, 11f,
+                            false, false, false, false, true));
+                }
+            }
         }
         if (!axisLines.isEmpty()) {
             List<Gfv3DSceneSnapshot.MeshBatch> batches = new ArrayList<>();
@@ -170,7 +197,7 @@ public final class Gfv3DSceneBuilder {
                     null, batches));
         }
 
-        // 2) xOy 平面底板 (半透明)
+        // 2) xOy 平面底板 (半透明灰色, 对齐 GeoGebra 3D 默认网格底板)
         if (showPlate) {
             float h = extent;
             float[] a = Gfv3DSceneSnapshot.toRenderSpace(-h, -h, 0);
@@ -178,30 +205,24 @@ public final class Gfv3DSceneBuilder {
             float[] c = Gfv3DSceneSnapshot.toRenderSpace(h, h, 0);
             float[] d = Gfv3DSceneSnapshot.toRenderSpace(-h, h, 0);
             Gfv3DSceneSnapshot.FloatList plateTris = new Gfv3DSceneSnapshot.FloatList();
-            int[] plateColor = {232, 235, 240};
+            int[] plateColor = {135, 135, 140};
             addTriangle(plateTris, a, b, c, plateColor[0], plateColor[1], plateColor[2]);
             addTriangle(plateTris, a, c, d, plateColor[0], plateColor[1], plateColor[2]);
             List<Gfv3DSceneSnapshot.MeshBatch> batches = new ArrayList<>();
             batches.add(new Gfv3DSceneSnapshot.MeshBatch(PrimitiveTopology.TRIANGLES,
-                    plateTris.toArray(), 0.25f, true));
+                    plateTris.toArray(), 0.60f, true));
             builder.addObject(new Gfv3DSceneSnapshot.SceneObject(DECORATION_KEY + "plate", 0,
                     null, batches));
         }
 
         // 3) xOy 网格
         if (showGrid) {
-            float step = chooseGridStep(settings);
-            int count = (int) Math.floor(extent / step);
-            // 避免网格线过密
-            while (count > 40) {
-                step *= 2;
-                count = (int) Math.floor(extent / step);
-            }
+            int count = (int) Math.floor(extent / gridStep);
             Gfv3DSceneSnapshot.FloatList gridLines = new Gfv3DSceneSnapshot.FloatList();
-            // 预混浅色, 以不透明线绘制避免透明排序问题
-            int[] lineColor = blendColor(gridR, gridG, gridB, 255, 255, 255, 0.22f);
+            // 加深网格线颜色, 保证在灰色底板上清晰可见
+            int[] lineColor = blendColor(gridR, gridG, gridB, 40, 40, 45, 0.35f);
             for (int i = -count; i <= count; i++) {
-                float v = i * step;
+                float v = i * gridStep;
                 float[] p1 = Gfv3DSceneSnapshot.toRenderSpace(-extent, v, 0);
                 float[] p2 = Gfv3DSceneSnapshot.toRenderSpace(extent, v, 0);
                 addLineSegment(gridLines, p1, p2, lineColor[0], lineColor[1], lineColor[2]);
@@ -221,14 +242,79 @@ public final class Gfv3DSceneBuilder {
      * 计算网格步长.
      *
      * @param settings 视图设置
+     * @param extent 场景半边长
      * @return 步长
      */
-    private static float chooseGridStep(EuclidianSettings settings) {
+    private static float chooseGridStep(EuclidianSettings settings, float extent) {
         double[] distances = settings == null ? null : settings.getGridDistances();
         if (distances != null && distances.length > 0 && distances[0] > 1e-6) {
             return (float) distances[0];
         }
-        return 1.0f;
+        double scale = settings == null ? 50.0 : Math.max(1.0, settings.getXscale());
+        float step = niceStep(36.0 / scale);
+        while (extent / step > 80) {
+            step *= 2.0f;
+        }
+        while (extent / step < 4 && step > 1e-4f) {
+            step /= 2.0f;
+        }
+        return step;
+    }
+
+    /**
+     * 计算坐标轴刻度数字步长.
+     *
+     * @param settings 视图设置
+     * @param extent 场景半边长
+     * @param gridStep 网格步长
+     * @return 刻度步长
+     */
+    private static float chooseTickStep(EuclidianSettings settings, float extent,
+            float gridStep) {
+        double scale = settings == null ? 50.0 : Math.max(1.0, settings.getXscale());
+        float step = Math.max(gridStep, niceStep(40.0 / scale));
+        while (extent / step > 24) {
+            step *= 2.0f;
+        }
+        return step;
+    }
+
+    /**
+     * 取接近 1/2/5×10^n 的整齐步长.
+     *
+     * @param raw 原始步长
+     * @return 整齐步长
+     */
+    private static float niceStep(double raw) {
+        if (!(raw > 0) || Double.isInfinite(raw)) {
+            return 1.0f;
+        }
+        double exp = Math.floor(Math.log10(raw));
+        double base = Math.pow(10.0, exp);
+        double fraction = raw / base;
+        if (fraction <= 1.0) {
+            return (float) base;
+        }
+        if (fraction <= 2.0) {
+            return (float) (2.0 * base);
+        }
+        if (fraction <= 5.0) {
+            return (float) (5.0 * base);
+        }
+        return (float) (10.0 * base);
+    }
+
+    /**
+     * 格式化刻度数字.
+     *
+     * @param value 数值
+     * @return 文本
+     */
+    private static String formatTick(float value) {
+        if (Math.abs(value - Math.round(value)) < 1e-4f) {
+            return Integer.toString(Math.round(value));
+        }
+        return String.format(java.util.Locale.ROOT, "%.1f", value);
     }
 
     /**
@@ -240,7 +326,7 @@ public final class Gfv3DSceneBuilder {
      * @param extent 无限直线裁剪范围
      */
     private static void buildGeo(Gfv3DSceneSnapshot.Builder builder, GeoElement geo,
-            boolean selected, float extent) {
+            boolean selected, float extent, int baseFontSize) {
         int[] color = selected ? SELECTED_COLOR : rgb(geo.getObjectColor());
         Gfv3DSceneSnapshot.FloatList points = new Gfv3DSceneSnapshot.FloatList();
         Gfv3DSceneSnapshot.FloatList lines = new Gfv3DSceneSnapshot.FloatList();
@@ -319,6 +405,15 @@ public final class Gfv3DSceneBuilder {
         } else if (geo instanceof GeoConic3D conic) {
             addConic(lines, conic, color);
             addGeoLabelAt(labels, geo, geoLabelPos(geo, conic.getMidpoint3D()), color, selected);
+        } else if (geo instanceof GeoSurfaceCartesian3D surface) {
+            addSurface(triangles, surface, color);
+            surfaceOpacity = clampOpacity(geo.getAlphaValue());
+            // 曲面标签与 GeoGebra 3D 一致不显示
+        } else if (geo instanceof GeoCurveCartesian3D curve3d) {
+            addCurve3D(lines, curve3d, color);
+            addGeoLabelAt(labels, geo, geoLabelPos(geo, null), color, selected);
+        } else if (geo instanceof GeoText text) {
+            addTextOverlay(labels, text, color, selected, baseFontSize);
         }
         // 其它未支持的 3D 类型静默跳过 (登记为 M5 简化)
 
@@ -647,6 +742,189 @@ public final class Gfv3DSceneBuilder {
                 addLineSegment(lines, prev, w, color[0], color[1], color[2]);
             }
             prev = w;
+        }
+    }
+
+    /**
+     * 限制表面透明度到合理范围.
+     *
+     * @param alpha GeoElement 透明度
+     * @return 0.05..1
+     */
+    private static float clampOpacity(double alpha) {
+        if (alpha <= 0.0) {
+            return 1.0f;
+        }
+        return (float) Math.max(0.05, Math.min(1.0, alpha));
+    }
+
+    /**
+     * 绘制参数曲面 (GeoSurfaceCartesian3D) 三角网格.
+     *
+     * @param triangles 三角形缓冲
+     * @param surface 参数曲面
+     * @param color 颜色
+     */
+    private static void addSurface(Gfv3DSceneSnapshot.FloatList triangles,
+            GeoSurfaceCartesian3D surface, int[] color) {
+        double uMin = surface.getMinParameter(0);
+        double uMax = surface.getMaxParameter(0);
+        double vMin = surface.getMinParameter(1);
+        double vMax = surface.getMaxParameter(1);
+        if (!Double.isFinite(uMin) || !Double.isFinite(uMax)
+                || !Double.isFinite(vMin) || !Double.isFinite(vMax)
+                || uMax <= uMin || vMax <= vMin) {
+            return;
+        }
+        // 限制采样密度, 避免极端参数范围导致卡顿
+        int uSteps = 36;
+        int vSteps = 44;
+        double uSpan = uMax - uMin;
+        double vSpan = vMax - vMin;
+        if (uSpan > 100 * Math.PI) {
+            uSteps = 64;
+        }
+        Coords tmp = new Coords(4);
+        double[][] grid = new double[(uSteps + 1) * (vSteps + 1)][];
+        for (int iu = 0; iu <= uSteps; iu++) {
+            double u = uMin + uSpan * iu / uSteps;
+            for (int iv = 0; iv <= vSteps; iv++) {
+                double v = vMin + vSpan * iv / vSteps;
+                try {
+                    surface.evaluatePoint(u, v, tmp);
+                } catch (RuntimeException e) {
+                    grid[iu * (vSteps + 1) + iv] = null;
+                    continue;
+                }
+                double[] p = coords3(tmp);
+                grid[iu * (vSteps + 1) + iv] = finite(p) ? p : null;
+            }
+        }
+        for (int iu = 0; iu < uSteps; iu++) {
+            for (int iv = 0; iv < vSteps; iv++) {
+                double[] p00 = grid[iu * (vSteps + 1) + iv];
+                double[] p10 = grid[(iu + 1) * (vSteps + 1) + iv];
+                double[] p01 = grid[iu * (vSteps + 1) + iv + 1];
+                double[] p11 = grid[(iu + 1) * (vSteps + 1) + iv + 1];
+                if (p00 == null || p10 == null || p01 == null || p11 == null) {
+                    continue;
+                }
+                addTriangleChecked(triangles, p00, p10, p11, color);
+                addTriangleChecked(triangles, p00, p11, p01, color);
+            }
+        }
+    }
+
+    /**
+     * 添加非退化三角形 (GeoGebra 坐标).
+     *
+     * @param triangles 缓冲
+     * @param a 点 A
+     * @param b 点 B
+     * @param c 点 C
+     * @param color 颜色
+     */
+    private static void addTriangleChecked(Gfv3DSceneSnapshot.FloatList triangles, double[] a,
+            double[] b, double[] c, int[] color) {
+        double ab2 = distanceSquared(a, b);
+        double bc2 = distanceSquared(b, c);
+        double ca2 = distanceSquared(c, a);
+        if (ab2 < 1e-18 || bc2 < 1e-18 || ca2 < 1e-18) {
+            return;
+        }
+        addTriangle(triangles, toRender(a), toRender(b), toRender(c), color[0], color[1],
+                color[2]);
+    }
+
+    /**
+     * 计算两点距离平方.
+     *
+     * @param a 点 A
+     * @param b 点 B
+     * @return 距离平方
+     */
+    private static double distanceSquared(double[] a, double[] b) {
+        double dx = a[0] - b[0];
+        double dy = a[1] - b[1];
+        double dz = a[2] - b[2];
+        return dx * dx + dy * dy + dz * dz;
+    }
+
+    /**
+     * 绘制 3D 参数曲线 (GeoCurveCartesian3D).
+     *
+     * @param lines 线缓冲
+     * @param curve 曲线
+     * @param color 颜色
+     */
+    private static void addCurve3D(Gfv3DSceneSnapshot.FloatList lines,
+            GeoCurveCartesian3D curve, int[] color) {
+        double tMin = curve.getMinParameter();
+        double tMax = curve.getMaxParameter();
+        if (!Double.isFinite(tMin) || !Double.isFinite(tMax) || tMax <= tMin) {
+            return;
+        }
+        int steps = 100;
+        float[] prev = null;
+        for (int i = 0; i <= steps; i++) {
+            double t = tMin + (tMax - tMin) * i / steps;
+            double[] p;
+            try {
+                p = coords3(curve.evaluateCurve3D(t));
+            } catch (RuntimeException e) {
+                prev = null;
+                continue;
+            }
+            if (!finite(p)) {
+                prev = null;
+                continue;
+            }
+            float[] w = toRender(p);
+            if (prev != null) {
+                addLineSegment(lines, prev, w, color[0], color[1], color[2]);
+            }
+            prev = w;
+        }
+    }
+
+    /**
+     * 添加 3D 视图中的文本对象 (GeoText) 覆盖层标签.
+     *
+     * @param labels 标签列表
+     * @param text 文本对象
+     * @param color 颜色
+     * @param selected 是否选中
+     * @param baseFontSize 应用基础字号
+     */
+    private static void addTextOverlay(List<Gfv3DSceneSnapshot.Label> labels, GeoText text,
+            int[] color, boolean selected, int baseFontSize) {
+        if (!text.isVisibleInView3D()) {
+            return;
+        }
+        String content = text.getTextStringSafe();
+        if (content == null || content.isEmpty()) {
+            return;
+        }
+        int style = text.getFontStyle();
+        boolean bold = (style & GFont.BOLD) != 0;
+        boolean italic = (style & GFont.ITALIC) != 0;
+        boolean serif = text.isSerifFont();
+        boolean latex = text.isLaTeX();
+        float fontSize = (float) Math.max(8.0, text.getFontSize(baseFontSize));
+        if (text.isAbsoluteScreenLocActive()) {
+            labels.add(new Gfv3DSceneSnapshot.Label(content, 0f, 0f, 0f, color[0], color[1],
+                    color[2], selected, true, text.getAbsoluteScreenLocX(),
+                    text.getAbsoluteScreenLocY(), fontSize, bold, italic, serif, latex, false));
+            return;
+        }
+        if (text.getStartPoint() != null) {
+            double[] p = point3(text.getStartPoint());
+            if (finite(p)) {
+                float[] w = toRender(p);
+                labels.add(new Gfv3DSceneSnapshot.Label(content, w[0], w[1], w[2], color[0],
+                        color[1], color[2], selected, false, 0f, 0f, fontSize, bold, italic,
+                        serif, latex, false));
+            }
         }
     }
 

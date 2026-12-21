@@ -16,6 +16,7 @@ import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.gui.algebra.LatexRenderer;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
@@ -67,12 +68,26 @@ public class GfvEuclidian3DView extends BorderPane implements View {
         setTop(toolBar);
         setCenter(viewport);
 
+        viewport.setLatexImageProvider((text, size, r, g, b, bold, italic, serif) ->
+                LatexRenderer.renderImage(app, text, size, GColor.newColorRGB((r << 16) | (g << 8)
+                        | b), bold, italic));
         viewport.setOnPickResult(this::handlePickResult);
         viewport.setOnGroundClick(this::createPointOnGround);
         app.getKernel().attach(this);
         app.getSelectionManager().addSelectionListener((geo, addToSelection) -> markDirty());
+        viewport.widthProperty().addListener((obs, oldV, newV) -> {
+            if (newV.doubleValue() > 20.0) {
+                markDirty();
+            }
+        });
+        viewport.heightProperty().addListener((obs, oldV, newV) -> {
+            if (newV.doubleValue() > 20.0) {
+                markDirty();
+            }
+        });
 
         setLabels();
+        applyViewSettingsFromStore();
         syncControlsFromSettings();
         updateBackgroundColor();
         rebuildNow();
@@ -94,7 +109,13 @@ public class GfvEuclidian3DView extends BorderPane implements View {
         });
         resetButton.setOnAction(e -> viewport.resetCamera());
         projectionButton.setOnAction(e -> {
-            viewport.setOrthographic(projectionButton.isSelected());
+            boolean orthographic = projectionButton.isSelected();
+            viewport.setOrthographic(orthographic);
+            EuclidianSettings3D settings = settings3D();
+            if (settings != null && !updatingControls) {
+                settings.setProjection(orthographic ? 0 : 1);
+                app.setUnsaved();
+            }
             updateProjectionButtonText();
         });
         axesCheck.setOnAction(e -> applySettingsChange(
@@ -146,6 +167,37 @@ public class GfvEuclidian3DView extends BorderPane implements View {
             return settings3D;
         }
         return null;
+    }
+
+    /**
+     * 按当前 3D 设置 (旋转角/比例/投影/背景) 应用视图姿态 (文件加载后调用).
+     */
+    public void applyViewSettingsFromStore() {
+        EuclidianSettings3D settings = settings3D();
+        double w = viewport.getWidth();
+        double h = viewport.getHeight();
+        viewport.applyGeoGebraViewSettings(settings,
+                w > 20.0 ? w : 0.0, h > 20.0 ? h : 0.0);
+        updateBackgroundColor();
+        syncControlsFromSettings();
+    }
+
+    /**
+     * 计算 3D 装饰 (坐标轴/网格) 场景半边长, 使视野与 GeoGebra 视图比例一致.
+     *
+     * @return 场景半边长 (世界单位)
+     */
+    private float computeSceneExtent() {
+        EuclidianSettings3D settings = settings3D();
+        double scale = settings == null ? 50.0 : Math.max(1.0, settings.getXscale());
+        double w = viewport.getWidth();
+        double h = viewport.getHeight();
+        if (w <= 20.0 || h <= 20.0) {
+            w = 640.0;
+            h = 480.0;
+        }
+        double halfDiagonal = Math.max(w, h) / scale / 2.0;
+        return (float) Math.max(4.0, Math.min(65.0, halfDiagonal * 1.15 + 0.5));
     }
 
     /**
@@ -246,7 +298,8 @@ public class GfvEuclidian3DView extends BorderPane implements View {
             syncControlsFromSettings();
             Set<GeoElement> selected = new LinkedHashSet<>(
                     app.getSelectionManager().getSelectedGeos());
-            Gfv3DSceneSnapshot snapshot = Gfv3DSceneBuilder.build(app, selected);
+            Gfv3DSceneSnapshot snapshot = Gfv3DSceneBuilder.build(app, selected,
+                    computeSceneExtent());
             lastSnapshot = snapshot;
             viewport.setSnapshot(snapshot);
         } catch (Throwable t) {
@@ -343,6 +396,25 @@ public class GfvEuclidian3DView extends BorderPane implements View {
     public int getPickableCount() {
         Gfv3DSceneSnapshot snapshot = lastSnapshot;
         return snapshot == null ? 0 : snapshot.getPickableCount();
+    }
+
+    /**
+     * 检查最近一次快照中是否存在包含指定子串的标签文本.
+     *
+     * @param substring 子串
+     * @return 是否包含
+     */
+    public boolean containsLabelText(String substring) {
+        Gfv3DSceneSnapshot snapshot = lastSnapshot;
+        if (snapshot == null || substring == null) {
+            return false;
+        }
+        for (Gfv3DSceneSnapshot.Label label : snapshot.getLabels()) {
+            if (label.getText() != null && label.getText().contains(substring)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -2077,6 +2077,10 @@ public class ConsElementXMLHandler {
 
 			if ((EVs & 2) == 2) { // bit 1
 				geo.addView(App.VIEW_EUCLIDIAN2);
+				if (!geo.isGeoElement3D() && xmlHandler.isEv2AsMain2D()) {
+					// 兼容 web Classic 3D 导出文件: EV2 即 GFV 的唯一 2D 视图
+					geo.addView(App.VIEW_EUCLIDIAN);
+				}
 			} else {
 				geo.removeView(App.VIEW_EUCLIDIAN2);
 			}

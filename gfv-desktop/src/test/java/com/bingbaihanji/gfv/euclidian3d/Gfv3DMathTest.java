@@ -3,6 +3,9 @@ package com.bingbaihanji.gfv.euclidian3d;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import org.joml.Quaternionf;
+import org.joml.Vector3f;
+
 import org.junit.jupiter.api.Test;
 
 /**
@@ -26,6 +29,28 @@ class Gfv3DMathTest {
         assertEquals(expected, Gfv3DSceneSnapshot.linearizeColor(128), 1e-6f);
         assertEquals(0.0f, Gfv3DSceneSnapshot.linearizeColor(-10), 1e-6f);
         assertEquals(1.0f, Gfv3DSceneSnapshot.linearizeColor(300), 1e-6f);
+    }
+
+    @Test
+    void geoGebraOrientationMatchesViewDirectionAndUpVector() {
+        double angleA = -50.851568019857325;
+        double angleB = 26.0;
+        Quaternionf q = Gfv3DViewport.geoGebraOrientation(angleA, angleB);
+        Vector3f eye = q.transform(new Vector3f(0f, 0f, 1f));
+        Vector3f up = q.transform(new Vector3f(0f, 1f, 0f));
+        double a = Math.toRadians(angleA);
+        double b = Math.toRadians(angleB);
+        // GeoGebra (x, y, z) -> 渲染空间 (x, z, -y)
+        Vector3f expectedEye = new Vector3f((float) (Math.cos(b) * Math.cos(a)),
+                (float) Math.sin(b), (float) (-Math.cos(b) * Math.sin(a))).normalize();
+        Vector3f expectedUp = new Vector3f((float) (-Math.sin(b) * Math.cos(a)),
+                (float) Math.cos(b), (float) (Math.sin(b) * Math.sin(a))).normalize();
+        assertEquals(expectedEye.x, eye.x, 1e-4f);
+        assertEquals(expectedEye.y, eye.y, 1e-4f);
+        assertEquals(expectedEye.z, eye.z, 1e-4f);
+        assertEquals(expectedUp.x, up.x, 1e-4f);
+        assertEquals(expectedUp.y, up.y, 1e-4f);
+        assertEquals(expectedUp.z, up.z, 1e-4f);
     }
 
     @Test

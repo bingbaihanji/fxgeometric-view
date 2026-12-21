@@ -852,15 +852,44 @@ public class MyXMLHandler implements DocHandler {
 		return ok;
 	}
 
+	/**
+	 * Whether the file's main 2D graphics view is EV2 (web Classic 3D exports use
+	 * view id 16 as the 2D graphics view). GFV shows a single 2D view backed by
+	 * EV1, so such files map EV2 settings/visibility onto EV1.
+	 *
+	 * @return true if EV2 is the visible main 2D view
+	 */
+	public boolean isEv2AsMain2D() {
+		Perspective perspective = app.getTmpPerspective();
+		if (perspective == null || perspective.getDockPanelData() == null) {
+			return false;
+		}
+		boolean foundEv1 = false;
+		boolean visibleEv1 = false;
+		boolean foundEv2 = false;
+		boolean visibleEv2 = false;
+		for (DockPanelData data : perspective.getDockPanelData()) {
+			if (data.getViewId() == App.VIEW_EUCLIDIAN) {
+				foundEv1 = true;
+				visibleEv1 = data.isVisible();
+			} else if (data.getViewId() == App.VIEW_EUCLIDIAN2) {
+				foundEv2 = true;
+				visibleEv2 = data.isVisible();
+			}
+		}
+		return foundEv2 && visibleEv2 && (!foundEv1 || !visibleEv1);
+	}
+
 	private void startEuclidianViewElement(String eName, Map<String, String> attrs) {
 
 		// must do this first
 		if ("viewNumber".equals(eName)) {
 			int number = Integer.parseInt(attrs.get("viewNo"));
+			boolean ev2AsMain = isEv2AsMain2D();
 			if (number == 2) {
-				evSettings = app.getSettings().getEuclidian(2);
+				evSettings = app.getSettings().getEuclidian(ev2AsMain ? 1 : 2);
 			} else {
-				evSettings = app.getSettings().getEuclidian(1);
+				evSettings = app.getSettings().getEuclidian(ev2AsMain ? 2 : 1);
 			}
 		} else {
 			startEuclidianViewElementCheckViewId(eName, attrs);

@@ -298,12 +298,42 @@ public class GfvLayout extends Layout {
         }
         if (!central.isEmpty() && !sameNodes(centerSplit.getItems(), central)) {
             centerSplit.getItems().setAll(central);
-            if (centerSplit.getItems().size() >= 2 && algebraVisible && graphicsVisible) {
-                centerSplit.getDividers().get(0).setPosition(0.32);
-            }
         }
         if (helpPanelVisible && helpPanelNode != null && !centerSplit.getItems().contains(helpPanelNode)) {
             centerSplit.getItems().add(helpPanelNode);
+        }
+        updateSplitDivider();
+    }
+
+    /**
+     * 按当前可见面板调整中央分割比例; 3D 视图打开时为 2D/3D 并排留出空间.
+     */
+    private void updateSplitDivider() {
+        List<Node> items = centerSplit.getItems();
+        if (items.size() < 2) {
+            return;
+        }
+        boolean has3d = isExtraViewShowing(GfvApp.VIEW_EUCLIDIAN3D);
+        if (has3d) {
+            extraViewsPane.setMinWidth(300);
+            extraViewsPane.setPrefWidth(640);
+            if (items.size() == 2) {
+                double pos = items.get(0) == graphicsPanel ? 0.40 : 0.30;
+                centerSplit.getDividers().get(0).setPosition(pos);
+            } else if (items.size() == 3
+                    && items.get(0) == algebraPanel && items.get(1) == graphicsPanel
+                    && items.get(2) == extraViewsPane) {
+                centerSplit.getDividers().get(0).setPosition(0.18);
+                centerSplit.getDividers().get(1).setPosition(0.58);
+            } else {
+                centerSplit.getDividers().get(0).setPosition(0.30);
+            }
+        } else {
+            extraViewsPane.setMinWidth(260);
+            extraViewsPane.setPrefWidth(380);
+            if (items.size() >= 2 && algebraVisible && graphicsVisible) {
+                centerSplit.getDividers().get(0).setPosition(0.32);
+            }
         }
     }
 
@@ -392,12 +422,24 @@ public class GfvLayout extends Layout {
         app.setInputPosition(perspective.getInputPosition(), false);
         DockPanelData[] dockPanels = perspective.getDockPanelData();
         if (dockPanels != null) {
+            boolean foundEv1 = false;
+            boolean visibleEv1 = false;
+            boolean foundEv2 = false;
+            boolean visibleEv2 = false;
             for (DockPanelData data : dockPanels) {
                 if (data.getViewId() == App.VIEW_ALGEBRA) {
                     algebraVisible = data.isVisible();
                 } else if (data.getViewId() == App.VIEW_EUCLIDIAN) {
-                    graphicsVisible = data.isVisible();
+                    foundEv1 = true;
+                    visibleEv1 = data.isVisible();
+                } else if (data.getViewId() == App.VIEW_EUCLIDIAN2) {
+                    // web Classic 3D 导出文件使用 EV2 作为 2D 绘图区
+                    foundEv2 = true;
+                    visibleEv2 = data.isVisible();
                 }
+            }
+            if (foundEv1 || foundEv2) {
+                graphicsVisible = visibleEv1 || visibleEv2;
             }
         }
         boolean changed = setEVsettingsFromPerspective(app, perspective);

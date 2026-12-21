@@ -244,3 +244,4 @@ geo-canvas-desktop → geo-canvas-base
 - 2026-12-21：M3 对话框与设置落地：JavaFX 渲染 geo-common `PropertyView` 属性树实现对象属性/应用设置对话框，补齐工具输入/创建/文本对话框、`GfvPreferences` 偏好持久化（prefs.xml + 属性文件）、Options 多语言切换/字号联动/保存与恢复默认设置；文本工具编辑器仍为简化版（FB-08）。
 - 2026-12-21：M4 扩展视图与能力落地：新增表格、构图协议、Giac CAS、概率计算器、数据分析、虚拟键盘、Rhino 脚本/GgbAPI 与 PNG/SVG/PDF 导出；扩展视图通过右侧 TabPane 按需显示，SVG/PDF 首期为位图快照包装并登记简化，数据分析/概率计算器/表格等按简化版实现。
 - 2026-12-21：M5 3D 视图落地：`GfvApp` 启用 `Kernel3D` 与 `CommandDispatcher3DJre`（`GfvApp3DCompanion`），GFV 3D 视图以公共 `View` 注册 `Kernel` 并由 ZONEM `GLCanvas`+`OpenGlRenderer`+`ArcballCamera` 渲染（`Gfv3DViewport`/`Gfv3DSceneBuilder`/`GfvEuclidian3DView`）；GPU 拾取复用 ZONEM `GpuPicker`，标签用 JavaFX 覆盖层；3D 视图设置通过 `<euclidianView3D>` 持久化；未继承公共 `EuclidianView3D` 的 JOGL 管线，简化项登记于 `docs/gfv/swing-a2d-fallback.md` M5 状态。
+- 2026-12-21：兼容 web Classic 3D 导出 `.ggb`：EV2 映射到 GFV 的 EV1 2D 视图；3D 视图支持参数曲面/3D 曲线/绝对定位 LaTeX 文本、按文件 3D 设置恢复旋转角/比例/正交投影与轴刻度；视角自动打开 3D 视图并调整 2D/3D 布局。

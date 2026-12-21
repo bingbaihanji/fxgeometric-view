@@ -15,6 +15,8 @@ import com.bingbaihanji.geo.common.gui.Layout;
 import com.bingbaihanji.geo.common.gui.toolbar.ToolBar;
 import com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolNavigation;
 import com.bingbaihanji.geo.common.io.XMLStringBuilder;
+import com.bingbaihanji.geo.common.io.layout.DockPanelData;
+import com.bingbaihanji.geo.common.io.layout.Perspective;
 import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.OptionType;
@@ -703,6 +705,8 @@ public class GfvGuiManager extends GuiManager {
         }
         app.fileNew();
         app.resetCurrentFile();
+        app.setTmpPerspective(null);
+        detachEuclidian3DView();
         app.setSaved();
         updateGUIafterLoadFile(true, false);
     }
@@ -801,6 +805,28 @@ public class GfvGuiManager extends GuiManager {
         if (success && !isMacroFile) {
             if (layout != null) {
                 layout.setPerspectiveOrDefault(app.getTmpPerspective());
+            }
+            // 按文件保存的视角自动打开/关闭 3D 绘图区
+            Perspective perspective = app.getTmpPerspective();
+            boolean has3DPanel = false;
+            boolean show3D = false;
+            if (perspective != null && perspective.getDockPanelData() != null) {
+                for (DockPanelData data : perspective.getDockPanelData()) {
+                    if (data.getViewId() == GfvApp.VIEW_EUCLIDIAN3D) {
+                        has3DPanel = true;
+                        show3D = data.isVisible();
+                    }
+                }
+            }
+            if (has3DPanel) {
+                setShowView(show3D, GfvApp.VIEW_EUCLIDIAN3D);
+            } else if (containsVisible3DGeo()) {
+                // 没有视角信息但构造包含可见 3D 对象时自动打开 3D 绘图区
+                attachEuclidian3DView();
+            }
+            if (euclidian3DView != null) {
+                euclidian3DView.applyViewSettingsFromStore();
+                euclidian3DView.rebuildNow();
             }
             if (algebraView != null) {
                 algebraView.reloadItems();
@@ -1192,6 +1218,26 @@ public class GfvGuiManager extends GuiManager {
     }
 
     /**
+     * 判断当前构造是否包含可见的 3D 对象.
+     *
+     * @return 是否存在可见 3D 对象
+     */
+    private boolean containsVisible3DGeo() {
+        try {
+            for (GeoElement geo : app.getKernel().getConstruction()
+                    .getGeoSetConstructionOrder()) {
+                if (geo instanceof com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoElement3D
+                        && geo.isEuclidianVisible() && geo.isVisibleInView3D()) {
+                    return true;
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+        return false;
+    }
+
+    /**
      * 获取扩展视图页签的本地化标题.
      *
      * @param viewId 视图编号
@@ -1480,11 +1526,12 @@ public class GfvGuiManager extends GuiManager {
             euclidian3DView = new GfvEuclidian3DView(app);
         } else {
             euclidian3DView.setLabels();
-            euclidian3DView.rebuildNow();
+            euclidian3DView.applyViewSettingsFromStore();
         }
         layout.showExtraView(GfvApp.VIEW_EUCLIDIAN3D,
                 extraViewTitle(GfvApp.VIEW_EUCLIDIAN3D), euclidian3DView);
         layout.updateVisibility();
+        euclidian3DView.rebuildNow();
     }
 
     /**

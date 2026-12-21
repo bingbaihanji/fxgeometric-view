@@ -7,6 +7,9 @@ import java.io.File;
 import javax.imageio.ImageIO;
 
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.euclidian3d.Gfv3DViewport;
+import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
+import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 
 import javafx.application.Application;
@@ -247,6 +250,9 @@ public class GeoFunVisApplication extends Application {
             boolean pick3dOk = false;
             boolean save3dOk = false;
             boolean reload3dOk = false;
+            boolean export2dCompatOk = false;
+            boolean export3dCompatOk = false;
+            boolean exportTextOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -564,6 +570,73 @@ public class GeoFunVisApplication extends Application {
                     saveSceneSnapshot(frame.getScene(), png3dFinal);
                     System.out.println("GFV_SMOKE_3D_PNG " + png3dFinal.getAbsolutePath());
                 }
+
+                // 12) 兼容 web Classic 3D 导出文件: EV2 映射到 EV1 2D 视图, 自动打开 3D,
+                // 渲染参数曲面 GeoSurfaceCartesian3D 与绝对定位 LaTeX 文本
+                File fixture = new File(input.getParentFile(), "3d-surface-export.ggb");
+                try (java.io.InputStream in = getClass()
+                        .getResourceAsStream("/gfv/samples/3d-surface-export.ggb")) {
+                    if (in != null) {
+                        java.nio.file.Files.copy(in, fixture.toPath(),
+                                java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    }
+                }
+                boolean loadedExport = fixture.exists() && gui.loadFile(fixture, false);
+                frame.getRoot().applyCss();
+                frame.getRoot().layout();
+                GfvEuclidian3DView exportView = gui.getGfvEuclidian3DView();
+                Gfv3DViewport exportVp = exportView == null ? null : exportView.getViewport();
+                EuclidianViewFx evExport = (EuclidianViewFx) app.getEuclidianView1();
+                evExport.paintNow();
+                double ev1Scale = app.getSettings().getEuclidian(1).getXscale();
+                boolean drawableF = app.getKernel().lookupLabel("f") != null
+                        && evExport.getDrawableFor(app.getKernel().lookupLabel("f")) != null;
+                boolean drawableA = app.getKernel().lookupLabel("a") != null
+                        && evExport.getDrawableFor(app.getKernel().lookupLabel("a")) != null;
+                export2dCompatOk = loadedExport && gui.getGfvLayout().isGraphicsViewVisible()
+                        && !gui.isAlgebraViewVisible()
+                        && Math.abs(ev1Scale - 11.06668462319021) < 0.2
+                        && drawableF && drawableA;
+                if (exportView != null && exportVp != null) {
+                    exportView.applyViewSettingsFromStore();
+                    exportView.rebuildNow();
+                    boolean titleLabel = exportView.containsLabelText("Solid of Revolution");
+                    boolean volumeLabel = exportView.containsLabelText("Volume");
+                    GeoElement boolI = app.getKernel().lookupLabel("i");
+                    boolean hiddenVolume = false;
+                    if (boolI instanceof com.bingbaihanji.geo.common.kernel.geos.GeoBoolean geoBool) {
+                        geoBool.setValue(false);
+                        geoBool.updateCascade();
+                        exportView.rebuildNow();
+                        hiddenVolume = !exportView.containsLabelText("Volume");
+                        geoBool.setValue(true);
+                        geoBool.updateCascade();
+                        exportView.rebuildNow();
+                    }
+                    boolean restoredVolume = exportView.containsLabelText("Volume");
+                    File pngExport = new File(input.getAbsolutePath() + ".3d-export.png");
+                    boolean capturedExport = exportVp.captureToPng(pngExport, 5000);
+                    int nonBgExport = countNonBackgroundPixels(pngExport);
+                    File pngWindowExport = new File(input.getAbsolutePath() + ".3d-export-window.png");
+                    saveSceneSnapshot(frame.getScene(), pngWindowExport);
+                    System.out.println("GFV_SMOKE_3D_EXPORT loaded=" + loadedExport
+                            + " show3d=" + gui.showView(GfvApp.VIEW_EUCLIDIAN3D)
+                            + " algebraHidden=" + !gui.isAlgebraViewVisible()
+                            + " ev1Scale=" + ev1Scale + " drawableF=" + drawableF
+                            + " drawableA=" + drawableA + " snap="
+                            + exportView.getSnapshotObjectCount() + " labels="
+                            + exportView.getLabelCount() + " pickable="
+                            + exportView.getPickableCount() + " title=" + titleLabel
+                            + " volume=" + volumeLabel + " hiddenVolume=" + hiddenVolume
+                            + " restoredVolume=" + restoredVolume + " captured="
+                            + capturedExport + " nonBg=" + nonBgExport);
+                    export3dCompatOk = gui.showView(GfvApp.VIEW_EUCLIDIAN3D)
+                            && exportView.getSnapshotObjectCount() >= 4
+                            && exportView.getPickableCount() >= 1 && capturedExport
+                            && nonBgExport > 1000 && exportVp.getGlFailureCount() == 0;
+                    exportTextOk = titleLabel && volumeLabel && hiddenVolume
+                            && restoredVolume;
+                }
             } catch (Throwable t) {
                 t.printStackTrace();
             }
@@ -580,13 +653,15 @@ public class GeoFunVisApplication extends Application {
                     + " keyboard=" + keyboardOk + " export=" + exportOk + " draw=" + drawOk
                     + " viewLang=" + viewLangOk + " slider=" + sliderOk + " help=" + helpOk
                     + " view3d=" + view3dOk + " pick3d=" + pick3dOk + " save3d=" + save3dOk
-                    + " reload3d=" + reload3dOk
+                    + " reload3d=" + reload3dOk + " export2d=" + export2dCompatOk
+                    + " export3d=" + export3dCompatOk + " exportText=" + exportTextOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
                     && languageOk && prefsOk && sheetOk && consprotOk && casOk && probOk
                     && statsOk && scriptOk && keyboardOk && exportOk && drawOk && viewLangOk
-                    && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk;
+                    && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
+                    && export2dCompatOk && export3dCompatOk && exportTextOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

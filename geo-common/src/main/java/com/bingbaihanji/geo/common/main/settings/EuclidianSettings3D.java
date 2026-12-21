@@ -168,6 +168,20 @@ public class EuclidianSettings3D extends EuclidianSettings {
 		return zscale;
 	}
 
+	/**
+	 * @return rotation angle around Oz in degrees
+	 */
+	public double getAngleA() {
+		return a;
+	}
+
+	/**
+	 * @return rotation angle around xOy axis in degrees
+	 */
+	public double getAngleB() {
+		return b;
+	}
+
 	@Override
 	public void setXscaleValue(double scale) {
 		super.setXscaleValue(scale);

@@ -14,6 +14,7 @@ import java.util.function.IntConsumer;
 
 import javax.imageio.ImageIO;
 
+import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.zonem.api.draw.MeshHandle;
 import com.bingbaihanji.zonem.api.structure.ColorSettings;
@@ -44,14 +45,17 @@ import javafx.application.Platform;
 import javafx.geometry.VPos;
 import javafx.scene.canvas.Canvas;
 import javafx.scene.canvas.GraphicsContext;
+import javafx.scene.image.Image;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.StackPane;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
+import javafx.scene.text.FontPosture;
 import javafx.scene.text.FontWeight;
 import javafx.scene.text.TextAlignment;
 
+import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -66,9 +70,6 @@ import org.lwjgl.opengl.GL30;
  * 截图读取与 JavaFX 覆盖层标签绘制.
  */
 public final class Gfv3DViewport extends StackPane {
-
-    /** 初始相机距离. */
-    private static final float DEFAULT_DISTANCE = 14.0f;
 
     /** 点击位移阈值 (像素). */
     private static final double CLICK_THRESHOLD = 3.0;
@@ -110,6 +111,38 @@ public final class Gfv3DViewport extends StackPane {
     private volatile IntConsumer onPickResult;
     private volatile GroundClickHandler onGroundClick;
     private volatile boolean pointToolActive;
+
+    // GeoGebra 3D 视图姿态 (角度/比例/投影), 由 <euclidianView3D> 设置应用
+    private double poseAngleA = -60.0;
+    private double poseAngleB = 20.0;
+    private double poseScale = 50.0;
+    private boolean poseOrthographic = true;
+    private volatile double logicalWidth = 640.0;
+    private volatile double logicalHeight = 480.0;
+    private volatile boolean posePendingForSize = true;
+    private volatile LatexImageProvider latexImageProvider;
+
+    /**
+     * LaTeX 文本图像提供者 (由 3D 视图注入, 在 FX 线程调用).
+     */
+    @FunctionalInterface
+    public interface LatexImageProvider {
+        /**
+         * 渲染 LaTeX 文本为图像.
+         *
+         * @param latex LaTeX 字符串
+         * @param fontSize 字号像素
+         * @param r 红色分量
+         * @param g 绿色分量
+         * @param b 蓝色分量
+         * @param bold 是否加粗
+         * @param italic 是否斜体
+         * @param serif 是否衬线
+         * @return JavaFX 图像, 失败返回 null
+         */
+        Image render(String latex, int fontSize, int r, int g, int b, boolean bold,
+                boolean italic, boolean serif);
+    }
 
     // 输入状态 (FX 线程)
     private double pressX;
@@ -157,16 +190,12 @@ public final class Gfv3DViewport extends StackPane {
         setMinSize(160, 120);
         getStyleClass().add("gfv-3d-viewport");
 
-        // 初始化 ZONEM 弧线球相机
+        // 初始化 ZONEM 弧线球相机 (默认姿态在构造末尾按 GeoGebra 3D 设置计算)
         camera.init(640, 480);
-        camera.setNearPlane(0.05f);
-        camera.setFarPlane(500f);
-        camera.setMinDistance(1.0f);
-        camera.setMaxDistance(120.0f);
-        camera.setOrthographic(false);
-        camera.setTarget(0f, 0f, 0f);
-        camera.setDistance(DEFAULT_DISTANCE);
-        resetCameraOrientation();
+        camera.setNearPlane(0.02f);
+        camera.setFarPlane(2000f);
+        camera.setMinDistance(0.5f);
+        camera.setMaxDistance(500.0f);
 
         // 创建 OpenGL JavaFX 画布
         GLCanvas.Builder builder = new GLCanvas.Builder();
@@ -205,9 +234,29 @@ public final class Gfv3DViewport extends StackPane {
             camera.mouseScrolled(event.getDeltaY());
             updateOverlay();
         });
-        widthProperty().addListener((obs, oldV, newV) -> Platform.runLater(this::updateOverlay));
-        heightProperty().addListener((obs, oldV, newV) -> Platform.runLater(this::updateOverlay));
+        widthProperty().addListener((obs, oldV, newV) -> {
+            logicalWidth = newV.doubleValue();
+            handleLogicalSizeChange();
+        });
+        heightProperty().addListener((obs, oldV, newV) -> {
+            logicalHeight = newV.doubleValue();
+            handleLogicalSizeChange();
+        });
+        applyStoredPose(640.0, 480.0);
+        posePendingForSize = true;
     }
+
+    /**
+     * 处理逻辑尺寸变化: 首次获得有效尺寸后按加载的设置应用相机姿态.
+     */
+    private void handleLogicalSizeChange() {
+        if (logicalWidth > 20.0 && logicalHeight > 20.0 && posePendingForSize) {
+            posePendingForSize = false;
+            applyStoredPose(logicalWidth, logicalHeight);
+        }
+        Platform.runLater(this::updateOverlay);
+    }
+
 
     // ------------------------------------------------------------------
     // GL 线程逻辑
@@ -672,24 +721,96 @@ public final class Gfv3DViewport extends StackPane {
     }
 
     /**
-     * 复位相机到默认视角.
+     * 复位相机到当前/加载的 GeoGebra 3D 视图姿态.
      */
     public void resetCamera() {
         camera.cancelInteraction();
-        camera.setTarget(0f, 0f, 0f);
-        camera.setDistance(DEFAULT_DISTANCE);
-        resetCameraOrientation();
+        applyStoredPose(Math.max(160.0, logicalWidth), Math.max(120.0, logicalHeight));
+    }
+
+    /**
+     * 应用 GeoGebra 3D 视图设置 (旋转角/比例/投影) 到相机.
+     *
+     * @param settings 3D 视图设置, null 时使用默认值
+     * @param width 视口逻辑宽度
+     * @param height 视口逻辑高度
+     */
+    public void applyGeoGebraViewSettings(EuclidianSettings3D settings, double width,
+            double height) {
+        if (settings != null) {
+            poseAngleA = settings.getAngleA();
+            poseAngleB = settings.getAngleB();
+            poseScale = Math.max(1.0, settings.getXscale());
+            poseOrthographic = settings.getProjection() != 1;
+        } else {
+            poseAngleA = -60.0;
+            poseAngleB = 20.0;
+            poseScale = 50.0;
+            poseOrthographic = true;
+        }
+        if (width > 20.0 && height > 20.0) {
+            logicalWidth = width;
+            logicalHeight = height;
+            posePendingForSize = false;
+            applyStoredPose(width, height);
+        } else {
+            posePendingForSize = true;
+        }
+    }
+
+    /**
+     * 按当前保存的姿态角度/比例/投影与视口尺寸更新相机.
+     *
+     * @param width 逻辑宽度
+     * @param height 逻辑高度
+     */
+    private void applyStoredPose(double width, double height) {
+        double scale = Math.max(1.0e-6, poseScale);
+        double visibleWorldHeight = height / scale;
+        double halfHeight = Math.max(0.5, visibleWorldHeight / 2.0);
+        Quaternionf q = geoGebraOrientation(poseAngleA, poseAngleB);
+        float fov = camera.getFov();
+        float distance;
+        if (poseOrthographic) {
+            // ZONEM ArcballCamera 正交半高 = distance * 0.8
+            distance = (float) (halfHeight / 0.8);
+        } else {
+            distance = (float) (halfHeight / Math.tan(fov / 2.0));
+        }
+        distance = Math.max(1.0f, Math.min(2000.0f, distance));
+        camera.applyAnimationPose(0f, 0f, 0f, distance, q.x, q.y, q.z, q.w, fov,
+                poseOrthographic, 0f);
+        camera.setMinDistance(Math.max(0.2f, distance * 0.05f));
+        camera.setMaxDistance(Math.max(120.0f, distance * 12.0f));
         updateOverlay();
     }
 
     /**
-     * 设置默认初始视角四元数 (类似 GeoGebra 默认斜视角度).
+     * 根据 GeoGebra 旋转角 (a 绕 Oz, b 绕 xOy) 计算 ZONEM 相机朝向四元数.
+     *
+     * @param angleADeg 绕 Oz 旋转角 (度)
+     * @param angleBDeg 绕 xOy 倾斜角 (度)
+     * @return 相机旋转四元数 (局部 +Z 映射到观察方向, +Y 映射到屏幕上方)
      */
-    private void resetCameraOrientation() {
-        Quaternionf q = new Quaternionf()
-                .rotateY((float) Math.toRadians(-30.0))
-                .rotateX((float) Math.toRadians(-22.0));
-        camera.setRotationQuat(q.x, q.y, q.z, q.w);
+    public static Quaternionf geoGebraOrientation(double angleADeg, double angleBDeg) {
+        double a = Math.toRadians(angleADeg);
+        double b = Math.toRadians(angleBDeg);
+        double cb = Math.cos(b);
+        double sb = Math.sin(b);
+        double ca = Math.cos(a);
+        double sa = Math.sin(a);
+        // GeoGebra: eye=(cos b cos a, cos b sin a, sin b), up=(-sin b cos a, -sin b sin a, cos b)
+        // 渲染空间映射 (x,y,z) -> (x,z,-y)
+        Vector3f eye = new Vector3f((float) (cb * ca), (float) sb, (float) (-cb * sa))
+                .normalize();
+        Vector3f up = new Vector3f((float) (-sb * ca), (float) cb, (float) (sb * sa))
+                .normalize();
+        Vector3f right = new Vector3f(up).cross(eye, new Vector3f()).normalize();
+        Matrix3f m = new Matrix3f();
+        m.setColumn(0, right);
+        m.setColumn(1, up);
+        m.setColumn(2, eye);
+        return new Quaternionf().setFromUnnormalized(m);
     }
 
     /**
@@ -698,6 +819,7 @@ public final class Gfv3DViewport extends StackPane {
      * @param orthographic 是否正交
      */
     public void setOrthographic(boolean orthographic) {
+        poseOrthographic = orthographic;
         camera.setOrthographic(orthographic);
         updateOverlay();
     }
@@ -991,8 +1113,17 @@ public final class Gfv3DViewport extends StackPane {
         double sxScale = w / vw;
         double syScale = h / vh;
         Matrix4f vp = new Matrix4f(camera.getProjectionMatrix()).mul(camera.getViewMatrix());
+        // 先绘制世界空间标签, 再绘制绝对屏幕标签 (标题/公式位于最上层)
         for (Gfv3DSceneSnapshot.Label label : snapshot.getLabels()) {
-            Vector4f clip = new Vector4f(label.getX(), label.getY(), label.getZ(), 1.0f).mul(vp);
+            if (label.isAbsolute()) {
+                continue;
+            }
+            if (label.isLatex()) {
+                drawWorldLatex(gc, label, vp, vw, vh, sxScale, syScale);
+                continue;
+            }
+            Vector4f clip = new Vector4f(label.getX(), label.getY(), label.getZ(), 1.0f)
+                    .mul(vp);
             if (clip.w <= 1e-6f) {
                 continue;
             }
@@ -1005,6 +1136,130 @@ public final class Gfv3DViewport extends StackPane {
             double py = (1.0 - (ndcY * 0.5 + 0.5)) * vh * syScale;
             drawLabel(gc, label, px, py);
         }
+        for (Gfv3DSceneSnapshot.Label label : snapshot.getLabels()) {
+            if (!label.isAbsolute()) {
+                continue;
+            }
+            drawAbsoluteLabel(gc, label, w, h);
+        }
+    }
+
+    /**
+     * 绘制世界空间 LaTeX 标签.
+     *
+     * @param gc 图形上下文
+     * @param label 标签
+     * @param vp 视图投影矩阵
+     * @param vw 相机视口宽
+     * @param vh 相机视口高
+     * @param sxScale x 缩放
+     * @param syScale y 缩放
+     */
+    private void drawWorldLatex(GraphicsContext gc, Gfv3DSceneSnapshot.Label label,
+            Matrix4f vp, int vw, int vh, double sxScale, double syScale) {
+        Vector4f clip = new Vector4f(label.getX(), label.getY(), label.getZ(), 1.0f).mul(vp);
+        if (clip.w <= 1e-6f) {
+            return;
+        }
+        float ndcX = clip.x / clip.w;
+        float ndcY = clip.y / clip.w;
+        if (ndcX < -1.05f || ndcX > 1.05f || ndcY < -1.05f || ndcY > 1.05f) {
+            return;
+        }
+        double px = (ndcX * 0.5 + 0.5) * vw * sxScale;
+        double py = (1.0 - (ndcY * 0.5 + 0.5)) * vh * syScale;
+        Image image = renderLatexImage(label);
+        if (image != null) {
+            gc.drawImage(image, px, py);
+        } else {
+            drawLabel(gc, label, px, py);
+        }
+    }
+
+    /**
+     * 获取 LaTeX 标签图像.
+     *
+     * @param label 标签
+     * @return 图像或 null
+     */
+    private Image renderLatexImage(Gfv3DSceneSnapshot.Label label) {
+        LatexImageProvider provider = latexImageProvider;
+        if (provider == null) {
+            return null;
+        }
+        try {
+            return provider.render(label.getText(), Math.max(8, Math.round(label.getFontSize())),
+                    label.getR(), label.getG(), label.getB(), label.isBold(), label.isItalic(),
+                    label.isSerif());
+        } catch (RuntimeException e) {
+            Log.debug(e);
+            return null;
+        }
+    }
+
+    /**
+     * 绘制绝对屏幕位置的文本对象 (GeoText); 当窗口较小时将越界文本收敛到视口内.
+     *
+     * @param gc 图形上下文
+     * @param label 标签
+     * @param w 覆盖层宽度
+     * @param h 覆盖层高度
+     */
+    private void drawAbsoluteLabel(GraphicsContext gc, Gfv3DSceneSnapshot.Label label,
+            double w, double h) {
+        double x = label.getAbsX();
+        double y = label.getAbsY();
+        if (label.isLatex()) {
+            Image image = renderLatexImage(label);
+            if (image != null) {
+                // 原文件按较大 3D 视口布局, 视口较小时保持文本可见
+                if (x + image.getWidth() > w - 4) {
+                    x = Math.max(4.0, w - image.getWidth() - 4.0);
+                }
+                if (y + image.getHeight() > h - 4) {
+                    y = Math.max(4.0, h - image.getHeight() - 4.0);
+                }
+                gc.drawImage(image, x, y);
+                return;
+            }
+        }
+        String text = label.getText();
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        gc.setFont(labelFont(label, Math.round(label.getFontSize())));
+        gc.setTextAlign(TextAlignment.LEFT);
+        gc.setTextBaseline(VPos.TOP);
+        double lineHeight = label.getFontSize() * 1.3;
+        // 估算纯文本宽度 (中英文按字符宽度近似), 避免超出视口
+        double estWidth = Math.min(w - 8.0, text.length() * label.getFontSize() * 0.62);
+        if (x + estWidth > w - 4) {
+            x = Math.max(4.0, Math.min(x, w - estWidth - 4.0));
+        }
+        if (y + lineHeight > h - 4) {
+            y = Math.max(4.0, h - lineHeight - 4.0);
+        }
+        gc.setLineWidth(3.0);
+        gc.setLineDashes();
+        gc.setStroke(Color.WHITE);
+        gc.strokeText(text, x, y);
+        gc.setFill(Color.rgb(label.getR(), label.getG(), label.getB()));
+        gc.fillText(text, x, y);
+    }
+
+    /**
+     * 构造标签字体.
+     *
+     * @param label 标签
+     * @param size 字号
+     * @return JavaFX 字体
+     */
+    private static Font labelFont(Gfv3DSceneSnapshot.Label label, double size) {
+        String family = label.isSerif() ? "Serif" : "System";
+        FontWeight weight = label.isBold() || label.isSelected() ? FontWeight.BOLD
+                : FontWeight.NORMAL;
+        FontPosture posture = label.isItalic() ? FontPosture.ITALIC : FontPosture.REGULAR;
+        return Font.font(family, weight, posture, size);
     }
 
     /**
@@ -1021,17 +1276,32 @@ public final class Gfv3DViewport extends StackPane {
         if (text == null || text.isEmpty()) {
             return;
         }
-        gc.setFont(Font.font("System", label.isSelected() ? FontWeight.BOLD : FontWeight.NORMAL,
-                13));
+        gc.setFont(labelFont(label, label.getFontSize()));
+        gc.setLineWidth(3.0);
+        gc.setLineDashes();
+        gc.setStroke(Color.WHITE);
+        gc.setFill(Color.rgb(label.getR(), label.getG(), label.getB()));
+        if (label.isCentered()) {
+            gc.setTextAlign(TextAlignment.CENTER);
+            gc.setTextBaseline(VPos.CENTER);
+            gc.strokeText(text, px, py);
+            gc.fillText(text, px, py);
+            return;
+        }
         gc.setTextAlign(TextAlignment.LEFT);
         gc.setTextBaseline(VPos.BASELINE);
         double tx = px + 6;
         double ty = py - 6;
-        gc.setLineWidth(3.0);
-        gc.setLineDashes();
-        gc.setStroke(Color.WHITE);
         gc.strokeText(text, tx, ty);
-        gc.setFill(Color.rgb(label.getR(), label.getG(), label.getB()));
         gc.fillText(text, tx, ty);
+    }
+
+    /**
+     * 设置 LaTeX 图像渲染器.
+     *
+     * @param provider 渲染回调
+     */
+    public void setLatexImageProvider(LatexImageProvider provider) {
+        this.latexImageProvider = provider;
     }
 }

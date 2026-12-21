@@ -263,9 +263,18 @@ public final class Gfv3DSceneSnapshot {
         private final int g;
         private final int b;
         private final boolean selected;
+        private final boolean absolute;
+        private final float absX;
+        private final float absY;
+        private final float fontSize;
+        private final boolean bold;
+        private final boolean italic;
+        private final boolean serif;
+        private final boolean latex;
+        private final boolean centered;
 
         /**
-         * 构造标签.
+         * 构造世界空间普通标签.
          *
          * @param text 文本
          * @param x 渲染空间 x
@@ -278,6 +287,34 @@ public final class Gfv3DSceneSnapshot {
          */
         public Label(String text, float x, float y, float z, int r, int g, int b,
                 boolean selected) {
+            this(text, x, y, z, r, g, b, selected, false, 0f, 0f, 13f, false, false, false,
+                    false, false);
+        }
+
+        /**
+         * 构造完整属性标签.
+         *
+         * @param text 文本
+         * @param x 渲染空间 x
+         * @param y 渲染空间 y
+         * @param z 渲染空间 z
+         * @param r sRGB 红色分量
+         * @param g sRGB 绿色分量
+         * @param b sRGB 蓝色分量
+         * @param selected 是否选中高亮
+         * @param absolute 是否绝对屏幕位置
+         * @param absX 绝对屏幕 x (逻辑像素)
+         * @param absY 绝对屏幕 y (逻辑像素, 顶部为 0)
+         * @param fontSize 字号像素
+         * @param bold 是否加粗
+         * @param italic 是否斜体
+         * @param serif 是否衬线字体
+         * @param latex 是否 LaTeX 公式
+         * @param centered 是否居中绘制 (坐标轴刻度)
+         */
+        public Label(String text, float x, float y, float z, int r, int g, int b,
+                boolean selected, boolean absolute, float absX, float absY, float fontSize,
+                boolean bold, boolean italic, boolean serif, boolean latex, boolean centered) {
             this.text = text;
             this.x = x;
             this.y = y;
@@ -286,6 +323,15 @@ public final class Gfv3DSceneSnapshot {
             this.g = g;
             this.b = b;
             this.selected = selected;
+            this.absolute = absolute;
+            this.absX = absX;
+            this.absY = absY;
+            this.fontSize = fontSize;
+            this.bold = bold;
+            this.italic = italic;
+            this.serif = serif;
+            this.latex = latex;
+            this.centered = centered;
         }
 
         /**
@@ -342,6 +388,69 @@ public final class Gfv3DSceneSnapshot {
          */
         public boolean isSelected() {
             return selected;
+        }
+
+        /**
+         * @return 是否绝对屏幕位置
+         */
+        public boolean isAbsolute() {
+            return absolute;
+        }
+
+        /**
+         * @return 绝对屏幕 x
+         */
+        public float getAbsX() {
+            return absX;
+        }
+
+        /**
+         * @return 绝对屏幕 y
+         */
+        public float getAbsY() {
+            return absY;
+        }
+
+        /**
+         * @return 字号像素
+         */
+        public float getFontSize() {
+            return fontSize;
+        }
+
+        /**
+         * @return 是否加粗
+         */
+        public boolean isBold() {
+            return bold;
+        }
+
+        /**
+         * @return 是否斜体
+         */
+        public boolean isItalic() {
+            return italic;
+        }
+
+        /**
+         * @return 是否衬线字体
+         */
+        public boolean isSerif() {
+            return serif;
+        }
+
+        /**
+         * @return 是否 LaTeX 公式
+         */
+        public boolean isLatex() {
+            return latex;
+        }
+
+        /**
+         * @return 是否居中绘制
+         */
+        public boolean isCentered() {
+            return centered;
         }
     }
 
