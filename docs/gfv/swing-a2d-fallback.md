@@ -13,6 +13,7 @@
 | FB-05 | 打印 | 后续阶段通过 AWT `Printable`/JavaFX `PrinterJob` 实现 | JavaFX 17 无内置打印 API | 待定 | 引入 `javafx.print.PrinterJob`，必要时用 AWT 兜底 | M4 | 预留 |
 | FB-06 | AWT 版 `G*`/`AwtFactory` 实现 | 复制 `desktop/canvas-desktop` 为 `geo-canvas-desktop`，供过渡期 `geo-renderer-desktop` 与无界面测试（`.ggb` 往返）使用 | `renderer-desktop` 依赖其 AWT 类；无界面冒烟测试需要可用的 `AwtFactory` | `geo-canvas-desktop` | 新 UI 全部走 `geo-canvas-javafx`；retex 迁移后不再作为运行时依赖，仅测试保留 | M0 起过渡 | 已登记 |
 | FB-07 | 几何布尔/轮廓运算 | `geo-canvas-javafx` 中 `GGeneralPathFx`/`GAreaFx`/`GBasicStrokeFx`/各 `GRectangle2DFx` 等用 `java.awt.geom`（`Path2D`/`Area`/`BasicStroke`/`Line2D` 等）做纯数学几何运算（contains/intersects/布尔加减/描边轮廓/边界计算），不涉及 AWT 绘制或 Swing 组件 | JavaFX `GraphicsContext` 只提供绘制，无路径包含判断、区域布尔运算、描边轮廓 API | `geo-canvas-javafx/.../awt/*Fx` | 如需彻底去除 AWT，可在后续用纯 Java 几何实现替换（性能敏感处已按需缓存）；当前不作为渲染路径 | M1 | 已登记 |
+| FB-08 | 公式编辑器 MathField（代数区行内编辑/输入栏公式模板） | 代数区行内编辑与输入栏使用 JavaFX `TextField` 纯文本，按 `getDefinitionForInputBar()` 定义字符串编辑与解析（LaTeX 仅用于只读显示，经 retex 渲染） | `editor-desktop` 的 `MathFieldD` 为 Swing 组件且依赖整个 `editor-desktop` 模块，数学模板/符号键盘/结构化编辑完整移植成本高 | `gfv-desktop` 的 `GfvAlgebraView`、`GfvAlgebraInput` | 后续移植 `editor-desktop`（或以 `SwingNode` 包装 `MathFieldD` 过渡）替换为数学公式编辑器，并移除纯文本编辑路径 | M2 | 已登记 |
 
 ## 说明
 
@@ -23,3 +24,9 @@
 
 - 已落地：FB-01（`DrawEquationFx` AWT 离屏渲染 → JavaFX 图像）、FB-02（`GTextLayoutFx` 使用 AWT `TextLayout` 度量）、FB-03（`GfvXmlio`/`GBufferedImageFx` 用 ImageIO 编解码）、FB-06（测试依赖）、FB-07（`java.awt.geom` 纯几何运算）。
 - 实际绘制路径：`EuclidianViewFx` 通过 JavaFX `Canvas` + `GGraphics2DFx`（`GraphicsContext`）直接绘制背景/坐标轴/网格/对象，未使用 Swing 组件；`gfv-desktop` 仅 `DrawEquationFx`、`GfvXmlio`、`GeoFunVisApplication`（冒烟快照）触及 AWT/ImageIO。
+
+## M2 状态
+
+- 新增：FB-08（公式编辑器 MathField 暂用 JavaFX `TextField` 纯文本编辑）。
+- 经典面板均为原生 JavaFX 控件：菜单栏 `GfvMenuBar`、工具栏 `GfvToolbar`（geo-common 内置工具图标）、代数区 `GfvAlgebraView`（LaTeX 经 retex 离屏渲染并缓存，沿用 FB-01）、输入栏 `GfvAlgebraInput`/`GfvInputField`/`GfvInputHelpPanel`、样式栏 `GfvEuclidianStyleBar`、绘图区/空白处/代数区右键菜单、生命周期与对话框管理 `GfvGuiManager`/`GfvDialogManager`、快捷键 `GfvKeyDispatcher`。未引入 Swing 组件。
+- 简化项（后续补齐）：样式栏暂未实现点捕捉下拉、角度间隔、表格文字对齐/括号等少数高级按钮；`GfvDialogManager` 的属性/高级选项对话框为占位（M3 实现）；代数区分组为 JavaFX 简化分组视图。

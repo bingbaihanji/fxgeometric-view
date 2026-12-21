@@ -1,0 +1,321 @@
+package com.bingbaihanji.gfv.main;
+
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+
+import com.bingbaihanji.geo.common.awt.GPoint;
+import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
+import com.bingbaihanji.geo.common.euclidian.EuclidianView;
+import com.bingbaihanji.geo.common.kernel.StringTemplate;
+import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
+import com.bingbaihanji.geo.common.main.App;
+import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
+import com.bingbaihanji.geo.common.util.CopyPaste;
+import com.bingbaihanji.geo.editor.share.util.KeyCodes;
+import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.gui.GfvGuiManager;
+
+import javafx.scene.Node;
+import javafx.scene.Scene;
+import javafx.scene.control.TextInputControl;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+
+/**
+ * GFV 全局快捷键分发器（对照 GeoGebra desktop 的 GlobalKeyDispatcherD 移植）。
+ * <p>
+ * 在 Scene 上监听按键并转换为编辑器 {@link KeyCodes}，委托公共 {@link GlobalKeyDispatcher}
+ * 实现与桌面版一致的 ESC/Enter/Tab/F 键、Ctrl 快捷键、选中对象方向键移动等行为。
+ */
+public class GfvKeyDispatcher extends GlobalKeyDispatcher {
+
+    private final GfvApp app;
+    private final GfvGuiManager gui;
+    private Scene scene;
+    private boolean newWindowAllowed = true;
+
+    public GfvKeyDispatcher(GfvApp app, GfvGuiManager gui) {
+        super(app);
+        this.app = app;
+        this.gui = gui;
+    }
+
+    public void install(Scene scene) {
+        this.scene = scene;
+        scene.addEventFilter(KeyEvent.KEY_PRESSED, this::onKeyPressed);
+        scene.addEventFilter(KeyEvent.KEY_TYPED, this::onKeyTyped);
+        scene.addEventFilter(KeyEvent.KEY_RELEASED, this::onKeyReleased);
+    }
+
+    private boolean onKeyPressed(KeyEvent event) {
+        Node focus = scene == null ? null : scene.getFocusOwner();
+        if (focus instanceof TextInputControl) {
+            return false;
+        }
+        if (event.getCode() == KeyCode.F10 && event.isShiftDown()
+                || event.getCode() == KeyCode.CONTEXT_MENU) {
+            showContextMenu();
+            event.consume();
+            return true;
+        }
+        KeyCodes key = map(event.getCode());
+        if (key == KeyCodes.UNKNOWN) {
+            return false;
+        }
+        boolean shift = event.isShiftDown();
+        boolean ctrl = event.isControlDown() || event.isMetaDown();
+        boolean alt = event.isAltDown();
+        boolean fromEV = isFromEuclidianView(focus);
+        if (ctrl && !alt && key == KeyCodes.E) {
+            gui.showPropertiesPlaceholder();
+            event.consume();
+            return true;
+        }
+        if (handleGeneralKeys(key, shift, ctrl, alt, false, fromEV)) {
+            event.consume();
+            return true;
+        }
+        if (fromEV || isInAlgebraView(focus)) {
+            ArrayList<GeoElement> selected = selection.getSelectedGeos();
+            if (handleSelectedGeosKeys(key, selected, shift, ctrl, alt, false)) {
+                event.consume();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void onKeyTyped(KeyEvent event) {
+        Node focus = scene == null ? null : scene.getFocusOwner();
+        if (focus instanceof TextInputControl || event.isControlDown() || event.isAltDown()
+                || event.isMetaDown()) {
+            return;
+        }
+        String ch = event.getCharacter();
+        if (ch != null && ch.length() == 1) {
+            keyPressedOnGeo(ch.charAt(0));
+        }
+    }
+
+    private void onKeyReleased(KeyEvent event) {
+        newWindowAllowed = true;
+    }
+
+    private boolean isFromEuclidianView(Node focus) {
+        return app.getEuclidianView1() instanceof EuclidianViewFx
+                && focus == ((EuclidianViewFx) app.getEuclidianView1()).getCanvas();
+    }
+
+    private boolean isInAlgebraView(Node focus) {
+        Node algebra = gui.getAlgebraView();
+        if (algebra == null || focus == null) {
+            return false;
+        }
+        Node current = focus;
+        while (current != null) {
+            if (current == algebra) {
+                return true;
+            }
+            current = current.getParent();
+        }
+        return false;
+    }
+
+    private void showContextMenu() {
+        EuclidianView view = app.getActiveEuclidianView();
+        ArrayList<GeoElement> selected = selection.getSelectedGeos();
+        if (selected != null && !selected.isEmpty()) {
+            gui.showPopupMenu(selected, view, new GPoint(0, 0));
+        } else {
+            gui.showDrawingPadPopup(view, new GPoint(0, 0));
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // GlobalKeyDispatcher 钩子
+    // ------------------------------------------------------------------
+
+    @Override
+    protected boolean handleCtrlKey(
+            KeyCodes key, boolean isShiftDown, boolean fromSpreadsheet, boolean fromEuclidianView) {
+        return handleCtrlKeys(key, isShiftDown, fromSpreadsheet, fromEuclidianView);
+    }
+
+    @Override
+    protected boolean handleEnter() {
+        if (super.handleEnter()) {
+            return true;
+        }
+        if (app.isUsingFullGui() && app.getGuiManager().noMenusOpen()) {
+            if (app.showAlgebraInput() && gui.getAlgebraInput() != null
+                    && !gui.getAlgebraInput().hasFieldFocus()) {
+                gui.getAlgebraInput().requestFocus();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    @Override
+    protected boolean handleTabDesktop(boolean isControlDown, boolean isShiftDown) {
+        EuclidianView ev = app.getActiveEuclidianView();
+        ev.closeDropdowns();
+        if (isControlDown && app.isUsingFullGui()) {
+            // M2 单视图：仅在代数区/绘图区之间切换焦点
+            if (isFromEuclidianView(scene == null ? null : scene.getFocusOwner())) {
+                gui.getAlgebraView().requestFocus();
+            } else {
+                ev.requestFocus();
+            }
+            return true;
+        }
+        Node focus = scene == null ? null : scene.getFocusOwner();
+        boolean useTab = (focus == null || isFromEuclidianView(focus) || isInAlgebraView(focus));
+        if (useTab) {
+            if (isShiftDown) {
+                selection.selectPreviousGeo();
+            } else {
+                selection.selectNextGeo();
+            }
+            return true;
+        }
+        return false;
+    }
+
+    @Override
+    protected void handleCopyCut(boolean cut) {
+        Node focus = scene == null ? null : scene.getFocusOwner();
+        if (focus instanceof TextInputControl) {
+            return;
+        }
+        CopyPaste.handleCutCopy(app, cut);
+    }
+
+    @Override
+    protected void handleCtrlV() {
+        Node focus = scene == null ? null : scene.getFocusOwner();
+        if (focus instanceof TextInputControl) {
+            return;
+        }
+        app.setWaitCursor();
+        app.getCopyPaste().pasteFromXML(app);
+        app.setDefaultCursor();
+    }
+
+    @Override
+    protected boolean handleCtrlShiftN(boolean isAltDown) {
+        return false;
+    }
+
+    @Override
+    protected void copyDefinitionsToInputBarAsList(List<GeoElement> geos) {
+        StringBuilder sb = new StringBuilder();
+        sb.append('{');
+        Iterator<GeoElement> it = geos.iterator();
+        while (it.hasNext()) {
+            sb.append(it.next().getFormulaString(StringTemplate.defaultTemplate, false));
+            if (it.hasNext()) {
+                sb.append(',');
+            }
+        }
+        sb.append('}');
+        gui.setInputText(sb.toString());
+    }
+
+    @Override
+    protected void showPrintPreview(App app2) {
+        gui.showInfo(app.getLocalization().getMenu("PrintPreview"),
+                "打印预览将在 M4 阶段提供。");
+    }
+
+    @Override
+    protected void createNewWindow() {
+        if (newWindowAllowed) {
+            newWindowAllowed = false;
+            gui.showInfo(app.getLocalization().getMenu("NewWindow"),
+                    "多窗口将在后续阶段提供。");
+        }
+    }
+
+    @Override
+    protected boolean openToolHelp() {
+        gui.openHelp();
+        return true;
+    }
+
+    // ------------------------------------------------------------------
+    // JavaFX KeyCode -> 编辑器 KeyCodes 映射
+    // ------------------------------------------------------------------
+
+    private static KeyCodes map(KeyCode code) {
+        if (code == null) {
+            return KeyCodes.UNKNOWN;
+        }
+        String name = code.getName();
+        switch (code) {
+            case DIGIT0:
+            case DIGIT1:
+            case DIGIT2:
+            case DIGIT3:
+            case DIGIT4:
+            case DIGIT5:
+            case DIGIT6:
+            case DIGIT7:
+            case DIGIT8:
+            case DIGIT9:
+                return KeyCodes.valueOf("K" + name.substring(5));
+            case NUMPAD0:
+            case NUMPAD1:
+            case NUMPAD2:
+            case NUMPAD3:
+            case NUMPAD4:
+            case NUMPAD5:
+            case NUMPAD6:
+            case NUMPAD7:
+            case NUMPAD8:
+            case NUMPAD9:
+                return KeyCodes.valueOf(name);
+            case BACK_SPACE:
+                return KeyCodes.BACKSPACE;
+            case CONTROL:
+                return KeyCodes.CTRL;
+            case BACK_SLASH:
+                return KeyCodes.BACKSLASH;
+            case OPEN_BRACKET:
+                return KeyCodes.LEFT_SQUARE_BRACKET;
+            case CLOSE_BRACKET:
+                return KeyCodes.RIGHT_SQUARE_BRACKET;
+            case QUOTE:
+                return KeyCodes.APOSTROPHE;
+            case PAGE_UP:
+                return KeyCodes.PAGEUP;
+            case PAGE_DOWN:
+                return KeyCodes.PAGEDOWN;
+            case CONTEXT_MENU:
+                return KeyCodes.CONTEXT_MENU;
+            case WINDOWS:
+                return KeyCodes.WINDOWS;
+            case MULTIPLY:
+                return KeyCodes.NUMPADASTERISK;
+            case DIVIDE:
+                return KeyCodes.NUMPADSLASH;
+            case DECIMAL:
+                return KeyCodes.DECIMALPOINT;
+            case SEPARATOR:
+                return KeyCodes.DECIMALCOMMA;
+            case NUMBER_SIGN:
+                return KeyCodes.HASH;
+            case UNDEFINED:
+                return KeyCodes.UNKNOWN;
+            default:
+                break;
+        }
+        try {
+            return KeyCodes.valueOf(name);
+        } catch (IllegalArgumentException e) {
+            return KeyCodes.UNKNOWN;
+        }
+    }
+}

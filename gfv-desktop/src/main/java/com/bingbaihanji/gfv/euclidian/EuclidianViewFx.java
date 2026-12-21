@@ -355,7 +355,14 @@ public class EuclidianViewFx extends EuclidianView {
 
     @Override
     public void closeDropdowns() {
-        // 下拉列表在后续阶段实现
+        if (getApplication() instanceof com.bingbaihanji.gfv.GfvApp) {
+            com.bingbaihanji.gfv.GfvApp gfvApp =
+                    (com.bingbaihanji.gfv.GfvApp) getApplication();
+            if (gfvApp.getGfvGuiManager() != null
+                    && gfvApp.getGfvGuiManager().getStyleBar() != null) {
+                gfvApp.getGfvGuiManager().getStyleBar().hidePopups();
+            }
+        }
     }
 
     @Override
@@ -370,7 +377,14 @@ public class EuclidianViewFx extends EuclidianView {
 
     @Override
     protected void setStyleBarMode(int mode) {
-        // 样式栏在 M2/M3 实现
+        if (getApplication() instanceof com.bingbaihanji.gfv.GfvApp) {
+            com.bingbaihanji.gfv.GfvApp gfvApp =
+                    (com.bingbaihanji.gfv.GfvApp) getApplication();
+            if (gfvApp.getGfvGuiManager() != null
+                    && gfvApp.getGfvGuiManager().getStyleBar() != null) {
+                gfvApp.getGfvGuiManager().getStyleBar().setMode(mode);
+            }
+        }
     }
 
     @Override
@@ -385,6 +399,13 @@ public class EuclidianViewFx extends EuclidianView {
 
     @Override
     protected EuclidianStyleBar newEuclidianStyleBar() {
+        if (getApplication() instanceof com.bingbaihanji.gfv.GfvApp) {
+            com.bingbaihanji.gfv.GfvApp gfvApp =
+                    (com.bingbaihanji.gfv.GfvApp) getApplication();
+            if (gfvApp.getGfvGuiManager() != null) {
+                return gfvApp.getGfvGuiManager().getStyleBar();
+            }
+        }
         return null;
     }
 

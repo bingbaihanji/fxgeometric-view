@@ -239,3 +239,5 @@ geo-canvas-desktop → geo-canvas-base
 - 2026-12-21：仓库原地多模块化，GeoGebra 源码原样复制后统一改包名。
 - 2026-12-21：首期范围为「经典 5 核心 2D 完整版」。
 - 2026-12-21：包名由 `org.geogebra.*` 改为 `com.bingbaihanji.geo.*`；每个模块 `pom.xml` 增加 `<description>`。
+- 2026-12-21：模块目录与坐标由 `geogebra-*` 重命名为 `geo-*`。
+- 2026-12-21：M2 经典面板落地：JavaFX 实现菜单栏/工具栏/代数区/输入栏/样式栏/右键菜单/撤销重做/全局快捷键；代数区基于 `AlgebraViewUIAdapter`；公式编辑器暂用纯文本 `TextField`（FB-08），属性/高级设置对话框占位待 M3。

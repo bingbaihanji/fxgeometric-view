@@ -1,0 +1,1031 @@
+package com.bingbaihanji.gfv.gui;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedList;
+import java.util.List;
+
+import com.bingbaihanji.geo.common.awt.GPoint;
+import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
+import com.bingbaihanji.geo.common.euclidian.EuclidianView;
+import com.bingbaihanji.geo.common.euclidian.EuclidianViewInterfaceCommon;
+import com.bingbaihanji.geo.common.euclidian.event.AbstractEvent;
+import com.bingbaihanji.geo.common.gui.GuiManager;
+import com.bingbaihanji.geo.common.gui.Layout;
+import com.bingbaihanji.geo.common.gui.toolbar.ToolBar;
+import com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolNavigation;
+import com.bingbaihanji.geo.common.io.XMLStringBuilder;
+import com.bingbaihanji.geo.common.kernel.ModeSetter;
+import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
+import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.GfvFrame;
+import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.gui.algebra.GfvAlgebraView;
+import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuChooseGeo;
+import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuGeoElement;
+import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuGraphicsWindow;
+import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
+import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
+import com.bingbaihanji.gfv.gui.inputbar.GfvInputHelpPanel;
+import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidianStyleBar;
+
+import javafx.application.Platform;
+import javafx.scene.Node;
+import javafx.scene.control.Alert;
+import javafx.scene.control.ButtonBar;
+import javafx.scene.control.ButtonType;
+import javafx.stage.FileChooser;
+import javafx.stage.Stage;
+
+/**
+ * GFV GUI 管理中心（对照 GeoGebra desktop 的 GuiManagerD 移植）。
+ * <p>
+ * 负责组织菜单栏、工具栏、代数区、输入栏、样式栏、右键菜单、对话框与文件打开保存流程，
+ * 并实现 {@link GuiManager} 的平台钩子以接入 GeoGebra 公共内核。
+ */
+public class GfvGuiManager extends GuiManager {
+
+    private static final int MAX_RECENT_FILES = 8;
+
+    private final GfvApp app;
+    private GfvFrame frame;
+    private GfvLayout layout;
+    private GfvMenuBar menuBar;
+    private GfvToolbar toolbar;
+    private GfvAlgebraView algebraView;
+    private GfvAlgebraInput algebraInput;
+    private GfvInputHelpPanel inputHelpPanel;
+    private GfvEuclidianStyleBar styleBar;
+    private GfvDialogManager dialogManager;
+    private String toolbarDefinition;
+    private final LinkedList<File> recentFiles = new LinkedList<>();
+    private File lastDirectory;
+    private javafx.scene.control.ContextMenu openContextMenu;
+
+    public GfvGuiManager(GfvApp app) {
+        super(app);
+        this.app = app;
+        this.toolbarDefinition = ToolBar.getAllTools(app);
+        this.dialogManager = new GfvDialogManager(app, this);
+    }
+
+    public GfvApp getGfvApp() {
+        return app;
+    }
+
+    public void setFrame(GfvFrame frame) {
+        this.frame = frame;
+    }
+
+    public GfvFrame getFrame() {
+        return frame;
+    }
+
+    public Stage getStage() {
+        return frame == null ? null : frame.getStage();
+    }
+
+    public GfvDialogManager getGfvDialogManager() {
+        return dialogManager;
+    }
+
+    public GfvAlgebraView getAlgebraView() {
+        return algebraView;
+    }
+
+    public GfvAlgebraInput getAlgebraInput() {
+        return algebraInput;
+    }
+
+    public GfvEuclidianStyleBar getStyleBar() {
+        return styleBar;
+    }
+
+    public GfvMenuBar getGfvMenuBar() {
+        return menuBar;
+    }
+
+    public GfvToolbar getGfvToolbar() {
+        return toolbar;
+    }
+
+    public GfvInputHelpPanel getInputHelpPanel() {
+        return inputHelpPanel;
+    }
+
+    @Override
+    public void initialize() {
+        layout = new GfvLayout(app, this);
+        menuBar = new GfvMenuBar(app, this);
+        toolbar = new GfvToolbar(app, this);
+        algebraView = new GfvAlgebraView(app, this);
+        algebraInput = new GfvAlgebraInput(app, this);
+        inputHelpPanel = new GfvInputHelpPanel(app, this);
+        styleBar = new GfvEuclidianStyleBar(app, this, (EuclidianViewFx) app.getEuclidianView1());
+
+        layout.setMenuBarNode(menuBar);
+        layout.setToolbarNode(toolbar);
+        layout.setAlgebraNode(algebraView);
+        layout.setViewNode(((EuclidianViewFx) app.getEuclidianView1()).getContainer());
+        layout.setStyleBarNode(styleBar);
+        layout.setInputBarNode(algebraInput);
+        layout.setInputHelpPanel(inputHelpPanel);
+        layout.updateVisibility();
+    }
+
+    public GfvLayout getGfvLayout() {
+        return layout;
+    }
+
+    // ------------------------------------------------------------------
+    // Layout / 视图开关
+    // ------------------------------------------------------------------
+
+    @Override
+    public Layout getLayout() {
+        return layout;
+    }
+
+    @Override
+    public void setLayout(Layout layout) {
+        if (layout instanceof GfvLayout) {
+            this.layout = (GfvLayout) layout;
+        }
+    }
+
+    @Override
+    public boolean hasAlgebraView() {
+        return algebraView != null;
+    }
+
+    @Override
+    public boolean hasAlgebraViewShowing() {
+        return algebraView != null && layout != null && layout.isAlgebraViewVisible();
+    }
+
+    @Override
+    public void attachAlgebraView() {
+        if (algebraView != null) {
+            algebraView.setShowingVisible(true);
+        }
+    }
+
+    @Override
+    public void detachAlgebraView() {
+        if (algebraView != null) {
+            algebraView.setShowingVisible(false);
+        }
+    }
+
+    @Override
+    public boolean showView(int viewID) {
+        if (viewID == GfvApp.VIEW_ALGEBRA) {
+            return layout != null && layout.isAlgebraViewVisible();
+        }
+        if (viewID == GfvApp.VIEW_EUCLIDIAN) {
+            return layout != null && layout.isGraphicsViewVisible();
+        }
+        return false;
+    }
+
+    @Override
+    public void setShowView(boolean visible, int viewId) {
+        setShowView(visible, viewId, true);
+    }
+
+    @Override
+    public void setShowView(boolean visible, int viewId, boolean isPermanent) {
+        if (layout == null) {
+            return;
+        }
+        if (viewId == GfvApp.VIEW_ALGEBRA) {
+            layout.setAlgebraViewVisible(visible);
+            if (algebraView != null) {
+                algebraView.setShowingVisible(visible);
+            }
+        } else if (viewId == GfvApp.VIEW_EUCLIDIAN) {
+            layout.setGraphicsViewVisible(visible);
+        }
+        updateMenubar();
+    }
+
+    public boolean isAlgebraViewVisible() {
+        return layout != null && layout.isAlgebraViewVisible();
+    }
+
+    public void setAlgebraViewVisible(boolean visible) {
+        setShowView(visible, GfvApp.VIEW_ALGEBRA);
+        if (visible && algebraView != null) {
+            algebraView.requestFocus();
+        }
+    }
+
+    public boolean isStyleBarVisible() {
+        return layout != null && layout.isStyleBarVisible();
+    }
+
+    public void setStyleBarVisible(boolean visible) {
+        if (layout != null) {
+            layout.setStyleBarVisible(visible);
+        }
+        updateMenubar();
+    }
+
+    public void setInputBarVisible(boolean visible) {
+        app.setShowAlgebraInput(visible, true);
+        updateMenubar();
+    }
+
+    public void setInputHelpVisible(boolean visible) {
+        if (layout != null) {
+            layout.setHelpPanelVisible(visible);
+        }
+    }
+
+    public boolean isInputHelpVisible() {
+        return layout != null && layout.isHelpPanelVisible();
+    }
+
+    public void updateApplicationLayout() {
+        if (layout != null) {
+            layout.updateVisibility();
+        }
+        updateMenubar();
+    }
+
+    @Override
+    public EuclidianView getActiveEuclidianView() {
+        return app.getEuclidianView1();
+    }
+
+    @Override
+    public int getActiveToolbarId() {
+        return GfvApp.VIEW_EUCLIDIAN;
+    }
+
+    // ------------------------------------------------------------------
+    // 工具栏
+    // ------------------------------------------------------------------
+
+    @Override
+    public String getToolbarDefinition() {
+        return toolbarDefinition;
+    }
+
+    @Override
+    public void setToolBarDefinition(String toolBarDefinition) {
+        this.toolbarDefinition = toolBarDefinition;
+        if (toolbar != null) {
+            toolbar.buildGui();
+        }
+    }
+
+    @Override
+    protected int setToolbarMode(int mode, ModeSetter m) {
+        int actual = mode == EuclidianConstants.MODE_SELECTION_LISTENER
+                ? EuclidianConstants.MODE_MOVE
+                : mode;
+        if (toolbar != null) {
+            toolbar.setMode(actual);
+        }
+        return actual;
+    }
+
+    @Override
+    public void updateToolbar() {
+        if (toolbar != null) {
+            toolbar.buildGui();
+        }
+        if (layout != null) {
+            layout.updateVisibility();
+        }
+    }
+
+    public void updateToolbarDefinition() {
+        if (app.getTmpPerspective() != null) {
+            String def = app.getTmpPerspective().getToolbarDefinition();
+            if (def != null && !def.isEmpty()) {
+                setToolBarDefinition(def);
+                updateToolbar();
+            }
+        }
+    }
+
+    public void updateStyleBar() {
+        if (styleBar != null) {
+            styleBar.updateStyleBar();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 菜单
+    // ------------------------------------------------------------------
+
+    @Override
+    public void updateMenubar() {
+        if (menuBar != null) {
+            menuBar.updateMenubar();
+        }
+    }
+
+    @Override
+    public void updateMenubarSelection() {
+        if (menuBar != null) {
+            menuBar.updateSelection();
+        }
+    }
+
+    @Override
+    public void updateActions() {
+        if (menuBar != null) {
+            menuBar.updateActions();
+        }
+    }
+
+    @Override
+    public void startEditing(GeoElement geo) {
+        if (algebraView != null) {
+            algebraView.startEditItem(geo);
+        }
+    }
+
+    @Override
+    public void openMenuInAVFor(GeoElement geo) {
+        if (algebraView != null) {
+            algebraView.showContextMenuFor(geo);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 右键菜单
+    // ------------------------------------------------------------------
+
+    @Override
+    public void showPopupMenu(
+            ArrayList<GeoElement> selectedGeos, EuclidianViewInterfaceCommon view, GPoint mouseLoc) {
+        if (selectedGeos == null || selectedGeos.isEmpty() || !app.letShowPopupMenu()) {
+            return;
+        }
+        if (app.getKernel().isAxis(selectedGeos.get(0))) {
+            showDrawingPadPopup(view, mouseLoc);
+            return;
+        }
+        app.getActiveEuclidianView().resetMode();
+        GfvContextMenuGeoElement menu = new GfvContextMenuGeoElement(app, this, selectedGeos);
+        openContextMenu = menu.getPopup();
+        menu.showAt(view, mouseLoc);
+    }
+
+    @Override
+    public void showPopupChooseGeo(
+            ArrayList<GeoElement> selectedGeos,
+            ArrayList<GeoElement> geos,
+            EuclidianViewInterfaceCommon view,
+            GPoint p) {
+        if (geos == null || !app.letShowPopupMenu()) {
+            return;
+        }
+        if (!geos.isEmpty() && app.getKernel().isAxis(geos.get(0))) {
+            showDrawingPadPopup(view, p);
+            return;
+        }
+        app.getActiveEuclidianView().resetMode();
+        GfvContextMenuChooseGeo menu = new GfvContextMenuChooseGeo(app, this, selectedGeos, geos, view, p);
+        openContextMenu = menu.getPopup();
+        menu.showAt(view, p);
+    }
+
+    @Override
+    public void showDrawingPadPopup(EuclidianViewInterfaceCommon view, GPoint mouseLoc) {
+        app.getActiveEuclidianView().resetMode();
+        GfvContextMenuGraphicsWindow menu = new GfvContextMenuGraphicsWindow(app, this);
+        openContextMenu = menu.getPopup();
+        menu.showAt(view, mouseLoc);
+    }
+
+    @Override
+    public void showDrawingPadPopup3D(EuclidianViewInterfaceCommon view, GPoint mouseLoc) {
+        // 3D 视图在 M5 接入
+    }
+
+    @Override
+    public boolean noMenusOpen() {
+        return openContextMenu == null || !openContextMenu.isShowing();
+    }
+
+    public void closePopups() {
+        if (openContextMenu != null) {
+            openContextMenu.hide();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 输入栏
+    // ------------------------------------------------------------------
+
+    @Override
+    public void updateAlgebraInput() {
+        // JavaFX 输入栏无需重建
+    }
+
+    public void clearInputbar() {
+        if (algebraInput != null) {
+            algebraInput.clear();
+        }
+    }
+
+    @Override
+    public void setInputText(String string) {
+        if (algebraInput != null) {
+            algebraInput.setText(string);
+            algebraInput.requestFocus();
+        }
+    }
+
+    @Override
+    public void replaceInputSelection(String string) {
+        if (algebraInput != null) {
+            algebraInput.replaceSelection(string);
+        }
+    }
+
+    @Override
+    public void setScrollToShow(boolean scrollToShow) {
+        // 单个 2D 视图无需滚动
+    }
+
+    public void openInputHelpPanel() {
+        setInputHelpVisible(!isInputHelpVisible());
+    }
+
+    public void setInputHelpPanelVisible(boolean visible) {
+        setInputHelpVisible(visible);
+    }
+
+    // ------------------------------------------------------------------
+    // 辅助对象 / XML
+    // ------------------------------------------------------------------
+
+    @Override
+    public void setShowAuxiliaryObjects(boolean flag) {
+        app.getSettings().getAlgebra().setShowAuxiliaryObjects(flag);
+        if (algebraView != null) {
+            algebraView.reloadItems();
+        }
+    }
+
+    @Override
+    public void getAlgebraViewXML(XMLStringBuilder sb, boolean asPreference) {
+        app.getSettings().getAlgebra().getXML(sb, app.showAuxiliaryObjects());
+    }
+
+    // ------------------------------------------------------------------
+    // 文件流程
+    // ------------------------------------------------------------------
+
+    public List<File> getRecentFiles() {
+        return recentFiles;
+    }
+
+    private void addRecentFile(File file) {
+        if (file == null) {
+            return;
+        }
+        recentFiles.remove(file);
+        recentFiles.addFirst(file);
+        while (recentFiles.size() > MAX_RECENT_FILES) {
+            recentFiles.removeLast();
+        }
+        updateMenubar();
+    }
+
+    public boolean loadFile(File file, boolean isMacroFile) {
+        boolean success = app.loadFile(file);
+        if (success) {
+            lastDirectory = file.getParentFile();
+            addRecentFile(file);
+        }
+        updateGUIafterLoadFile(success, isMacroFile);
+        app.setDefaultCursor();
+        return success;
+    }
+
+    public void openFile() {
+        openFileDialog();
+    }
+
+    public void openFileDialog() {
+        if (!confirmSaveIfNeeded()) {
+            return;
+        }
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(app.getLocalization().getMenu("Open"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                "GeoGebra " + app.getLocalization().getMenu("Files") + " (*.ggb, *.ggt)",
+                "*.ggb", "*.ggt"));
+        if (lastDirectory != null && lastDirectory.isDirectory()) {
+            chooser.setInitialDirectory(lastDirectory);
+        }
+        Stage stage = getStage();
+        File file = stage == null ? null : chooser.showOpenDialog(stage);
+        if (file != null) {
+            loadFile(file, false);
+        }
+    }
+
+    public void openRecent(File file) {
+        if (!confirmSaveIfNeeded()) {
+            return;
+        }
+        if (file != null && file.exists()) {
+            loadFile(file, false);
+        } else if (file != null) {
+            app.showError(app.getLocalization().getPlain("FileNotFound", file.getAbsolutePath()));
+        }
+    }
+
+    public void newFile() {
+        if (!confirmSaveIfNeeded()) {
+            return;
+        }
+        app.fileNew();
+        app.resetCurrentFile();
+        app.setSaved();
+        updateGUIafterLoadFile(true, false);
+    }
+
+    @Override
+    public boolean save() {
+        File current = app.getCurrentFile();
+        if (current == null) {
+            return saveAs();
+        }
+        return saveTo(current);
+    }
+
+    public boolean saveAs() {
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(app.getLocalization().getMenu("SaveAs"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                "GeoGebra " + app.getLocalization().getMenu("Files") + " (*.ggb)", "*.ggb"));
+        File current = app.getCurrentFile();
+        if (current != null) {
+            chooser.setInitialFileName(current.getName());
+            if (current.getParentFile() != null) {
+                chooser.setInitialDirectory(current.getParentFile());
+            }
+        } else if (lastDirectory != null && lastDirectory.isDirectory()) {
+            chooser.setInitialDirectory(lastDirectory);
+        }
+        Stage stage = getStage();
+        File file = stage == null ? null : chooser.showSaveDialog(stage);
+        if (file == null) {
+            return false;
+        }
+        if (!file.getName().toLowerCase().endsWith(".ggb")) {
+            file = new File(file.getParentFile(), file.getName() + ".ggb");
+        }
+        return saveTo(file);
+    }
+
+    public boolean saveTo(File file) {
+        boolean ok = app.saveFile(file);
+        if (ok) {
+            lastDirectory = file.getParentFile();
+            addRecentFile(file);
+            updateMenubar();
+            if (frame != null) {
+                frame.updateTitle();
+            }
+            if (layout != null) {
+                layout.setStatusMessage(app.getLocalization().getMenu("Saved") + ": " + file.getAbsolutePath());
+            }
+        } else {
+            app.showError("保存失败: " + file.getAbsolutePath());
+        }
+        return ok;
+    }
+
+    public boolean saveCurrentFile() {
+        if (app.isSaved()) {
+            return true;
+        }
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+        alert.setTitle(app.getLocalization().getMenu("CloseFile"));
+        alert.setHeaderText(app.getLocalization().getMenu("DoYouWantToSaveYourChanges"));
+        ButtonType save = new ButtonType(app.getLocalization().getMenu("Save"), ButtonBar.ButtonData.YES);
+        ButtonType dontSave =
+                new ButtonType(app.getLocalization().getMenu("DontSave"), ButtonBar.ButtonData.NO);
+        ButtonType cancel = new ButtonType(app.getLocalization().getMenu("Cancel"), ButtonBar.ButtonData.CANCEL_CLOSE);
+        alert.getButtonTypes().setAll(save, dontSave, cancel);
+        Stage stage = getStage();
+        if (stage != null) {
+            alert.initOwner(stage);
+        }
+        ButtonType result = alert.showAndWait().orElse(cancel);
+        if (result == save) {
+            return save();
+        }
+        return result == dontSave;
+    }
+
+    private boolean confirmSaveIfNeeded() {
+        return app.isSaved() || saveCurrentFile();
+    }
+
+    public void exitApplication() {
+        if (!confirmSaveIfNeeded()) {
+            return;
+        }
+        if (frame != null) {
+            frame.markClosing();
+        }
+        Platform.exit();
+    }
+
+    @Override
+    public void updateGUIafterLoadFile(boolean success, boolean isMacroFile) {
+        if (success && !isMacroFile) {
+            if (layout != null) {
+                layout.setPerspectiveOrDefault(app.getTmpPerspective());
+            }
+            if (algebraView != null) {
+                algebraView.reloadItems();
+            }
+            if (toolbar != null) {
+                toolbar.buildGui();
+            }
+            app.updateCommandDictionary();
+            if (algebraInput != null) {
+                algebraInput.getField().reloadCommands();
+            }
+            app.refreshViews();
+        }
+        updateMenubar();
+        if (frame != null) {
+            frame.updateTitle();
+        }
+        if (layout != null) {
+            layout.updateVisibility();
+            if (success) {
+                layout.setStatusMessage(app.getLocalization().getMenu("Ready"));
+            }
+        }
+        app.getScriptManager().ggbOnInit();
+    }
+
+    // ------------------------------------------------------------------
+    // 对话框/帮助占位
+    // ------------------------------------------------------------------
+
+    public void showPropertiesPlaceholder() {
+        showInfo(app.getLocalization().getMenu("Properties"),
+                "对象属性对话框将在 M3 阶段提供。");
+    }
+
+    public void openHelp() {
+        app.showURLinBrowser("https://www.geogebra.org/help");
+    }
+
+    public void showAbout() {
+        showInfo(app.getLocalization().getMenu("About"),
+                "GeoFunVis (GFV) 1.0-SNAPSHOT\n基于 GeoGebra 桌面版移植的 JavaFX 几何函数可视化应用");
+    }
+
+    public void showInfo(String title, String message) {
+        Runnable task = () -> {
+            Alert alert = new Alert(Alert.AlertType.INFORMATION);
+            alert.setTitle(title == null ? "GeoFunVis" : title);
+            alert.setHeaderText(null);
+            alert.setContentText(message);
+            Stage stage = getStage();
+            if (stage != null) {
+                alert.initOwner(stage);
+            }
+            alert.showAndWait();
+        };
+        if (Platform.isFxApplicationThread()) {
+            task.run();
+        } else {
+            Platform.runLater(task);
+        }
+    }
+
+    public void showError(String message) {
+        Runnable task = () -> {
+            Alert alert = new Alert(Alert.AlertType.ERROR);
+            alert.setTitle("GeoFunVis");
+            alert.setHeaderText(null);
+            alert.setContentText(message);
+            Stage stage = getStage();
+            if (stage != null) {
+                alert.initOwner(stage);
+            }
+            alert.showAndWait();
+        };
+        if (Platform.isFxApplicationThread()) {
+            task.run();
+        } else {
+            Platform.runLater(task);
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 未实现视图（M4+）占位
+    // ------------------------------------------------------------------
+
+    @Override
+    protected ConstructionProtocolNavigation newConstructionProtocolNavigation(int viewID) {
+        return null;
+    }
+
+    @Override
+    public void updateCheckBoxesForShowConstructionProtocolNavigation(int id) {
+        // 构图协议视图在 M4 接入
+    }
+
+    @Override
+    public boolean hasEuclidianView2(int idx) {
+        return false;
+    }
+
+    @Override
+    public boolean hasEuclidianView2EitherShowingOrNot(int idx) {
+        return false;
+    }
+
+    @Override
+    public EuclidianView getEuclidianView2(int idx) {
+        return null;
+    }
+
+    @Override
+    public void setFocusedPanel(AbstractEvent event, boolean updatePropertiesView) {
+        // M2 仅单视图
+    }
+
+    public void setFocusedPanel(int viewID, boolean updatePropertiesView) {
+        // M2 仅单视图
+    }
+
+    @Override
+    public void loadWebcam() {
+        // M4 图像功能
+    }
+
+    public void setStatusMessage(String msg) {
+        if (layout != null) {
+            layout.setStatusMessage(msg);
+        }
+    }
+
+    @Override
+    public void updatePropertiesView() {
+        // M3
+    }
+
+    @Override
+    public boolean hasPropertiesView() {
+        return false;
+    }
+
+    @Override
+    public void attachPropertiesView() {
+        // M3
+    }
+
+    @Override
+    public void detachPropertiesView() {
+        // M3
+    }
+
+    public Node getRootNode() {
+        return layout == null ? null : layout.getRoot();
+    }
+
+    @Override
+    public EuclidianViewInterfaceCommon getPlotPanelEuclidianView() {
+        return null;
+    }
+
+    @Override
+    public boolean checkAutoCreateSliders(String s, com.bingbaihanji.geo.common.util.AsyncOperation<String[]> callback) {
+        Runnable task = () -> {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            alert.setTitle(app.getLocalization().getMenu("CreateSliders"));
+            alert.setHeaderText(app.getLocalization().getPlain("CreateSlidersForA", s));
+            ButtonType create = new ButtonType(app.getLocalization().getMenu("CreateSliders"),
+                    ButtonBar.ButtonData.YES);
+            ButtonType cancel = new ButtonType(app.getLocalization().getMenu("Cancel"),
+                    ButtonBar.ButtonData.CANCEL_CLOSE);
+            alert.getButtonTypes().setAll(create, cancel);
+            Stage stage = getStage();
+            if (stage != null) {
+                alert.initOwner(stage);
+            }
+            ButtonType result = alert.showAndWait().orElse(cancel);
+            if (callback != null) {
+                callback.callback(new String[] {result == create
+                        ? com.bingbaihanji.geo.common.kernel.commands.AlgebraProcessor.CREATE_SLIDER
+                        : "0"});
+            }
+        };
+        if (Platform.isFxApplicationThread()) {
+            task.run();
+        } else {
+            Platform.runLater(task);
+        }
+        return false;
+    }
+
+    @Override
+    public void getToolImageURL(int mode, com.bingbaihanji.geo.common.kernel.geos.GeoImage gi,
+            com.bingbaihanji.geo.common.util.AsyncOperation<String> callback) {
+        if (callback != null) {
+            callback.callback("");
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // M4+ 视图/导出等接口占位
+    // ------------------------------------------------------------------
+
+    @Override
+    public void loadImage(com.bingbaihanji.geo.common.kernel.geos.GeoPoint loc, Object object,
+            boolean fromClipboard, EuclidianView view) {
+        guiPlaceholder("插入图片");
+    }
+
+    @Override
+    public void updateFonts() {
+        if (algebraView != null) {
+            algebraView.setLabels();
+        }
+        if (styleBar != null) {
+            styleBar.setLabels();
+        }
+        if (inputHelpPanel != null) {
+            inputHelpPanel.updateLabels();
+        }
+    }
+
+    @Override
+    public boolean hasSpreadsheetView() {
+        return false;
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.kernel.View getCasView() {
+        return null;
+    }
+
+    @Override
+    public boolean hasCasView() {
+        return false;
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.kernel.View getProbabilityCalculator() {
+        return null;
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.kernel.View getPropertiesView() {
+        return null;
+    }
+
+    @Override
+    public void updateSpreadsheetColumnWidths() {
+        // 表格视图在 M4 接入
+    }
+
+    @Override
+    public void mousePressedForPropertiesView() {
+        // 属性视图在 M3 接入
+    }
+
+    @Override
+    public void mouseReleasedForPropertiesView(boolean creatorMode) {
+        // 属性视图在 M3 接入
+    }
+
+    @Override
+    public void showGraphicExport() {
+        guiPlaceholder("图形导出");
+    }
+
+    @Override
+    public void showPSTricksExport() {
+        guiPlaceholder("PSTricks 导出");
+    }
+
+    @Override
+    public void showWebpageExport() {
+        guiPlaceholder("网页导出");
+    }
+
+    @Override
+    public void applyAlgebraViewSettings() {
+        if (algebraView != null) {
+            algebraView.reloadItems();
+        }
+    }
+
+    @Override
+    public void updateFrameSize() {
+        if (frame != null && frame.getStage() != null) {
+            frame.getStage().sizeToScene();
+        }
+    }
+
+    @Override
+    public void logout() {
+        // 无登录
+    }
+
+    @Override
+    public int getEuclidianViewCount() {
+        return 1;
+    }
+
+    @Override
+    public void addToToolbarDefinition(int mode) {
+        toolbarDefinition = ToolBar.addMode(toolbarDefinition, mode);
+        updateToolbar();
+    }
+
+    @Override
+    public void updatePropertiesViewStylebar() {
+        // 属性视图在 M3 接入
+    }
+
+    private void guiPlaceholder(String feature) {
+        showInfo(app.getLocalization().getMenu("Tools"), feature + "将在后续阶段提供。");
+    }
+
+    @Override
+    public void attachSpreadsheetView() {
+        // 表格视图在 M4 接入
+    }
+
+    @Override
+    public void detachSpreadsheetView() {
+        // 表格视图在 M4 接入
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.kernel.View getDataAnalysisView() {
+        return null;
+    }
+
+    @Override
+    public boolean hasDataAnalysisView() {
+        return false;
+    }
+
+    @Override
+    public void attachDataAnalysisView() {
+        // 数据分析视图在 M4 接入
+    }
+
+    @Override
+    public void detachDataAnalysisView() {
+        // 数据分析视图在 M4 接入
+    }
+
+    @Override
+    public void attachCasView() {
+        // CAS 视图在 M4 接入
+    }
+
+    @Override
+    public void detachCasView() {
+        // CAS 视图在 M4 接入
+    }
+
+    @Override
+    public void attachConstructionProtocolView() {
+        // 构图协议视图在 M4 接入
+    }
+
+    @Override
+    public void detachConstructionProtocolView() {
+        // 构图协议视图在 M4 接入
+    }
+
+    @Override
+    public void attachProbabilityCalculatorView() {
+        // 概率计算器视图在 M4 接入
+    }
+
+    @Override
+    public void detachProbabilityCalculatorView() {
+        // 概率计算器视图在 M4 接入
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolView getConstructionProtocolView() {
+        return null;
+    }
+}

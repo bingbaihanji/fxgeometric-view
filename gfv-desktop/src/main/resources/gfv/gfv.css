@@ -1,0 +1,245 @@
+.gfv-root {
+    -fx-background-color: #f0f0f0;
+    -fx-font-size: 12px;
+}
+
+.gfv-menubar {
+    -fx-background-color: #f0f0f0;
+}
+
+.gfv-toolbar {
+    -fx-background-color: #f7f7f7;
+    -fx-border-color: transparent transparent #c8c8c8 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 1 4 1 4;
+}
+
+.gfv-tool-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-padding: 2;
+}
+
+.gfv-tool-button:hover {
+    -fx-background-color: #e4eefc;
+}
+
+.gfv-tool-button:selected {
+    -fx-border-color: #000099;
+    -fx-border-width: 2;
+    -fx-border-insets: 2;
+    -fx-background-color: #dbe8fb;
+}
+
+.gfv-tool-arrow {
+    -fx-shape: "M0 0 L6 0 L3 4 Z";
+    -fx-background-color: rgba(0, 0, 0, 0.55);
+    -fx-min-width: 7px;
+    -fx-min-height: 5px;
+    -fx-max-width: 7px;
+    -fx-max-height: 5px;
+}
+
+.gfv-center-split {
+    -fx-background-color: #c8c8c8;
+    -fx-padding: 0;
+}
+
+.gfv-algebra-panel {
+    -fx-background-color: white;
+}
+
+.gfv-algebra-view {
+    -fx-background-color: white;
+}
+
+.gfv-algebra-helperbar {
+    -fx-background-color: #f4f4f4;
+    -fx-border-color: transparent transparent #d5d5d5 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.gfv-algebra-helperbar .button,
+.gfv-algebra-helperbar .menu-button {
+    -fx-background-color: transparent;
+    -fx-padding: 2 4 2 4;
+}
+
+.gfv-algebra-helperbar .button:hover,
+.gfv-algebra-helperbar .menu-button:hover {
+    -fx-background-color: #e2ebfa;
+}
+
+.gfv-algebra-helperbar .button:selected {
+    -fx-background-color: #c9dcf7;
+}
+
+.gfv-algebra-rows {
+    -fx-background-color: white;
+}
+
+.gfv-alg-row {
+    -fx-border-color: transparent transparent #ececec transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-background-color: white;
+    -fx-cursor: hand;
+}
+
+.gfv-alg-row:hover {
+    -fx-background-color: #f2f7ff;
+}
+
+.gfv-alg-selected {
+    -fx-background-color: #c3dcff;
+}
+
+.gfv-alg-selected:hover {
+    -fx-background-color: #b6d4ff;
+}
+
+.gfv-alg-section-header {
+    -fx-font-weight: bold;
+    -fx-text-fill: #3c3c3c;
+    -fx-background-color: #f1f1f1;
+    -fx-border-color: transparent transparent #dcdcdc transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.gfv-alg-marble {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.gfv-alg-marble:hover {
+    -fx-background-color: #e6eefc;
+    -fx-background-radius: 10;
+}
+
+.gfv-alg-more {
+    -fx-background-color: transparent;
+    -fx-text-fill: #606060;
+    -fx-font-size: 11px;
+    -fx-padding: 0 2 0 2;
+}
+
+.gfv-alg-more:hover {
+    -fx-background-color: #dfe9f7;
+}
+
+.gfv-alg-format-toggle {
+    -fx-background-color: transparent;
+    -fx-text-fill: #333333;
+    -fx-padding: 0 2 0 2;
+}
+
+.gfv-alg-format-toggle:hover {
+    -fx-background-color: #dfe9f7;
+}
+
+.gfv-alg-slider-row {
+    -fx-padding: 1 0 1 0;
+}
+
+.gfv-alg-play {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.gfv-alg-editor {
+    -fx-border-color: #4a90e2;
+    -fx-border-width: 1;
+    -fx-background-color: white;
+    -fx-padding: 1 3 1 3;
+}
+
+.gfv-glyphics-panel {
+    -fx-background-color: white;
+}
+
+.gfv-stylebar-holder {
+    -fx-background-color: #f7f7f7;
+    -fx-border-color: transparent transparent #d5d5d5 transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+.gfv-stylebar {
+    -fx-background-color: white;
+    -fx-border-color: #c9c9c9;
+    -fx-border-width: 1;
+    -fx-border-radius: 2;
+    -fx-background-radius: 2;
+}
+
+.gfv-stylebar .button,
+.gfv-stylebar .menu-button {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-padding: 2 4 2 4;
+}
+
+.gfv-stylebar .button:hover,
+.gfv-stylebar .menu-button:hover {
+    -fx-background-color: #e2ebfa;
+}
+
+.gfv-stylebar .toggle-button:selected {
+    -fx-background-color: #c9dcf7;
+    -fx-border-color: #7ba7e0;
+    -fx-border-width: 1;
+}
+
+.gfv-algebra-input {
+    -fx-background-color: #f4f4f4;
+    -fx-border-color: #c8c8c8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.gfv-input-field {
+    -fx-background-color: white;
+    -fx-border-color: #a9a9a9;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+    -fx-padding: 3 5 3 5;
+}
+
+.gfv-input-field:focused {
+    -fx-border-color: #4a90e2;
+}
+
+.gfv-input-error {
+    -fx-border-color: #ce5c71;
+    -fx-background-color: #fff0f3;
+}
+
+.gfv-input-help-toggle {
+    -fx-background-color: transparent;
+    -fx-padding: 2 4 2 4;
+}
+
+.gfv-input-help-toggle:hover {
+    -fx-background-color: #e2ebfa;
+}
+
+.gfv-input-warning {
+    -fx-text-fill: #b00020;
+    -fx-font-weight: bold;
+}
+
+.gfv-input-help-panel {
+    -fx-background-color: #fafafa;
+    -fx-border-color: transparent transparent transparent #c8c8c8;
+    -fx-border-width: 0 0 0 1;
+}
+
+.gfv-input-help-title {
+    -fx-font-weight: bold;
+}
+
+.gfv-status {
+    -fx-background-color: #f0f0f0;
+    -fx-border-color: #c8c8c8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+    -fx-font-size: 11px;
+}

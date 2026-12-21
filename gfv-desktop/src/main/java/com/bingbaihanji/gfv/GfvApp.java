@@ -10,6 +10,8 @@ import com.bingbaihanji.geo.common.awt.MyImage;
 import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.euclidian.EuclidianController;
 import com.bingbaihanji.geo.common.euclidian.EuclidianView;
+import com.bingbaihanji.geo.common.gui.Layout;
+import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraView;
 import com.bingbaihanji.geo.common.jre.headless.AppCommon;
 import com.bingbaihanji.geo.common.jre.headless.AppDI;
 import com.bingbaihanji.geo.common.jre.headless.LocalizationCommon;
@@ -17,24 +19,34 @@ import com.bingbaihanji.geo.common.jre.headless.Utf8Control;
 import com.bingbaihanji.geo.common.jre.io.MyXMLioJre;
 import com.bingbaihanji.geo.common.kernel.Construction;
 import com.bingbaihanji.geo.common.kernel.Kernel;
+import com.bingbaihanji.geo.common.main.App;
+import com.bingbaihanji.geo.common.main.DialogManager;
+import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
+import com.bingbaihanji.geo.common.main.GuiManagerInterface;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
+import com.bingbaihanji.geo.common.util.CopyPaste;
 import com.bingbaihanji.geo.common.util.ImageManager;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
 import com.bingbaihanji.gfv.euclidian.DrawEquationFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
 import com.bingbaihanji.gfv.io.GFileHandler;
 import com.bingbaihanji.gfv.io.GfvXmlio;
+import com.bingbaihanji.gfv.main.GfvKeyDispatcher;
+import com.bingbaihanji.gfv.util.GfvCopyPaste;
 import com.bingbaihanji.gfv.util.ImageManagerFx;
 
+import javafx.application.HostServices;
 import javafx.application.Platform;
 
 /**
  * GFV 桌面版应用对象（对照 GeoGebra desktop 的 AppD，基于 AppCommon 扩展）。
  * <p>
- * 提供 JavaFX 视图/控制器/绘图上下文/公式渲染/图片管理/.ggb 读写等平台实现。
+ * 提供 JavaFX 视图/控制器/绘图上下文/公式渲染/图片管理/.ggb 读写/GUI 管理器/快捷键分发等平台实现。
  */
 public class GfvApp extends AppCommon implements AppDI {
 
@@ -42,9 +54,17 @@ public class GfvApp extends AppCommon implements AppDI {
     private DrawEquationFx drawEquation;
     private ImageManagerFx imageManager;
     private File currentFile;
+    private GfvGuiManager guiManager;
+    private GfvDialogManager dialogManager;
+    private GfvCopyPaste copyPaste;
+    private GfvKeyDispatcher keyDispatcher;
+    private HostServices hostServices;
 
     public GfvApp() {
         super(createLocalization(), new FxAwtFactory(), new AppConfigDefault());
+        useFullGui = true;
+        setUndoActive(true);
+        initGuiManager();
     }
 
     private static LocalizationCommon createLocalization() {
@@ -93,13 +113,186 @@ public class GfvApp extends AppCommon implements AppDI {
 
     @Override
     public void invokeLater(Runnable runnable) {
-        Platform.runLater(runnable);
+        if (Platform.isFxApplicationThread()) {
+            runnable.run();
+        } else {
+            Platform.runLater(runnable);
+        }
     }
 
     @Override
     public LabelVisibility getCurrentLabelingStyle() {
-        // M1 尚无代数区：与经典桌面版（代数区可见）一致，默认使用构造默认标签可见性
-        return LabelVisibility.UseDefaults;
+        LabelVisibility visibility = getSettings().getLabelSettings().getLabelVisibilityForMenu();
+        return visibility == null ? LabelVisibility.UseDefaults : visibility;
+    }
+
+    // ------------------------------------------------------------------
+    // GUI 管理器 / 对话框 / 快捷键 / 剪贴板
+    // ------------------------------------------------------------------
+
+    @Override
+    protected void initGuiManager() {
+        if (guiManager == null) {
+            guiManager = new GfvGuiManager(this);
+            setGuiManager(guiManager);
+            guiManager.initialize();
+        }
+    }
+
+    @Override
+    public GuiManagerInterface getGuiManager() {
+        return guiManager;
+    }
+
+    @Override
+    public AlgebraView getAlgebraView() {
+        return guiManager == null ? null : guiManager.getAlgebraView();
+    }
+
+    @Override
+    public DialogManager getDialogManager() {
+        if (dialogManager == null && guiManager != null) {
+            dialogManager = new GfvDialogManager(this, guiManager);
+        }
+        return dialogManager;
+    }
+
+    @Override
+    public void initDialogManager(boolean clear, String... inputs) {
+        // 由 GfvApp 自行管理对话框
+    }
+
+    @Override
+    public GlobalKeyDispatcher getGlobalKeyDispatcher() {
+        if (keyDispatcher == null) {
+            keyDispatcher = new GfvKeyDispatcher(this, guiManager);
+        }
+        return keyDispatcher;
+    }
+
+    public GfvKeyDispatcher getGfvKeyDispatcher() {
+        getGlobalKeyDispatcher();
+        return keyDispatcher;
+    }
+
+    @Override
+    public CopyPaste getCopyPaste() {
+        if (copyPaste == null) {
+            copyPaste = new GfvCopyPaste();
+        }
+        return copyPaste;
+    }
+
+    public GfvGuiManager getGfvGuiManager() {
+        return guiManager;
+    }
+
+    @Override
+    public Layout getLayout() {
+        return guiManager == null ? super.getLayout() : guiManager.getLayout();
+    }
+
+    @Override
+    public boolean showAlgebraInput() {
+        return showAlgebraInput;
+    }
+
+    @Override
+    public void updateMenubar() {
+        if (guiManager != null) {
+            guiManager.updateMenubar();
+        }
+    }
+
+    @Override
+    public void closePopups() {
+        if (guiManager != null) {
+            guiManager.closePopups();
+        }
+    }
+
+    @Override
+    public void updateApplicationLayout() {
+        if (guiManager != null) {
+            guiManager.updateApplicationLayout();
+        }
+    }
+
+    @Override
+    public void updateStyleBars() {
+        if (guiManager != null) {
+            guiManager.updateStyleBar();
+        }
+    }
+
+    @Override
+    public void updateDynamicStyleBars() {
+        if (guiManager != null) {
+            guiManager.updateStyleBar();
+        }
+    }
+
+    @Override
+    public boolean showView(int view) {
+        if (guiManager != null) {
+            return guiManager.showView(view);
+        }
+        return view == App.VIEW_EUCLIDIAN;
+    }
+
+    @Override
+    public EuclidianView getActiveEuclidianView() {
+        return getEuclidianView1();
+    }
+
+    @Override
+    public boolean hasEuclidianView2EitherShowingOrNot(int idx) {
+        return false;
+    }
+
+    @Override
+    public boolean isShowingEuclidianView2(int idx) {
+        return false;
+    }
+
+    @Override
+    public boolean isDesktop() {
+        return true;
+    }
+
+    @Override
+    public void showError(String localizedError) {
+        if (guiManager != null) {
+            guiManager.showError(localizedError);
+        } else {
+            Log.debug("Error: " + localizedError);
+        }
+    }
+
+    @Override
+    public void showError(String string, String str) {
+        if (guiManager != null) {
+            guiManager.showError(string + (str == null ? "" : ": " + str));
+        } else {
+            Log.debug("Error: " + string + " " + str);
+        }
+    }
+
+    @Override
+    public void showURLinBrowser(String string) {
+        if (hostServices != null) {
+            try {
+                hostServices.showDocument(string);
+                return;
+            } catch (RuntimeException e) {
+                Log.debug(e);
+            }
+        }
+        Log.debug("Open URL: " + string);
+    }
+
+    public void setHostServices(HostServices hostServices) {
+        this.hostServices = hostServices;
     }
 
     // ------------------------------------------------------------------

@@ -91,6 +91,14 @@ public class AlgebraViewUIAdapter {
 		algebraViewImpl.setVisible(isVisible);
 	}
 
+	/**
+	 * Rebuild the item list from the current construction (used when display
+	 * settings such as showing auxiliary objects changed).
+	 */
+	public final void reload() {
+		algebraViewImpl.reload();
+	}
+
 	// -- Nested types
 
 	@SuppressWarnings("PMD.UncommentedEmptyMethodBody")
@@ -128,7 +136,27 @@ public class AlgebraViewUIAdapter {
 
 		void setVisible(boolean isVisible) {
 			this.isVisible = isVisible;
-			visibilityDelegate.setViewVisible(isVisible);
+			if (isVisible) {
+				visibilityDelegate.onViewShown(this);
+			} else {
+				visibilityDelegate.onViewHidden();
+			}
+		}
+
+		void reload() {
+			items.clear();
+			modifiedItemIdsClear();
+			for (GeoElement geo : kernel.getConstruction().getGeoSetConstructionOrder()) {
+				if (isWrappedOrShown(geo)) {
+					AlgebraItem.initForAlgebraView(geo);
+					items.onGeoAdded(geo);
+				}
+			}
+			items.forceReload();
+		}
+
+		private void modifiedItemIdsClear() {
+			items.resetModifiedItemIds();
 		}
 
 		private boolean isShown(GeoElement geo) {
