@@ -6,9 +6,15 @@ import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.properties.PropertiesRegistry;
 import com.bingbaihanji.geo.common.properties.Property;
 import com.bingbaihanji.geo.common.properties.PropertyCollection;
+import com.bingbaihanji.geo.common.properties.PropertyCollectionWithLead;
 import com.bingbaihanji.geo.common.properties.factory.ClassicPropertiesFactory;
 import com.bingbaihanji.geo.common.properties.factory.PropertiesArray;
+import com.bingbaihanji.geo.common.properties.impl.graphics.AxesColorProperty;
+import com.bingbaihanji.geo.common.properties.impl.graphics.AxesColoredProperty;
 import com.bingbaihanji.geo.common.properties.impl.graphics.AxesVisibilityProperty;
+import com.bingbaihanji.geo.common.properties.impl.graphics.BackgroundColorProperty;
+import com.bingbaihanji.geo.common.properties.impl.graphics.ClippingBoxSizeProperty;
+import com.bingbaihanji.geo.common.properties.impl.graphics.GridColorProperty;
 import com.bingbaihanji.geo.common.properties.impl.graphics.GridVisibilityProperty;
 import com.bingbaihanji.geo.common.properties.impl.graphics.PlaneVisibilityProperty;
 
@@ -44,9 +50,21 @@ public final class GfvPropertiesFactory extends ClassicPropertiesFactory {
                 GRAPHICS_3D_TAB,
                 localization,
                 register(propertiesRegistry,
-                        new GridVisibilityProperty(localization, settings),
-                        new AxesVisibilityProperty(localization, settings),
-                        new PlaneVisibilityProperty(localization, settings)));
+                        new PropertyCollectionWithLead(
+                                localization,
+                                "Grid",
+                                new GridVisibilityProperty(localization, settings),
+                                new GridColorProperty(localization, settings)),
+                        new PropertyCollectionWithLead(
+                                localization,
+                                "Axes",
+                                new AxesVisibilityProperty(localization, settings),
+                                new AxesColoredProperty(localization, settings),
+                                new AxesColorProperty(localization, settings)),
+                        new PlaneVisibilityProperty(localization, settings),
+                        new BackgroundColorProperty(localization, settings),
+                        new ClippingBoxSizeProperty(localization, settings),
+                        new GfvProjectionProperty(localization, settings)));
     }
 
     // 递归注册属性及其子集合, 与 GeoGebra PropertiesRegistration 行为一致

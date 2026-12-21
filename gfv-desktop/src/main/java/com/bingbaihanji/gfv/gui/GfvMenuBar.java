@@ -133,6 +133,7 @@ public class GfvMenuBar extends MenuBar {
         export.getItems().addAll(
                 item("DrawingPadAsPicture", null, "menu-file-export", gui::showGraphicExport),
                 disabled("DynamicWorksheetAsWebpage"),
+                item("Download.3DPrint", null, null, gui::show3DStlExport),
                 new SeparatorMenuItem(),
                 disabled("DrawingPadAsPSTricks"),
                 disabled("DrawingPadAsPGF"));
@@ -164,7 +165,7 @@ public class GfvMenuBar extends MenuBar {
         MenuItem copyToClipboard = item("DrawingPadToClipboard", "Shortcut+Shift+C", null,
                 app::copyGraphicsViewToClipboard);
 
-        propertiesItem = item("Properties", "Shortcut+E", "menu-edit-view", gui::showPropertiesPlaceholder);
+        propertiesItem = item("Properties", "Shortcut+E", "menu-edit-view", gui::showPropertiesForSelection);
 
         selectAllItem = item("SelectAll", "Shortcut+A", "menu-edit-select-all", () -> {
             app.getSelectionManager().selectAll(-1);
@@ -378,7 +379,7 @@ public class GfvMenuBar extends MenuBar {
 
     private Menu buildWindowMenu() {
         Menu window = menu("Window");
-        window.getItems().add(disabled("NewWindow"));
+        window.getItems().add(item("NewWindow", null, null, gui::openNewWindow));
         return window;
     }
 

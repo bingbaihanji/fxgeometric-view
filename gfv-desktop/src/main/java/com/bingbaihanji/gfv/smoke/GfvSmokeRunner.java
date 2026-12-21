@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.ArrayList;
 
+import com.bingbaihanji.geo.common.awt.GColor;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GeoImage;
 import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
@@ -15,6 +16,7 @@ import com.bingbaihanji.gfv.GfvPreferences;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.euclidian3d.Gfv3DViewport;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
+import com.bingbaihanji.gfv.export.GfvStlExporter;
 
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -238,6 +240,7 @@ public final class GfvSmokeRunner {
             boolean aboutOk = false;
             boolean printDialogOk = false;
             boolean settings3dOk = false;
+            boolean stlOk = false;
             boolean helpMenuOk = false;
             boolean imageOk = false;
             boolean thumbnailOk = false;
@@ -496,7 +499,11 @@ public final class GfvSmokeRunner {
                     String[] cmds3d = {
                         "P3=(0,0,0)", "Q3=(1,0.5,0)", "R3=(1,1,0)", "cube3=Cube(P3,Q3,R3)",
                         "sph3=Sphere((3,0,2),1)", "seg3=Segment((0,0,0),(2,2,2))",
-                        "cir3=Circle((0,0,0),1.5)"
+                        "cir3=Circle((0,0,0),1.5)",
+                        "HF1=(1,0,0)", "HF2=(3,0,0)", "HP=(2,1,0)",
+                        "hyp3=Hyperbola(HF1,HF2,HP)",
+                        "PF=(0,1,0)", "LD1=(0,-1,0)", "LD2=(1,-1,0)",
+                        "dl=Line(LD1,LD2)", "par3=Parabola(PF,dl)"
                     };
                     for (String c : cmds3d) {
                         try {
@@ -676,17 +683,55 @@ public final class GfvSmokeRunner {
                         settings3d.close();
                         settings3dOk = had3d && gui.getOpenPropertyDialogCount() == 0
                                 && gui.showView(GfvApp.VIEW_EUCLIDIAN3D);
-                        // 通过 3D 设置对象切换网格, 验证属性设置变化会触发场景重建
+                        // 通过 3D 设置对象切换网格/投影/颜色, 验证属性设置变化会触发场景重建
                         if (app.getSettings().getEuclidian(-1)
                                 instanceof com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D s3d) {
                             boolean gridBefore = s3d.getShowGrid();
                             s3d.showGrid(!gridBefore);
                             boolean gridApplied = s3d.getShowGrid() != gridBefore;
                             s3d.showGrid(gridBefore);
-                            settings3dOk = settings3dOk && gridApplied
+                            int projectionBefore = s3d.getProjection();
+                            s3d.setProjection(
+                                    com.bingbaihanji.geo.common.euclidian3D.EuclidianView3DInterface
+                                            .PROJECTION_PERSPECTIVE);
+                            boolean perspectiveApplied = exportVp != null
+                                    && !exportVp.isOrthographic();
+                            s3d.setProjection(
+                                    com.bingbaihanji.geo.common.euclidian3D.EuclidianView3DInterface
+                                            .PROJECTION_ORTHOGRAPHIC);
+                            boolean orthographicApplied = exportVp != null
+                                    && exportVp.isOrthographic();
+                            s3d.setProjection(projectionBefore);
+                            GColor bgBefore = s3d.getBackground();
+                            s3d.setBackground(GColor.newColorRGB(0x102030));
+                            boolean backgroundApplied = s3d.getBackground() != null
+                                    && s3d.getBackground().getRed() == 0x10;
+                            s3d.setBackground(bgBefore);
+                            boolean coloredBefore = s3d.getHasColoredAxes();
+                            s3d.setHasColoredAxes(!coloredBefore);
+                            boolean axesColorApplied = s3d.getHasColoredAxes() != coloredBefore;
+                            s3d.setHasColoredAxes(coloredBefore);
+                            settings3dOk = settings3dOk && gridApplied && perspectiveApplied
+                                    && orthographicApplied && backgroundApplied
+                                    && axesColorApplied
                                     && exportView.getSnapshotObjectCount() >= 4;
                         } else {
                             settings3dOk = false;
+                        }
+
+                        // 3D STL 导出: 当前 3D 场景快照可写出 ASCII STL
+                        try {
+                            exportView.rebuildNow();
+                            File stlFile = new File(input.getAbsolutePath() + ".3d.stl");
+                            boolean stlExported = GfvStlExporter.export(
+                                    exportView.getCurrentSnapshot(), stlFile, 1.0);
+                            String stlText = Files.exists(stlFile.toPath())
+                                    ? Files.readString(stlFile.toPath()) : "";
+                            stlOk = stlExported && stlText.startsWith("solid geogebra")
+                                    && stlText.contains("facet normal")
+                                    && stlText.endsWith("endsolid geogebra\n");
+                        } catch (Throwable t) {
+                            t.printStackTrace();
                         }
                     }
 
@@ -752,7 +797,7 @@ public final class GfvSmokeRunner {
                         secondFrame.getStage().close();
                     }
                     System.out.println("GFV_SMOKE_M6 newWindow=" + newWindowOk
-                            + " settings3d=" + settings3dOk);
+                            + " settings3d=" + settings3dOk + " stl=" + stlOk);
                 } catch (Throwable t) {
                     t.printStackTrace();
                 }
@@ -777,6 +822,7 @@ public final class GfvSmokeRunner {
                     + " about=" + aboutOk + " printDialog=" + printDialogOk
                     + " helpMenu=" + helpMenuOk + " image=" + imageOk + " thumb=" + thumbnailOk
                     + " newWindow=" + newWindowOk + " settings3d=" + settings3dOk
+                    + " stl=" + stlOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
@@ -785,7 +831,7 @@ public final class GfvSmokeRunner {
                     && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
                     && export2dCompatOk && export3dCompatOk && exportTextOk
                     && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
-                    && newWindowOk && settings3dOk;
+                    && newWindowOk && settings3dOk && stlOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

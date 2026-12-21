@@ -1,7 +1,9 @@
 package com.bingbaihanji.gfv.euclidian3d;
 
+import java.util.EnumMap;
 import java.util.LinkedHashSet;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -11,6 +13,7 @@ import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GProperty;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoElementND;
+import com.bingbaihanji.geo.common.kernel.kernelND.GeoPointND;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
@@ -31,6 +34,7 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.Separator;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
@@ -47,7 +51,14 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
     private final Gfv3DViewport viewport = new Gfv3DViewport();
 
     private final FlowPane toolBar = new FlowPane();
-    private final ToggleButton pointToolButton = new ToggleButton();
+    private final ToggleGroup toolToggleGroup = new ToggleGroup();
+    private final Map<Gfv3DToolController.Tool, ToggleButton> toolButtons =
+            new EnumMap<>(Gfv3DToolController.Tool.class);
+    private final Map<Gfv3DToolController.Tool, String> toolTextKeys =
+            new EnumMap<>(Gfv3DToolController.Tool.class);
+    private final Map<Gfv3DToolController.Tool, String> toolTipKeys =
+            new EnumMap<>(Gfv3DToolController.Tool.class);
+    private final Gfv3DToolController toolController;
     private final Button resetButton = new Button();
     private final ToggleButton projectionButton = new ToggleButton();
     private final CheckBox axesCheck = new CheckBox();
@@ -68,6 +79,17 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      */
     public GfvEuclidian3DView(GfvApp app) {
         this.app = app;
+        this.toolController = new Gfv3DToolController(new Gfv3DToolController.Context() {
+            @Override
+            public String createPoint(double x, double y) {
+                return createPointOnGround(x, y);
+            }
+
+            @Override
+            public void executeCommand(String command) {
+                execute3DCommand(command);
+            }
+        });
         getStyleClass().add("gfv-3d-view");
         setMinSize(160, 120);
 
@@ -79,7 +101,6 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
                 LatexRenderer.renderImage(app, text, size, GColor.newColorRGB((r << 16) | (g << 8)
                         | b), bold, italic));
         viewport.setOnPickResult(this::handlePickResult);
-        viewport.setOnGroundClick(this::createPointOnGround);
         viewport.setOnContextMenu((screenX, screenY) -> showDrawingPadPopup(screenX, screenY));
         app.getKernel().attach(this);
         // 监听 3D 视图设置变化, 同步 Options 对话框/工具栏/恢复默认设置触发的刷新
@@ -117,10 +138,35 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
         toolBar.setPadding(new Insets(3, 6, 3, 6));
         toolBar.getStyleClass().add("gfv-3d-toolbar");
 
-        pointToolButton.setOnAction(e -> {
-            viewport.setPointToolActive(pointToolButton.isSelected());
-            setLabels();
+        toolToggleGroup.selectedToggleProperty().addListener((obs, oldToggle, newToggle) -> {
+            if (newToggle == null) {
+                // 保持至少一个工具被选中
+                if (oldToggle instanceof ToggleButton oldButton) {
+                    oldButton.setSelected(true);
+                }
+                return;
+            }
+            if (newToggle instanceof ToggleButton button) {
+                Gfv3DToolController.Tool tool = toolForButton(button);
+                if (tool != null) {
+                    applyActiveTool(tool);
+                }
+            }
         });
+        createToolButton(Gfv3DToolController.Tool.NONE, "view3d.tool.select",
+                "view3d.tool.select.tip");
+        createToolButton(Gfv3DToolController.Tool.POINT, "view3d.pointTool",
+                "view3d.pointTool.tip");
+        createToolButton(Gfv3DToolController.Tool.SEGMENT, "view3d.tool.segment",
+                "view3d.tool.segment.tip");
+        createToolButton(Gfv3DToolController.Tool.LINE, "view3d.tool.line",
+                "view3d.tool.line.tip");
+        createToolButton(Gfv3DToolController.Tool.PLANE, "view3d.tool.plane",
+                "view3d.tool.plane.tip");
+        createToolButton(Gfv3DToolController.Tool.SPHERE, "view3d.tool.sphere",
+                "view3d.tool.sphere.tip");
+        toolButtons.get(Gfv3DToolController.Tool.NONE).setSelected(true);
+
         resetButton.setOnAction(e -> viewport.resetCamera());
         projectionButton.setOnAction(e -> {
             boolean orthographic = projectionButton.isSelected();
@@ -139,8 +185,51 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
         planeCheck.setOnAction(e -> applySettingsChange(
                 () -> settings3D().setShowPlate(planeCheck.isSelected())));
 
-        toolBar.getChildren().addAll(pointToolButton, resetButton, projectionButton,
+        toolBar.getChildren().addAll(toolButtons.values());
+        toolBar.getChildren().addAll(new Separator(), resetButton, projectionButton,
                 new Separator(), axesCheck, gridCheck, planeCheck);
+    }
+
+    /**
+     * 创建 3D 工具切换按钮.
+     *
+     * @param tool 工具类型
+     * @param textKey 文案键
+     * @param tipKey 提示文案键
+     */
+    private void createToolButton(Gfv3DToolController.Tool tool, String textKey, String tipKey) {
+        ToggleButton button = new ToggleButton();
+        button.setToggleGroup(toolToggleGroup);
+        button.setFocusTraversable(false);
+        toolButtons.put(tool, button);
+        toolTextKeys.put(tool, textKey);
+        toolTipKeys.put(tool, tipKey);
+    }
+
+    /**
+     * 查找按钮对应的工具类型.
+     *
+     * @param button 工具按钮
+     * @return 工具类型, 未匹配返回 null
+     */
+    private Gfv3DToolController.Tool toolForButton(ToggleButton button) {
+        for (Map.Entry<Gfv3DToolController.Tool, ToggleButton> entry : toolButtons.entrySet()) {
+            if (entry.getValue() == button) {
+                return entry.getKey();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * 应用当前激活的 3D 工具.
+     *
+     * @param tool 工具类型
+     */
+    private void applyActiveTool(Gfv3DToolController.Tool tool) {
+        toolController.setTool(tool);
+        viewport.setToolActive(toolController.isActive());
+        setLabels();
     }
 
     /**
@@ -243,8 +332,17 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
             Platform.runLater(this::setLabels);
             return;
         }
-        pointToolButton.setText(I18nUtil.getString("view3d.pointTool"));
-        pointToolButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.pointTool.tip")));
+        for (Map.Entry<Gfv3DToolController.Tool, ToggleButton> entry : toolButtons.entrySet()) {
+            ToggleButton button = entry.getValue();
+            String textKey = toolTextKeys.get(entry.getKey());
+            String tipKey = toolTipKeys.get(entry.getKey());
+            if (textKey != null) {
+                button.setText(I18nUtil.getString(textKey));
+            }
+            if (tipKey != null) {
+                button.setTooltip(new Tooltip(I18nUtil.getString(tipKey)));
+            }
+        }
         resetButton.setText(I18nUtil.getString("view3d.reset"));
         resetButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.reset.tip")));
         axesCheck.setText(I18nUtil.getString("view3d.axes"));
@@ -389,6 +487,18 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      * @param pickId ZONEM pickId, 未命中为 -1
      */
     private void handlePickResult(int pickId) {
+        double[] ground = viewport.consumePendingToolClick();
+        if (toolController.isActive() && ground != null) {
+            Gfv3DSceneSnapshot snapshot = lastSnapshot;
+            GeoElement picked = snapshot == null ? null : snapshot.geoForPickId(pickId);
+            String pointLabel = picked instanceof GeoPointND ? picked.getLabelSimple() : null;
+            boolean hasGround = !Double.isNaN(ground[0]) && !Double.isNaN(ground[1]);
+            if (pointLabel != null || hasGround) {
+                toolController.handleClick(ground[0], ground[1], pointLabel);
+                rebuildNow();
+            }
+            return;
+        }
         Gfv3DSceneSnapshot snapshot = lastSnapshot;
         GeoElement picked = snapshot == null ? null : snapshot.geoForPickId(pickId);
         if (app.getSelectionManager().getSelectedGeos().size() == 1
@@ -405,13 +515,33 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
     }
 
     /**
-     * 在 xOy 平面创建 3D 点.
+     * 在 xOy 平面创建 3D 点并返回新建对象标签.
      *
      * @param x GeoGebra x
      * @param y GeoGebra y
+     * @return 新建点的标签, 失败返回 null
      */
-    private void createPointOnGround(double x, double y) {
+    private String createPointOnGround(double x, double y) {
         String command = "(" + formatCoord(x) + "," + formatCoord(y) + ",0)";
+        try {
+            GeoElementND[] result = app.getKernel().getAlgebraProcessor()
+                    .processAlgebraCommand(command, true);
+            if (result != null && result.length > 0 && result[0] != null) {
+                app.setUnsaved();
+                return result[0].getLabelSimple();
+            }
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+        return null;
+    }
+
+    /**
+     * 执行 3D 构造命令.
+     *
+     * @param command 命令文本
+     */
+    private void execute3DCommand(String command) {
         try {
             app.getKernel().getAlgebraProcessor().processAlgebraCommand(command, true);
             app.setUnsaved();
@@ -446,6 +576,13 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
      */
     public Gfv3DViewport getViewport() {
         return viewport;
+    }
+
+    /**
+     * @return 最近一次构建的场景快照, 未构建返回 null
+     */
+    public Gfv3DSceneSnapshot getCurrentSnapshot() {
+        return lastSnapshot;
     }
 
     /**

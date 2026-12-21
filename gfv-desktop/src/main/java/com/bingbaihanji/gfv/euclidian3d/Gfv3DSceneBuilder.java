@@ -148,9 +148,14 @@ public final class Gfv3DSceneBuilder {
         float gridStep = chooseGridStep(settings, extent);
         float tickStep = chooseTickStep(settings, extent, gridStep);
 
-        // 1) 坐标轴 (GeoGebra 颜色: x 红, y 绿, z 蓝) 与刻度数字
+        // 1) 坐标轴 (GeoGebra 颜色: x 红, y 绿, z 蓝; 关闭彩色坐标轴时使用统一坐标轴颜色)
         Gfv3DSceneSnapshot.FloatList axisLines = new Gfv3DSceneSnapshot.FloatList();
         int[][] axisColors = {{210, 45, 45}, {35, 150, 60}, {45, 75, 210}};
+        boolean coloredAxes = !(settings instanceof EuclidianSettings3D s3d)
+                || s3d.getHasColoredAxes();
+        GColor axesColor = settings == null ? null : settings.getAxesColor();
+        int[] uniformAxisColor = axesColor == null ? null
+                : new int[] {axesColor.getRed(), axesColor.getGreen(), axesColor.getBlue()};
         String[] axisLabels = {"x", "y", "z"};
         String[] customLabels = settings == null ? null : settings.getAxesLabels();
         float[][] dirs = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
@@ -158,7 +163,8 @@ public final class Gfv3DSceneBuilder {
             if (!showAxes[i]) {
                 continue;
             }
-            int[] col = axisColors[i];
+            int[] col = !coloredAxes && uniformAxisColor != null
+                    ? uniformAxisColor : axisColors[i];
             float[] p1 = Gfv3DSceneSnapshot.toRenderSpace(-extent * dirs[i][0],
                     -extent * dirs[i][1], -extent * dirs[i][2]);
             float[] p2 = Gfv3DSceneSnapshot.toRenderSpace(extent * dirs[i][0],
@@ -403,7 +409,7 @@ public final class Gfv3DSceneBuilder {
             surfaceOpacity = (float) Math.max(0.05, Math.min(1.0, geo.getAlphaValue()));
             addGeoLabelAt(labels, geo, quadricLabelPos(quadric), color, selected);
         } else if (geo instanceof GeoConic3D conic) {
-            addConic(lines, conic, color);
+            addConic(lines, conic, color, extent);
             addGeoLabelAt(labels, geo, geoLabelPos(geo, conic.getMidpoint3D()), color, selected);
         } else if (geo instanceof GeoSurfaceCartesian3D surface) {
             addSurface(triangles, surface, color);
@@ -694,26 +700,18 @@ public final class Gfv3DSceneBuilder {
     }
 
     /**
-     * 绘制 3D 圆锥曲线(圆/椭圆)折线.
+     * 绘制 3D 圆锥曲线(圆/椭圆/双曲线/抛物线)折线.
      *
      * @param lines 线缓冲
      * @param conic 圆锥曲线
      * @param color 颜色
+     * @param extent 场景范围, 用于裁剪无界曲线参数
      */
     private static void addConic(Gfv3DSceneSnapshot.FloatList lines, GeoConic3D conic,
-            int[] color) {
-        if (!(conic.isCircle() || conic.isEllipse())) {
-            // 双曲线/抛物线暂不采样 (登记为 M5 简化)
-            return;
-        }
+            int[] color, float extent) {
         Coords mid = conic.getMidpoint2D();
         double[] half = conic.getHalfAxes();
         if (mid == null || half == null || half.length < 2) {
-            return;
-        }
-        double a = half[0];
-        double b = half[1];
-        if (!Double.isFinite(a) || !Double.isFinite(b)) {
             return;
         }
         CoordSys cs = conic.getCoordSys();
@@ -724,6 +722,26 @@ public final class Gfv3DSceneBuilder {
         double e0y = conic.eigenvec[0].getY();
         double e1x = conic.eigenvec[1].getX();
         double e1y = conic.eigenvec[1].getY();
+        if (conic.isCircle() || conic.isEllipse()) {
+            addConicEllipse(lines, cs, mid, half, e0x, e0y, e1x, e1y, color);
+        } else if (conic.isHyperbola()) {
+            addConicHyperbola(lines, cs, mid, half, e0x, e0y, e1x, e1y, color, extent);
+        } else if (conic.isParabola()) {
+            addConicParabola(lines, conic.p, cs, mid, e0x, e0y, e1x, e1y, color, extent);
+        }
+    }
+
+    /**
+     * 采样圆/椭圆闭合曲线.
+     */
+    private static void addConicEllipse(Gfv3DSceneSnapshot.FloatList lines,
+            CoordSys cs, Coords mid, double[] half, double e0x, double e0y, double e1x,
+            double e1y, int[] color) {
+        double a = half[0];
+        double b = half[1];
+        if (!Double.isFinite(a) || !Double.isFinite(b)) {
+            return;
+        }
         int steps = 64;
         Coords tmp = new Coords(4);
         float[] prev = null;
@@ -731,18 +749,103 @@ public final class Gfv3DSceneBuilder {
             double t = 2 * Math.PI * i / steps;
             double lx = mid.getX() + a * Math.cos(t) * e0x + b * Math.sin(t) * e1x;
             double ly = mid.getY() + a * Math.cos(t) * e0y + b * Math.sin(t) * e1y;
-            cs.getPoint(lx, ly, tmp);
-            double[] p = coords3(tmp);
-            if (!finite(p)) {
-                prev = null;
-                continue;
-            }
-            float[] w = toRender(p);
-            if (prev != null) {
-                addLineSegment(lines, prev, w, color[0], color[1], color[2]);
-            }
-            prev = w;
+            prev = appendConicPoint(lines, cs, tmp, lx, ly, color, prev);
         }
+    }
+
+    /**
+     * 采样双曲线左右两支: 局部坐标 (±a cosh(s), b sinh(s)).
+     */
+    private static void addConicHyperbola(Gfv3DSceneSnapshot.FloatList lines,
+            CoordSys cs, Coords mid, double[] half, double e0x, double e0y, double e1x,
+            double e1y, int[] color, float extent) {
+        double a = half[0];
+        double b = half[1];
+        if (!Double.isFinite(a) || !Double.isFinite(b) || a <= 0 || b <= 0) {
+            return;
+        }
+        double limit = Math.max(2.0, extent);
+        double sMaxX = acosh(limit / a);
+        double sMaxY = asinh(limit / b);
+        double sMax = Math.min(sMaxX, sMaxY);
+        if (!Double.isFinite(sMax) || sMax < 0.05) {
+            sMax = 2.0;
+        }
+        sMax = Math.min(sMax, 4.0);
+        int steps = 96;
+        Coords tmp = new Coords(4);
+        for (int branch = -1; branch <= 1; branch += 2) {
+            float[] prev = null;
+            for (int i = 0; i <= steps; i++) {
+                double s = -sMax + 2.0 * sMax * i / steps;
+                double x = branch * a * Math.cosh(s);
+                double y = b * Math.sinh(s);
+                double lx = mid.getX() + x * e0x + y * e1x;
+                double ly = mid.getY() + x * e0y + y * e1y;
+                prev = appendConicPoint(lines, cs, tmp, lx, ly, color, prev);
+            }
+        }
+    }
+
+    /**
+     * 采样抛物线: 局部坐标 (p t^2 / 2, p t).
+     */
+    private static void addConicParabola(Gfv3DSceneSnapshot.FloatList lines,
+            double parabolaP, CoordSys cs, Coords mid, double e0x, double e0y, double e1x,
+            double e1y, int[] color, float extent) {
+        double p = Math.abs(parabolaP);
+        if (!Double.isFinite(p) || p < 1e-9) {
+            return;
+        }
+        double limit = Math.max(2.0, extent);
+        double tMax = Math.sqrt(2.0 * limit / p);
+        if (!Double.isFinite(tMax) || tMax <= 0) {
+            tMax = 2.0;
+        }
+        tMax = Math.min(tMax, 8.0);
+        int steps = 96;
+        Coords tmp = new Coords(4);
+        float[] prev = null;
+        for (int i = 0; i <= steps; i++) {
+            double t = -tMax + 2.0 * tMax * i / steps;
+            double x = p * t * t / 2.0;
+            double y = p * t;
+            double lx = mid.getX() + x * e0x + y * e1x;
+            double ly = mid.getY() + x * e0y + y * e1y;
+            prev = appendConicPoint(lines, cs, tmp, lx, ly, color, prev);
+        }
+    }
+
+    /**
+     * 将平面局部坐标映射到 3D 并追加一段折线, 返回当前渲染坐标.
+     */
+    private static float[] appendConicPoint(Gfv3DSceneSnapshot.FloatList lines, CoordSys cs,
+            Coords tmp, double lx, double ly, int[] color, float[] prev) {
+        cs.getPoint(lx, ly, tmp);
+        double[] p = coords3(tmp);
+        if (!finite(p)) {
+            return null;
+        }
+        float[] w = toRender(p);
+        if (prev != null) {
+            addLineSegment(lines, prev, w, color[0], color[1], color[2]);
+        }
+        return w;
+    }
+
+    /**
+     * 反双曲正弦.
+     */
+    private static double asinh(double x) {
+        return Math.log(x + Math.sqrt(x * x + 1.0));
+    }
+
+    /**
+     * 反双曲余弦, 参数小于 1 时按 1 处理.
+     */
+    private static double acosh(double x) {
+        double v = Math.max(1.0, x);
+        return Math.log(v + Math.sqrt(v * v - 1.0));
     }
 
     /**

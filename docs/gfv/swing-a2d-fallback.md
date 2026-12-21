@@ -67,3 +67,12 @@
 - 修复 Options -> Advanced 在 3D 视图打开时的空指针：新增 `GfvAppConfig`/`GfvPropertiesFactory` 替换公共 3D 属性工厂（其依赖未移植的 `EuclidianView3D`），提供网格/坐标轴/xOy 平面 3D 设置页签；`GfvEuclidian3DView` 实现 `SettingListener<EuclidianSettings>`，设置变化时同步投影/背景/工具条并重建场景。
 - 打包与文档：`gfv-desktop` 新增 maven-shade-plugin 配置，生成 `bin/GeoFunVis-1.0-SNAPSHOT.jar`（入口 `GfvLauncher`，含 JavaFX/ZONEM/Giac 原生库，经 fat JAR 冒烟验证）；新增 `docs/gfv/architecture.md`；更新需求规格决策记录与 README。
 - M6 剩余简化：样式栏高级按钮、虚拟键盘简版、CAS/概率/数据分析/表格高级能力、SVG/PDF 矢量导出、3D 工具交互与高级 3D 对象、MathField、retex JavaFX 工厂等继续沿用前述登记。
+
+## M7 状态（第一批）
+
+- 3D 设置页签扩展：在 `GfvPropertiesFactory` 中增加网格颜色、坐标轴颜色/彩色开关、背景色、裁剪盒大小与投影（正交/透视）属性；`Gfv3DSceneBuilder` 按 `AxesColored`/`AxesColor` 绘制坐标轴颜色；属性变更通过 `SettingListener` 驱动视口重绘。
+- 3D 交互构造工具：新增 `Gfv3DToolController` 与 3D 工具条“选择/点/线段/直线/平面/球”工具，使用 xOy 平面落点 + GPU 拾取复用已有点，通过内核命令创建 3D 对象。
+- 3D 圆锥曲线补全：`GeoConic3D` 支持圆/椭圆/双曲线（左右两支）/抛物线采样绘制。
+- 3D STL 导出：新增 `GfvStlExporter`（纯 Java ASCII STL，无 AWT），`File -> Export -> 3D print (.stl)` 导出当前 3D 场景三角网格。
+- 菜单与代码逻辑：启用 `Window -> NewWindow`（复用 `GfvGuiManager.openNewWindow`）；`GfvMenuBar` 属性菜单直接调用 `showPropertiesForSelection`。
+- 兜底复核：本批未新增 Swing/AWT 兜底项；STL 导出为纯 Java 文本写出。

@@ -111,9 +111,9 @@ public final class Gfv3DViewport extends StackPane {
     private final CountDownLatch firstFrameLatch = new CountDownLatch(1);
     private volatile CountDownLatch pickLatch;
     private volatile IntConsumer onPickResult;
-    private volatile GroundClickHandler onGroundClick;
     private volatile ContextMenuHandler onContextMenu;
-    private volatile boolean pointToolActive;
+    private volatile boolean toolActive;
+    private volatile double[] pendingToolClick;
 
     // GeoGebra 3D 视图姿态 (角度/比例/投影), 由 <euclidianView3D> 设置应用
     private double poseAngleA = -60.0;
@@ -157,20 +157,6 @@ public final class Gfv3DViewport extends StackPane {
     private boolean pressRotate;
     private boolean pressPan;
     private MouseButton pressButton = MouseButton.NONE;
-
-    /**
-     * 地面点击回调: 射线与 xOy 平面交点 (GeoGebra x, y).
-     */
-    @FunctionalInterface
-    public interface GroundClickHandler {
-        /**
-         * 处理 xOy 平面落点.
-         *
-         * @param x GeoGebra x 坐标
-         * @param y GeoGebra y 坐标
-         */
-        void onClick(double x, double y);
-    }
 
     /**
      * 3D 视图右键菜单回调.
@@ -674,14 +660,12 @@ public final class Gfv3DViewport extends StackPane {
             return;
         }
         double[] v = toViewport(e.getX(), e.getY());
-        if (pointToolActive) {
-            GroundClickHandler handler = onGroundClick;
-            if (handler != null) {
-                double[] geo = groundIntersection(v[0], v[1]);
-                if (geo != null) {
-                    handler.onClick(geo[0], geo[1]);
-                }
-            }
+        if (toolActive) {
+            // 工具点击先计算 xOy 平面落点, 再通过 GPU 拾取判断是否命中已有点
+            double[] geo = groundIntersection(v[0], v[1]);
+            pendingToolClick = geo == null
+                    ? new double[] {Double.NaN, Double.NaN} : geo;
+            requestPick(v[0], v[1]);
             return;
         }
         requestPick(v[0], v[1]);
@@ -863,19 +847,33 @@ public final class Gfv3DViewport extends StackPane {
     }
 
     /**
-     * 设置 3D 点工具是否激活.
+     * 设置 3D 构造工具是否激活.
      *
      * @param active 是否激活
      */
-    public void setPointToolActive(boolean active) {
-        this.pointToolActive = active;
+    public void setToolActive(boolean active) {
+        this.toolActive = active;
+        if (!active) {
+            pendingToolClick = null;
+        }
     }
 
     /**
-     * @return 3D 点工具是否激活
+     * @return 3D 构造工具是否激活
      */
-    public boolean isPointToolActive() {
-        return pointToolActive;
+    public boolean isToolActive() {
+        return toolActive;
+    }
+
+    /**
+     * 取出并清空最近一次工具点击的地面坐标.
+     *
+     * @return {x, y}, 无待处理点击返回 null; 无地面交点时坐标为 NaN
+     */
+    public double[] consumePendingToolClick() {
+        double[] pending = pendingToolClick;
+        pendingToolClick = null;
+        return pending;
     }
 
     /**
@@ -885,15 +883,6 @@ public final class Gfv3DViewport extends StackPane {
      */
     public void setOnPickResult(IntConsumer callback) {
         this.onPickResult = callback;
-    }
-
-    /**
-     * 设置 xOy 平面点击回调.
-     *
-     * @param handler 回调
-     */
-    public void setOnGroundClick(GroundClickHandler handler) {
-        this.onGroundClick = handler;
     }
 
     /**

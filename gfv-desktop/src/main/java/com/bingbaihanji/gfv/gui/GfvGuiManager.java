@@ -29,10 +29,12 @@ import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.OptionType;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.euclidian3d.Gfv3DSceneSnapshot;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.GfvFrame;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.export.GfvExportService;
+import com.bingbaihanji.gfv.export.GfvStlExporter;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 import com.bingbaihanji.gfv.gui.algebra.GfvAlgebraView;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuChooseGeo;
@@ -1624,6 +1626,53 @@ public class GfvGuiManager extends GuiManager {
             return;
         }
         com.bingbaihanji.gfv.gui.dialog.GfvExportDialog.show(app, this);
+    }
+
+    /**
+     * 导出当前 3D 绘图区场景为 ASCII STL 文件.
+     */
+    public void show3DStlExport() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::show3DStlExport);
+            return;
+        }
+        GfvEuclidian3DView view3D = getGfvEuclidian3DView();
+        if (view3D == null) {
+            showError(I18nUtil.getString("error.exportFailed", "3D view"));
+            return;
+        }
+        view3D.rebuildNow();
+        Gfv3DSceneSnapshot snapshot = view3D.getCurrentSnapshot();
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(app.getLocalization().getMenu("Download.3DPrint"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("STL (*.stl)", "*.stl"));
+        chooser.setInitialFileName("geogebra-export.stl");
+        if (lastDirectory != null && lastDirectory.isDirectory()) {
+            chooser.setInitialDirectory(lastDirectory);
+        }
+        Stage stage = getStage();
+        File file = stage == null ? chooser.showSaveDialog(null) : chooser.showSaveDialog(stage);
+        if (file == null) {
+            return;
+        }
+        if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".stl")) {
+            file = new File(file.getParentFile(), file.getName() + ".stl");
+        }
+        try {
+            boolean ok = GfvStlExporter.export(snapshot, file, 1.0);
+            if (ok) {
+                lastDirectory = file.getParentFile();
+                if (layout != null) {
+                    layout.setStatusMessage(app.getLocalization().getMenu("Export") + ": "
+                            + file.getAbsolutePath());
+                }
+            } else {
+                showError(I18nUtil.getString("error.exportFailed", file.getAbsolutePath()));
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.debug(e);
+            showError(I18nUtil.getString("error.exportFailed", file.getAbsolutePath()));
+        }
     }
 
     @Override
