@@ -1,7 +1,7 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.QuadCurve2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.QuadCurve2D;
 
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
@@ -12,7 +12,7 @@ import com.bingbaihanji.geo.common.awt.GRectangle2D;
 /**
  * 二次贝塞尔曲线实现（基于 {@link QuadCurve2D.Double}，纯几何运算登记 FB-07）。
  */
-public class GQuadCurve2DFx implements GQuadCurve2D, AwtShapeProvider {
+public class GQuadCurve2DFx implements GQuadCurve2D, GgbShapeProvider {
 
     private final QuadCurve2D.Double impl;
 
@@ -21,7 +21,7 @@ public class GQuadCurve2DFx implements GQuadCurve2D, AwtShapeProvider {
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -57,7 +57,7 @@ public class GQuadCurve2DFx implements GQuadCurve2D, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(GShapeFx.toAwtRect(rectangle));
+        return impl.contains(GShapeFx.toGgbRect(rectangle));
     }
 
     @Override
@@ -77,6 +77,6 @@ public class GQuadCurve2DFx implements GQuadCurve2D, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D r) {
-        return impl.intersects(GShapeFx.toAwtRect(r));
+        return impl.intersects(GShapeFx.toGgbRect(r));
     }
 }

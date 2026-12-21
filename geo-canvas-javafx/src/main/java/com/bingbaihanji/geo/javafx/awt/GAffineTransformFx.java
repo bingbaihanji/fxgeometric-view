@@ -1,17 +1,14 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Point2D;
-
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GPoint2D;
 import com.bingbaihanji.geo.common.awt.GShape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.AffineTransform;
 
 import javafx.scene.transform.Affine;
 
 /**
- * JavaFX 平台仿射变换实现：几何运算基于 {@link AffineTransform}，可转换为 JavaFX {@link Affine}。
+ * JavaFX 平台仿射变换实现: 几何运算基于 ggbjdk 纯 Java {@link AffineTransform}, 可转换为 JavaFX {@link Affine}.
  */
 public class GAffineTransformFx implements GAffineTransform {
 
@@ -30,11 +27,19 @@ public class GAffineTransformFx implements GAffineTransform {
     }
 
     /**
-     * @param t 跨平台变换（可为 null）
-     * @return 原生 AWT 变换
+     * @param t 跨平台变换 (可为 null)
+     * @return ggbjdk 纯 Java 变换, 非本实现时按矩阵复制
      */
     static AffineTransform getImpl(GAffineTransform t) {
-        return t instanceof GAffineTransformFx ? ((GAffineTransformFx) t).impl : null;
+        if (t == null) {
+            return null;
+        }
+        if (t instanceof GAffineTransformFx) {
+            return ((GAffineTransformFx) t).impl;
+        }
+        double[] matrix = new double[6];
+        t.getMatrix(matrix);
+        return new AffineTransform(matrix);
     }
 
     /**
@@ -84,19 +89,12 @@ public class GAffineTransformFx implements GAffineTransform {
 
     @Override
     public GShape createTransformedShape(GShape pSrc) {
-        Shape shape = impl.createTransformedShape(GShapeFx.toAwtShape(pSrc));
-        return new GShapeFx(shape);
+        return new GShapeFx(impl.createTransformedShape(GShapeFx.toGgbShape(pSrc)));
     }
 
     @Override
     public GPoint2D transform(GPoint2D src, GPoint2D dest) {
-        Point2D.Double result = new Point2D.Double();
-        impl.transform(new Point2D.Double(src.getX(), src.getY()), result);
-        if (dest != null) {
-            dest.setLocation(result.getX(), result.getY());
-            return dest;
-        }
-        return new GPoint2D(result.getX(), result.getY());
+        return impl.transform(src, dest);
     }
 
     @Override

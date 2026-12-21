@@ -1,7 +1,7 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.Ellipse2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Ellipse2D;
 
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GEllipse2DDouble;
@@ -12,7 +12,7 @@ import com.bingbaihanji.geo.common.awt.GRectangle2D;
 /**
  * 椭圆实现（基于 {@link Ellipse2D.Double}，纯几何运算登记 FB-07）。
  */
-public class GEllipse2DFx implements GEllipse2DDouble, AwtShapeProvider {
+public class GEllipse2DFx implements GEllipse2DDouble, GgbShapeProvider {
 
     private final Ellipse2D.Double impl;
 
@@ -25,7 +25,7 @@ public class GEllipse2DFx implements GEllipse2DDouble, AwtShapeProvider {
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -61,7 +61,7 @@ public class GEllipse2DFx implements GEllipse2DDouble, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(GShapeFx.toAwtRect(rectangle));
+        return impl.contains(GShapeFx.toGgbRect(rectangle));
     }
 
     @Override
@@ -81,6 +81,6 @@ public class GEllipse2DFx implements GEllipse2DDouble, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D r) {
-        return impl.intersects(GShapeFx.toAwtRect(r));
+        return impl.intersects(GShapeFx.toGgbRect(r));
     }
 }

@@ -3,13 +3,13 @@ package com.bingbaihanji.geo.javafx.awt;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
 
 /**
- * 路径迭代器实现：委托 {@link java.awt.geom.PathIterator}（纯几何运算，登记 FB-07）。
+ * 路径迭代器实现: 委托底层纯 Java {@link GPathIterator} (几何运算已去除 AWT 依赖).
  */
 public class GPathIteratorFx implements GPathIterator {
 
-    private final java.awt.geom.PathIterator impl;
+    private final GPathIterator impl;
 
-    public GPathIteratorFx(java.awt.geom.PathIterator impl) {
+    public GPathIteratorFx(GPathIterator impl) {
         this.impl = impl;
     }
 

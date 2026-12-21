@@ -1,8 +1,8 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.AffineTransform;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Area;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
@@ -146,28 +146,28 @@ public class GGraphics2DFx implements GGraphics2D {
     }
 
     private void appendShape(GShape shape) {
-        appendShape(GShapeFx.toAwtShape(shape));
+        appendShape(GShapeFx.toGgbShape(shape));
     }
 
     private void appendShape(Shape shape) {
-        java.awt.geom.PathIterator it = shape.getPathIterator(null);
+        GPathIterator it = shape.getPathIterator(null);
         double[] c = new double[6];
         while (!it.isDone()) {
             int type = it.currentSegment(c);
             switch (type) {
-                case java.awt.geom.PathIterator.SEG_MOVETO:
+                case GPathIterator.SEG_MOVETO:
                     gc.moveTo(c[0], c[1]);
                     break;
-                case java.awt.geom.PathIterator.SEG_LINETO:
+                case GPathIterator.SEG_LINETO:
                     gc.lineTo(c[0], c[1]);
                     break;
-                case java.awt.geom.PathIterator.SEG_QUADTO:
+                case GPathIterator.SEG_QUADTO:
                     gc.quadraticCurveTo(c[0], c[1], c[2], c[3]);
                     break;
-                case java.awt.geom.PathIterator.SEG_CUBICTO:
+                case GPathIterator.SEG_CUBICTO:
                     gc.bezierCurveTo(c[0], c[1], c[2], c[3], c[4], c[5]);
                     break;
-                case java.awt.geom.PathIterator.SEG_CLOSE:
+                case GPathIterator.SEG_CLOSE:
                     gc.closePath();
                     break;
                 default:
@@ -177,7 +177,7 @@ public class GGraphics2DFx implements GGraphics2D {
         }
     }
 
-    private AffineTransform toAwtTransform() {
+    private AffineTransform toGgbTransform() {
         return new AffineTransform(
                 transform.getMxx(), transform.getMyx(), transform.getMxy(),
                 transform.getMyy(), transform.getTx(), transform.getTy());
@@ -387,7 +387,7 @@ public class GGraphics2DFx implements GGraphics2D {
             resetClip();
             return;
         }
-        Area deviceArea = new Area(toAwtTransform().createTransformedShape(GShapeFx.toAwtShape(shape)));
+        Area deviceArea = new Area(toGgbTransform().createTransformedShape(GShapeFx.toGgbShape(shape)));
         if (clip != null) {
             clipStack.push(clip);
             deviceArea.intersect(clip);

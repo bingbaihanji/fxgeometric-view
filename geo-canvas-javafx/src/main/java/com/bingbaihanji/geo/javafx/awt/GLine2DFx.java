@@ -1,7 +1,7 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.Line2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Line2D;
 
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GLine2D;
@@ -13,7 +13,7 @@ import com.bingbaihanji.geo.common.awt.GRectangle2D;
 /**
  * 线段实现（基于 {@link Line2D.Double}，纯几何运算登记 FB-07）。
  */
-public class GLine2DFx implements GLine2D, AwtShapeProvider {
+public class GLine2DFx implements GLine2D, GgbShapeProvider {
 
     private final Line2D.Double impl;
 
@@ -26,7 +26,7 @@ public class GLine2DFx implements GLine2D, AwtShapeProvider {
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -87,7 +87,7 @@ public class GLine2DFx implements GLine2D, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(GShapeFx.toAwtRect(rectangle));
+        return impl.contains(GShapeFx.toGgbRect(rectangle));
     }
 
     @Override
@@ -107,6 +107,6 @@ public class GLine2DFx implements GLine2D, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D r) {
-        return impl.intersects(GShapeFx.toAwtRect(r));
+        return impl.intersects(GShapeFx.toGgbRect(r));
     }
 }

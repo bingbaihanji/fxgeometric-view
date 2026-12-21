@@ -1,9 +1,5 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.Path2D;
-import java.awt.geom.Point2D;
-
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GGeneralPath;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
@@ -11,28 +7,35 @@ import com.bingbaihanji.geo.common.awt.GPoint2D;
 import com.bingbaihanji.geo.common.awt.GRectangle;
 import com.bingbaihanji.geo.common.awt.GRectangle2D;
 import com.bingbaihanji.geo.common.awt.GShape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.AffineTransform;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.GeneralPath;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Path2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
 
 /**
- * 通用路径实现（基于 {@link Path2D.Double}，纯几何运算登记 FB-07）。
+ * 通用路径实现 (基于 ggbjdk 纯 Java {@link GeneralPath}, 几何运算已去除 AWT 依赖).
  */
-public class GGeneralPathFx implements GGeneralPath, AwtShapeProvider {
+public class GGeneralPathFx implements GGeneralPath, GgbShapeProvider {
 
-    private final Path2D.Double impl;
+    private final GeneralPath impl;
 
+    /**
+     * 创建默认使用奇偶环绕规则的路径, 与桌面实现保持一致.
+     */
     public GGeneralPathFx() {
-        this.impl = new Path2D.Double();
+        this.impl = new GeneralPath(GPathIterator.WIND_EVEN_ODD);
     }
 
     public GGeneralPathFx(int rule) {
-        this.impl = new Path2D.Double(rule);
+        this.impl = new GeneralPath(rule);
     }
 
-    private GGeneralPathFx(Path2D.Double impl) {
+    private GGeneralPathFx(GeneralPath impl) {
         this.impl = impl;
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -57,7 +60,7 @@ public class GGeneralPathFx implements GGeneralPath, AwtShapeProvider {
 
     @Override
     public void append(GShape s, boolean connect) {
-        impl.append(GShapeFx.toAwtShape(s), connect);
+        impl.append(GShapeFx.toGgbShape(s), connect);
     }
 
     @Override
@@ -67,27 +70,29 @@ public class GGeneralPathFx implements GGeneralPath, AwtShapeProvider {
 
     @Override
     public GShape createTransformedShape(GAffineTransform affineTransform) {
-        java.awt.geom.AffineTransform tx = GAffineTransformFx.getImpl(affineTransform);
-        Shape transformed = tx == null ? new Path2D.Double(impl) : tx.createTransformedShape(impl);
-        if (transformed instanceof Path2D.Double) {
-            return new GGeneralPathFx((Path2D.Double) transformed);
+        AffineTransform tx = GAffineTransformFx.getImpl(affineTransform);
+        if (tx == null) {
+            return new GGeneralPathFx(new GeneralPath(impl));
         }
-        if (transformed instanceof Path2D) {
-            Path2D.Double copy = new Path2D.Double(transformed);
-            return new GGeneralPathFx(copy);
+        GShape transformed = tx.createTransformedShape(impl);
+        if (transformed instanceof GeneralPath) {
+            return new GGeneralPathFx((GeneralPath) transformed);
+        }
+        if (transformed instanceof Shape) {
+            return new GGeneralPathFx(new GeneralPath((Shape) transformed));
         }
         return new GShapeFx(transformed);
     }
 
     @Override
     public GPoint2D getCurrentPoint() {
-        Point2D p = impl.getCurrentPoint();
+        GPoint2D p = impl.getCurrentPoint();
         return p == null ? null : new GPoint2D(p.getX(), p.getY());
     }
 
     @Override
     public boolean contains(GRectangle2D p) {
-        return impl.contains(GShapeFx.toAwtRect(p));
+        return impl.contains(GShapeFx.toGgbRect(p));
     }
 
     @Override
@@ -97,7 +102,7 @@ public class GGeneralPathFx implements GGeneralPath, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D arg0) {
-        return impl.intersects(GShapeFx.toAwtRect(arg0));
+        return impl.intersects(GShapeFx.toGgbRect(arg0));
     }
 
     @Override
@@ -154,5 +159,4 @@ public class GGeneralPathFx implements GGeneralPath, AwtShapeProvider {
     public boolean intersects(double x, double y, double w, double h) {
         return impl.intersects(x, y, w, h);
     }
-
 }

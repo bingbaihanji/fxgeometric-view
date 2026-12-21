@@ -20,14 +20,14 @@ import com.bingbaihanji.geo.common.kernel.Kernel;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GeoPoint;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
-import com.bingbaihanji.geo.desktop.awt.AwtFactoryD;
+import com.bingbaihanji.geo.ggbjdk.factories.GgbjdkAwtFactory;
 
 class GgbRoundTripTest {
 
     private static AppCommon newApp() {
         LocalizationCommon localization = new LocalizationCommon(2);
         localization.setResourceBundleControl(new Utf8Control());
-        return new AppCommon(localization, new AwtFactoryD(), new AppConfigDefault());
+        return new AppCommon(localization, new GgbjdkAwtFactory(), new AppConfigDefault());
     }
 
     @Test

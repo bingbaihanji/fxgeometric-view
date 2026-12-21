@@ -1,19 +1,18 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.Area;
-
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GArea;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
 import com.bingbaihanji.geo.common.awt.GRectangle;
 import com.bingbaihanji.geo.common.awt.GRectangle2D;
 import com.bingbaihanji.geo.common.awt.GShape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Area;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
 
 /**
- * 区域实现（基于 {@link Area}，纯几何布尔运算登记 FB-07）。
+ * 区域实现 (基于 ggbjdk 纯 Java {@link Area}, 布尔运算已去除 AWT 依赖).
  */
-public class GAreaFx implements GArea, AwtShapeProvider {
+public class GAreaFx implements GArea, GgbShapeProvider {
 
     private final Area impl;
 
@@ -22,7 +21,7 @@ public class GAreaFx implements GArea, AwtShapeProvider {
     }
 
     public GAreaFx(GShape shape) {
-        this.impl = shape == null ? new Area() : new Area(GShapeFx.toAwtShape(shape));
+        this.impl = shape == null ? new Area() : new Area(GShapeFx.toGgbShape(shape));
     }
 
     public GAreaFx(Shape shape) {
@@ -30,7 +29,7 @@ public class GAreaFx implements GArea, AwtShapeProvider {
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -38,7 +37,7 @@ public class GAreaFx implements GArea, AwtShapeProvider {
         if (g instanceof GAreaFx) {
             return ((GAreaFx) g).impl;
         }
-        return new Area(GShapeFx.toAwtShape(g));
+        return new Area(GShapeFx.toGgbShape(g));
     }
 
     @Override
@@ -93,7 +92,7 @@ public class GAreaFx implements GArea, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(GShapeFx.toAwtRect(rectangle));
+        return impl.contains(GShapeFx.toGgbRect(rectangle));
     }
 
     @Override
@@ -108,6 +107,6 @@ public class GAreaFx implements GArea, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D r) {
-        return impl.intersects(GShapeFx.toAwtRect(r));
+        return impl.intersects(GShapeFx.toGgbRect(r));
     }
 }

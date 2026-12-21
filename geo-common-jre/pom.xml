@@ -51,7 +51,7 @@
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geo-canvas-desktop</artifactId>
+            <artifactId>geo-ggbjdk</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

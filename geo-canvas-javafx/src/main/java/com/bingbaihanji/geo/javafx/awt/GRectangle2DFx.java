@@ -1,28 +1,32 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.Rectangle2D;
-
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
 import com.bingbaihanji.geo.common.awt.GRectangle;
 import com.bingbaihanji.geo.common.awt.GRectangle2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Rectangle2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
 
 /**
- * 双精度矩形实现（基于 {@link Rectangle2D.Double}，纯几何运算登记 FB-07）。
+ * 双精度矩形实现 (基于 ggbjdk 纯 Java {@link Rectangle2D}, 几何运算已去除 AWT 依赖).
  */
-public class GRectangle2DFx implements GRectangle2D, AwtShapeProvider {
+public class GRectangle2DFx implements GRectangle2D, GgbShapeProvider {
 
-    private final Rectangle2D.Double impl;
+    private final Rectangle2D impl;
 
     public GRectangle2DFx() {
         this.impl = new Rectangle2D.Double();
     }
 
-    public GRectangle2DFx(Rectangle2D impl) {
-        this.impl = impl instanceof Rectangle2D.Double
-                ? (Rectangle2D.Double) impl
-                : new Rectangle2D.Double(impl.getX(), impl.getY(), impl.getWidth(), impl.getHeight());
+    public GRectangle2DFx(GRectangle2D impl) {
+        if (impl instanceof Rectangle2D) {
+            this.impl = (Rectangle2D) impl;
+        } else if (impl == null) {
+            this.impl = new Rectangle2D.Double();
+        } else {
+            this.impl = new Rectangle2D.Double(
+                    impl.getX(), impl.getY(), impl.getWidth(), impl.getHeight());
+        }
     }
 
     public GRectangle2DFx(double x, double y, double w, double h) {
@@ -30,7 +34,7 @@ public class GRectangle2DFx implements GRectangle2D, AwtShapeProvider {
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -75,12 +79,12 @@ public class GRectangle2DFx implements GRectangle2D, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D viewRect) {
-        return impl.intersects(GShapeFx.toAwtRect(viewRect));
+        return impl.intersects(GShapeFx.toGgbRect(viewRect));
     }
 
     @Override
     public GRectangle2D createIntersection(GRectangle2D r) {
-        return new GRectangle2DFx(impl.createIntersection(GShapeFx.toAwtRect(r)));
+        return new GRectangle2DFx(impl.createIntersection(GShapeFx.toGgbRect(r)));
     }
 
     @Override
@@ -135,7 +139,7 @@ public class GRectangle2DFx implements GRectangle2D, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(GShapeFx.toAwtRect(rectangle));
+        return impl.contains(GShapeFx.toGgbRect(rectangle));
     }
 
     @Override

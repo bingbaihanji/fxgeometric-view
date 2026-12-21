@@ -1,7 +1,7 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Rectangle;
-import java.awt.Shape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Rectangle;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
 
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
@@ -12,7 +12,7 @@ import com.bingbaihanji.geo.common.awt.GRectangle2D;
 /**
  * 整数矩形实现（基于 {@link Rectangle}，纯几何运算登记 FB-07）。
  */
-public class GRectangleFx implements GRectangle, AwtShapeProvider {
+public class GRectangleFx implements GRectangle, GgbShapeProvider {
 
     private final Rectangle impl;
 
@@ -38,7 +38,7 @@ public class GRectangleFx implements GRectangle, AwtShapeProvider {
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
@@ -83,7 +83,7 @@ public class GRectangleFx implements GRectangle, AwtShapeProvider {
 
     @Override
     public void add(GRectangle r) {
-        impl.add(GShapeFx.toAwtRect(r));
+        impl.add(GShapeFx.toGgbRect(r));
     }
 
     @Override
@@ -125,12 +125,12 @@ public class GRectangleFx implements GRectangle, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D viewRect) {
-        return impl.intersects(GShapeFx.toAwtRect(viewRect));
+        return impl.intersects(GShapeFx.toGgbRect(viewRect));
     }
 
     @Override
     public GRectangle2D createIntersection(GRectangle2D r) {
-        return new GRectangle2DFx(impl.createIntersection(GShapeFx.toAwtRect(r)));
+        return new GRectangle2DFx(impl.createIntersection(GShapeFx.toGgbRect(r)));
     }
 
     @Override
@@ -180,7 +180,7 @@ public class GRectangleFx implements GRectangle, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(GShapeFx.toAwtRect(rectangle));
+        return impl.contains(GShapeFx.toGgbRect(rectangle));
     }
 
     @Override

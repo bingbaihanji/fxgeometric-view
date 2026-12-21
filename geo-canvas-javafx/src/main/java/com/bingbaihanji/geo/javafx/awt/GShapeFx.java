@@ -1,63 +1,74 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.Shape;
-import java.awt.geom.Path2D;
-import java.awt.geom.Rectangle2D;
-
 import com.bingbaihanji.geo.common.awt.GAffineTransform;
 import com.bingbaihanji.geo.common.awt.GPathIterator;
 import com.bingbaihanji.geo.common.awt.GRectangle;
 import com.bingbaihanji.geo.common.awt.GRectangle2D;
 import com.bingbaihanji.geo.common.awt.GShape;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.GeneralPath;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Path2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Rectangle2D;
+import com.bingbaihanji.geo.ggbjdk.java.awt.geom.Shape;
 
 /**
- * 通用形状包装：把任意 {@link Shape} 适配为 {@link GShape}。
+ * 通用形状包装: 把任意 ggbjdk {@link Shape} 适配为 {@link GShape}.
  */
-public class GShapeFx implements GShape, AwtShapeProvider {
+public class GShapeFx implements GShape, GgbShapeProvider {
 
     private final Shape impl;
 
-    public GShapeFx(Shape impl) {
-        this.impl = impl;
+    public GShapeFx(GShape impl) {
+        this.impl = toGgbShape(impl);
     }
 
     @Override
-    public Shape getAwtShape() {
+    public Shape getGgbShape() {
         return impl;
     }
 
     /**
+     * 把跨平台形状转换为 ggbjdk 纯 Java 形状.
+     *
      * @param s 跨平台形状
-     * @return 底层几何形状（纯数学运算，登记 FB-07）
+     * @return 底层几何形状, 非 ggbjdk 形状时按路径拷贝
      */
-    static Shape toAwtShape(GShape s) {
+    static Shape toGgbShape(GShape s) {
         if (s == null) {
             return null;
         }
-        if (s instanceof AwtShapeProvider) {
-            return ((AwtShapeProvider) s).getAwtShape();
+        if (s instanceof Shape) {
+            return (Shape) s;
         }
-        Path2D.Double path = new Path2D.Double();
+        if (s instanceof GgbShapeProvider) {
+            return ((GgbShapeProvider) s).getGgbShape();
+        }
+        int rule = s.getPathIterator(null).getWindingRule();
+        GeneralPath path = new GeneralPath(rule);
         copyPath(s, path);
         return path;
     }
 
     /**
-     * @param r 跨平台矩形（可为 null）
-     * @return 底层 AWT 矩形
+     * @param r 跨平台矩形 (可为 null)
+     * @return 底层纯 Java 矩形
      */
-    static Rectangle2D toAwtRect(GRectangle2D r) {
+    static Rectangle2D toGgbRect(GRectangle2D r) {
         if (r == null) {
             return null;
         }
-        if (r instanceof AwtShapeProvider && ((AwtShapeProvider) r).getAwtShape() instanceof Rectangle2D) {
-            return (Rectangle2D) ((AwtShapeProvider) r).getAwtShape();
+        if (r instanceof GgbShapeProvider
+                && ((GgbShapeProvider) r).getGgbShape() instanceof Rectangle2D) {
+            return (Rectangle2D) ((GgbShapeProvider) r).getGgbShape();
+        }
+        if (r instanceof Rectangle2D) {
+            return (Rectangle2D) r;
         }
         return new Rectangle2D.Double(r.getX(), r.getY(), r.getWidth(), r.getHeight());
     }
 
     /**
-     * 把形状路径追加到给定 {@link Path2D}。
+     * 把形状路径追加到给定 {@link Path2D}.
+     *
      * @param s 跨平台形状
      * @param path 目标路径
      */
@@ -111,7 +122,7 @@ public class GShapeFx implements GShape, AwtShapeProvider {
 
     @Override
     public boolean contains(GRectangle2D rectangle) {
-        return impl.contains(toAwtRect(rectangle));
+        return impl.contains(toGgbRect(rectangle));
     }
 
     @Override
@@ -131,6 +142,6 @@ public class GShapeFx implements GShape, AwtShapeProvider {
 
     @Override
     public boolean intersects(GRectangle2D r) {
-        return impl.intersects(toAwtRect(r));
+        return impl.intersects(toGgbRect(r));
     }
 }
