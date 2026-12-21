@@ -15,6 +15,9 @@ import javafx.scene.image.Image;
  */
 public class GBufferedImageFx implements GBufferedImage {
 
+    // PNG data URI 前缀, 与 GBufferedImage 接口约定及桌面实现保持一致
+    private static final String PNG_DATA_URI_PREFIX = "data:image/png;base64,";
+
     private final int width;
     private final int height;
     private final Canvas canvas;
@@ -82,6 +85,11 @@ public class GBufferedImageFx implements GBufferedImage {
         dirty = true;
     }
 
+    /**
+     * 将当前画布内容编码为带 data URI 前缀的 PNG Base64 字符串, 需在 JavaFX 应用线程调用.
+     *
+     * @return data:image/png;base64 字符串, 编码失败或图像无效返回 null
+     */
     @Override
     public String getBase64() {
         Image img = getSnapshot();
@@ -96,8 +104,9 @@ public class GBufferedImageFx implements GBufferedImage {
         try {
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
             FxPngEncoder.write(img, bos);
-            return Base64.getEncoder().encodeToString(bos.toByteArray());
+            return PNG_DATA_URI_PREFIX + Base64.getEncoder().encodeToString(bos.toByteArray());
         } catch (Exception e) {
+            // 快照或纯 Java PNG 编码失败时由调用方按无预览图处理
             return null;
         }
     }
