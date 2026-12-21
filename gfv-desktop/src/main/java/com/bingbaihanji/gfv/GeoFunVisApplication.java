@@ -231,6 +231,14 @@ public class GeoFunVisApplication extends Application {
             boolean helpOk = false;
             boolean languageOk = false;
             boolean prefsOk = false;
+            boolean sheetOk = false;
+            boolean consprotOk = false;
+            boolean casOk = false;
+            boolean probOk = false;
+            boolean statsOk = false;
+            boolean keyboardOk = false;
+            boolean scriptOk = false;
+            boolean exportOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -260,6 +268,163 @@ public class GeoFunVisApplication extends Application {
                 boolean langRestored = app.getLocalization().getLanguageTag().startsWith("zh");
                 prefsOk = prefsSaved && prefsFilesExist && prefsLoaded && langRestored;
                 app.setLanguage("en");
+
+                // ---------------- M4 扩展视图与能力 ----------------
+                // 1) 表格（Spreadsheet）
+                gui.setShowView(true, GfvApp.VIEW_SPREADSHEET);
+                com.bingbaihanji.gfv.gui.view.GfvSpreadsheetView sheet = gui.getSpreadsheetView();
+                if (sheet != null) {
+                    sheet.setCellInput(0, 0, "=1+2");
+                    frame.getRoot().applyCss();
+                    frame.getRoot().layout();
+                    sheet.getTable().applyCss();
+                    sheet.getTable().layout();
+                    Object a1 = app.getKernel().lookupLabel("A1");
+                    sheetOk = gui.showView(GfvApp.VIEW_SPREADSHEET)
+                            && sheet.getRowCount() >= 100 && sheet.getColumnCount() >= 10
+                            && a1 instanceof com.bingbaihanji.geo.common.kernel.geos.GeoNumberValue nv1
+                            && Math.abs(nv1.getDouble() - 3) < 1e-9;
+                    File sheetPng = new File(input.getAbsolutePath() + ".spreadsheet.png");
+                    saveNodeSnapshot(sheet, sheetPng);
+                    System.out.println("GFV_SMOKE_SPREADSHEET_PNG " + sheetPng.getAbsolutePath());
+                    sheet.setCellInput(1, 0, "1");
+                    sheet.setCellInput(2, 0, "2");
+                }
+                gui.setShowView(false, GfvApp.VIEW_SPREADSHEET);
+
+                // 2) 构图协议（Construction Protocol）
+                gui.setShowView(true, GfvApp.VIEW_CONSTRUCTION_PROTOCOL);
+                com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolView cp =
+                        gui.getGfvConstructionProtocolView();
+                frame.getRoot().applyCss();
+                frame.getRoot().layout();
+                if (cp != null) {
+                    cp.getNode().applyCss();
+                    ((javafx.scene.Parent) cp.getNode()).layout();
+                    cp.firstStep();
+                    cp.nextStep();
+                    cp.lastStep();
+                    consprotOk = gui.showView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL)
+                            && cp.getRowCount() > 0
+                            && gui.getConstructionProtocolView() == cp;
+                    File cpPng = new File(input.getAbsolutePath() + ".construction-protocol.png");
+                    saveNodeSnapshot(cp.getNode(), cpPng);
+                    System.out.println("GFV_SMOKE_CONSPROT_PNG " + cpPng.getAbsolutePath());
+                }
+                gui.setShowView(false, GfvApp.VIEW_CONSTRUCTION_PROTOCOL);
+
+                // 3) CAS（Giac）
+                gui.setShowView(true, GfvApp.VIEW_CAS);
+                com.bingbaihanji.gfv.gui.view.GfvCasView cas = gui.getGfvCasView();
+                if (cas != null) {
+                    String casNumeric = cas.evaluateInput("2+3");
+                    String casFactor = cas.evaluateInput("Factor[x^2-1]");
+                    frame.getRoot().applyCss();
+                    frame.getRoot().layout();
+                    cas.applyCss();
+                    cas.layout();
+                    System.out.println("GFV_SMOKE_CAS_RESULTS " + casNumeric + " | " + casFactor);
+                    casOk = gui.showView(GfvApp.VIEW_CAS) && cas.getRowCount() >= 2
+                            && casNumeric != null && casNumeric.trim().equals("5")
+                            && casFactor != null && !casFactor.startsWith("Error")
+                            && !casFactor.equalsIgnoreCase("undefined");
+                    File casPng = new File(input.getAbsolutePath() + ".cas.png");
+                    saveNodeSnapshot(cas, casPng);
+                    System.out.println("GFV_SMOKE_CAS_PNG " + casPng.getAbsolutePath());
+                }
+                gui.setShowView(false, GfvApp.VIEW_CAS);
+
+                // 4) 概率计算器
+                gui.setShowView(true, GfvApp.VIEW_PROBABILITY_CALCULATOR);
+                com.bingbaihanji.gfv.gui.view.GfvProbabilityCalculatorView prob =
+                        gui.getGfvProbabilityView();
+                if (prob != null) {
+                    prob.selectDistribution(
+                            com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings.Dist.NORMAL);
+                    prob.setModeForTest(0);
+                    prob.setBoundsForTest(-1, 1);
+                    double intervalProb = prob.getLastProbability();
+                    frame.getRoot().applyCss();
+                    frame.getRoot().layout();
+                    prob.applyCss();
+                    prob.layout();
+                    prob.redrawPlot();
+                    probOk = gui.showView(GfvApp.VIEW_PROBABILITY_CALCULATOR)
+                            && Math.abs(intervalProb - 0.682689) < 0.002;
+                    System.out.println("GFV_SMOKE_PROB_RESULT " + intervalProb + " | "
+                            + prob.getResultText());
+                    File probPng = new File(input.getAbsolutePath() + ".probability.png");
+                    saveNodeSnapshot(prob, probPng);
+                    System.out.println("GFV_SMOKE_PROBABILITY_PNG " + probPng.getAbsolutePath());
+                }
+                gui.setShowView(false, GfvApp.VIEW_PROBABILITY_CALCULATOR);
+
+                // 5) 数据分析
+                gui.setShowView(true, GfvApp.VIEW_DATA_ANALYSIS);
+                com.bingbaihanji.gfv.gui.view.GfvDataAnalysisView stats = gui.getGfvDataAnalysisView();
+                if (stats != null) {
+                    stats.analyzeColumn(0);
+                    frame.getRoot().applyCss();
+                    frame.getRoot().layout();
+                    stats.applyCss();
+                    stats.layout();
+                    statsOk = gui.showView(GfvApp.VIEW_DATA_ANALYSIS)
+                            && stats.getStatsCount() >= 3
+                            && Math.abs(stats.getStatsMean() - 2.0) < 1e-9;
+                    System.out.println("GFV_SMOKE_STATS n=" + stats.getStatsCount()
+                            + " mean=" + stats.getStatsMean());
+                    File statsPng = new File(input.getAbsolutePath() + ".data-analysis.png");
+                    saveNodeSnapshot(stats, statsPng);
+                    System.out.println("GFV_SMOKE_DATA_ANALYSIS_PNG " + statsPng.getAbsolutePath());
+                }
+                gui.setShowView(false, GfvApp.VIEW_DATA_ANALYSIS);
+
+                // 6) 虚拟键盘
+                gui.setVirtualKeyboardVisible(true);
+                frame.getRoot().applyCss();
+                frame.getRoot().layout();
+                keyboardOk = gui.isVirtualKeyboardVisible()
+                        && gui.getVirtualKeyboard() != null
+                        && gui.getVirtualKeyboard().getKeyButtonCount() > 0;
+                if (gui.getVirtualKeyboard() != null) {
+                    gui.getVirtualKeyboard().selectMathMode();
+                    keyboardOk = keyboardOk && gui.getVirtualKeyboard().getKeyButtonCount() > 0;
+                }
+                gui.setVirtualKeyboardVisible(false);
+
+                // 7) 脚本与 GgbAPI
+                boolean jsManager = app.getScriptManager() instanceof com.bingbaihanji.gfv.script.GfvScriptManager;
+                try {
+                    app.evalJavaScript(app, "ggbApplet.evalCommand('K=(2,3)');", null);
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                }
+                boolean ggbApiOk = false;
+                try {
+                    ggbApiOk = app.getGgbApi().evalCommand("L=(1,1)")
+                            && app.getKernel().lookupLabel("L") != null;
+                } catch (Throwable t) {
+                    t.printStackTrace();
+                }
+                scriptOk = jsManager && app.getKernel().lookupLabel("K") != null && ggbApiOk;
+
+                // 8) 图形导出 PNG / SVG / PDF
+                com.bingbaihanji.gfv.euclidian.EuclidianViewFx ev =
+                        (com.bingbaihanji.gfv.euclidian.EuclidianViewFx) app.getEuclidianView1();
+                ev.paintNow();
+                File expPng = new File(input.getAbsolutePath() + ".export.png");
+                File expSvg = new File(input.getAbsolutePath() + ".export.svg");
+                File expPdf = new File(input.getAbsolutePath() + ".export.pdf");
+                boolean pngExported = com.bingbaihanji.gfv.export.GfvExportService
+                        .exportPng(expPng, ev, 1.0);
+                boolean svgExported = com.bingbaihanji.gfv.export.GfvExportService
+                        .exportSvg(expSvg, ev, 1.0);
+                boolean pdfExported = com.bingbaihanji.gfv.export.GfvExportService
+                        .exportPdf(expPdf, ev, 1.0);
+                exportOk = pngExported && svgExported && pdfExported
+                        && expPng.length() > 0 && expSvg.length() > 0 && expPdf.length() > 0;
+                System.out.println("GFV_SMOKE_EXPORT png=" + expPng.length() + " svg="
+                        + expSvg.length() + " pdf=" + expPdf.length());
             } catch (Throwable t) {
                 t.printStackTrace();
             }
@@ -271,14 +436,27 @@ public class GeoFunVisApplication extends Application {
                     + " props=" + propsOk + " settings=" + settingsOk
                     + " inputDialog=" + inputDialogOk + " language=" + languageOk
                     + " prefs=" + prefsOk
+                    + " sheet=" + sheetOk + " consprot=" + consprotOk + " cas=" + casOk
+                    + " prob=" + probOk + " stats=" + statsOk + " script=" + scriptOk
+                    + " keyboard=" + keyboardOk + " export=" + exportOk
                     + " slider=" + sliderOk + " help=" + helpOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
-                    && languageOk && prefsOk && sliderOk && helpOk;
+                    && languageOk && prefsOk && sheetOk && consprotOk && casOk && probOk
+                    && statsOk && scriptOk && keyboardOk && exportOk && sliderOk && helpOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });
+    }
+
+    private static void saveNodeSnapshot(javafx.scene.Node node, File out) throws Exception {
+        if (node == null || node.getBoundsInLocal().getWidth() <= 0
+                || node.getBoundsInLocal().getHeight() <= 0) {
+            return;
+        }
+        WritableImage image = node.snapshot(null, null);
+        writePng(image, out);
     }
 
     private static void saveSnapshot(Canvas canvas, File out) throws Exception {

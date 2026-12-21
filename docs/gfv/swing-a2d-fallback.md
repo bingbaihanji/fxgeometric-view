@@ -37,3 +37,16 @@
 - 工具输入/创建对话框为 JavaFX 非模态工具窗：数字/角度/带变号输入（`NumberInputHandler`/`NumberChangeSignInputHandler`）、线段/圆/旋转/缩放/正多边形/角度固定（复用 `DialogManager` 静态创建流程）、滑块创建（`SliderInputDialogModel`）、复选框创建（`GeoBoolean` 显示条件）、按钮/输入框创建（`ButtonDialogModel`）、重定义（`RedefineInputHandler`）、文本编辑（`TextArea` + LaTeX 复选框 + 对话框内 retex 预览；复用 `TextBuilder` 与 `changeGeoElement`）。
 - 偏好设置由 `GfvPreferences` 持久化：`prefs.xml`（`app.getPreferencesXML()`）+ `prefs.properties`（语言、最近文件、窗口尺寸），支持 `-Dgfv.prefs.dir` 覆盖；Options 菜单已接入全语言切换、Advanced 设置对话框、保存设置与恢复默认设置；字号通过 `GfvGuiManager.updateFonts` 与代数区 LaTeX 字号联动。
 - 简化项：文本输入对话框未移植 desktop 的符号/LaTeX 插入面板与 MathField 结构化编辑（仍沿用 FB-08 简化编辑）；文本预览在对话框内显示而非嵌入绘图区；属性面板中图片选择器为基础文件选择实现；少数高级属性视图（概率结果行）只做基础渲染。上述简化不影响 M3 验收路径，后续阶段继续补齐。
+
+## M4 状态
+
+- 扩展视图全部基于 JavaFX 控件，未新增 Swing 组件：
+  - 表格 `GfvSpreadsheetView`（TableView + 公式栏，复用 `SpreadsheetTableModelSimple` 与 `DefaultSpreadsheetCellProcessor`，单元格输入同步内核并在代数区/绘图区生效）；
+  - 构图协议 `GfvConstructionProtocolView`（复用公共 `ConstructionProtocolView` 行模型与 TableView 列展示、步骤选择与播放）、`GfvConstructionProtocolNavigation`（JavaFX 导航条）；
+  - CAS `GfvCasView`（输入/输出行）+ `GfvCASFactory`（基于 `CASgiacJre` 与 javagiac 原生库）；原生库由 Maven `dependency:unpack` 从本地仓库的 natives jar 解包到 `gfv-desktop/target/classes/com/bingbaihanji/gfv/cas/natives` 后由 `GfvCASFactory` 提取/加载（避免 JavaFX Maven 插件将 classifier 非法的自动模块 jar 排除出 classpath）；
+  - 概率计算器 `GfvProbabilityCalculatorView`（复用 `ProbabilityManager` 概率算法，JavaFX Canvas 自绘密度/CDF 图与区间着色）；
+  - 数据分析 `GfvDataAnalysisView`（表格列/选中对象单变量描述统计 + Canvas 直方图）；
+  - 虚拟键盘 `GfvVirtualKeyboard`（ABC/123/希腊/数学四组按键，向当前焦点输入控件或代数输入栏插入）；
+  - 脚本 `GfvScriptManager`/`GfvCallJavaScript`/`GfvGeoGebraGlobal`/`GfvApiDelegate`（Rhino 1.8.1，沙箱 ClassShutter 白名单，`ggbApplet` 复用 `GgbAPIHeadless`，接入 `GeoScriptRunner`；GgbAPI PNG 导出调用导出服务）；
+  - 导出 `GfvExportService`/`GfvExportDialog`：PNG 为 JavaFX Canvas 快照经 AWT/ImageIO 编码（FB-03）；SVG（嵌入 PNG `<image>`）与 PDF（iText 5 嵌入 PNG）首期均为位图包装简化，不是矢量导出/不可选中文字，后续替换。
+- M4 简化项（后续补齐）：表格未接入新版 `Spreadsheet` 核心的单元格编辑 MathField、剪贴板/区域填充/样式栏；构图协议未实现拖拽排序、断点勾选和导出 HTML；CAS 视图未与 `GeoCasCell`/绘图/依赖单元格联动；概率计算器未移植概率表格、统计子页、可拖拽区间控制点与导出到绘图区；数据分析未移植统计检验/回归/分布拟合；虚拟键盘为常用键位简版；SVG/PDF 为位图包装。

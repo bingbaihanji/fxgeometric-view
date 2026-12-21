@@ -1,0 +1,408 @@
+package com.bingbaihanji.gfv.gui.view;
+
+import com.bingbaihanji.geo.common.kernel.StringTemplate;
+import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
+import com.bingbaihanji.geo.common.main.SpreadsheetTableModel;
+import com.bingbaihanji.geo.common.main.SpreadsheetTableModelSimple;
+import com.bingbaihanji.geo.common.spreadsheet.core.Spreadsheet;
+import com.bingbaihanji.geo.common.spreadsheet.kernel.DefaultSpreadsheetCellProcessor;
+import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.gui.GfvGuiManager;
+
+import javafx.application.Platform;
+import javafx.beans.property.ReadOnlyObjectWrapper;
+import javafx.beans.property.ReadOnlyStringWrapper;
+import javafx.collections.FXCollections;
+import javafx.collections.ObservableList;
+import javafx.geometry.Insets;
+import javafx.geometry.Pos;
+import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
+import javafx.scene.control.TableColumn;
+import javafx.scene.control.TableView;
+import javafx.scene.control.TextField;
+import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
+import javafx.util.Callback;
+
+/**
+ * GFV 表格视图（Spreadsheet）：JavaFX TableView + 公式栏，复用 GeoGebra 的
+ * {@link SpreadsheetTableModel} 与 {@link DefaultSpreadsheetCellProcessor}。
+ * <p>
+ * 单元格编辑通过 AlgebraProcessor 创建/更新对象（例如 A1 = 1、=A1+2），
+ * 单元格内容与绘图区/代数区双向同步。
+ */
+public final class GfvSpreadsheetView extends VBox {
+
+    private static final int ROW_COUNT = 100;
+
+    /** 表格行包装（固定行号）。 */
+    public record SpreadsheetRow(int index) {
+    }
+
+    private final GfvApp app;
+    private final GfvGuiManager gui;
+    private final SpreadsheetTableModel model;
+    private final TableView<SpreadsheetRow> table = new TableView<>();
+    private final ObservableList<SpreadsheetRow> rows = FXCollections.observableArrayList();
+    private final Label cellNameLabel = new Label("A1");
+    private final TextField formulaField = new TextField();
+    private final Label hintLabel = new Label();
+    private int selectedRow = 0;
+    private int selectedColumn = 0;
+
+    public GfvSpreadsheetView(GfvApp app, GfvGuiManager gui) {
+        this.app = app;
+        this.gui = gui;
+        this.model = app.getSpreadsheetTableModel();
+        getStyleClass().add("gfv-spreadsheet-view");
+        setPadding(new Insets(4));
+
+        hintLabel.getStyleClass().add("gfv-spreadsheet-hint");
+        hintLabel.setText("A1 = 123   |   =A1+2   |   \"text\"");
+        HBox.setHgrow(formulaField, Priority.ALWAYS);
+        cellNameLabel.setMinWidth(52);
+        cellNameLabel.setAlignment(Pos.CENTER);
+        cellNameLabel.getStyleClass().add("gfv-spreadsheet-cellname");
+        formulaField.getStyleClass().add("gfv-spreadsheet-formula");
+        formulaField.setOnAction(e -> commitFormulaBar());
+        HBox formulaBar = new HBox(4, cellNameLabel, formulaField, hintLabel);
+        formulaBar.setAlignment(Pos.CENTER_LEFT);
+        formulaBar.getStyleClass().add("gfv-spreadsheet-formulabar");
+
+        buildTable();
+        VBox.setVgrow(table, Priority.ALWAYS);
+        getChildren().addAll(formulaBar, table);
+        wireModelListener();
+        updateFormulaBar();
+        if (gui != null) {
+            gui.updateMenubar();
+        }
+    }
+
+    private void buildTable() {
+        table.getStyleClass().add("gfv-spreadsheet-table");
+        table.setEditable(true);
+        table.setFixedCellSize(24);
+        rows.clear();
+        for (int r = 0; r < Math.max(ROW_COUNT, model.getRowCount()); r++) {
+            rows.add(new SpreadsheetRow(r));
+        }
+        table.setItems(rows);
+
+        TableColumn<SpreadsheetRow, String> indexCol = new TableColumn<>("#");
+        indexCol.setCellValueFactory(data -> new ReadOnlyStringWrapper(
+                String.valueOf(data.getValue().index() + 1)));
+        indexCol.setSortable(false);
+        indexCol.setEditable(false);
+        indexCol.setPrefWidth(42);
+        indexCol.setMaxWidth(42);
+        indexCol.setCellFactory(col -> new TableCell<>() {
+            @Override
+            protected void updateItem(String item, boolean empty) {
+                super.updateItem(item, empty);
+                setText(empty ? null : item);
+                if (!getStyleClass().contains("gfv-spreadsheet-rowheader")) {
+                    getStyleClass().add("gfv-spreadsheet-rowheader");
+                }
+                setAlignment(Pos.CENTER_RIGHT);
+            }
+        });
+        table.getColumns().add(indexCol);
+
+        int cols = Math.max(10, model.getColumnCount());
+        for (int c = 0; c < cols; c++) {
+            final int colIndex = c;
+            TableColumn<SpreadsheetRow, GeoElement> column = new TableColumn<>(
+                    Spreadsheet.getColumnName(c));
+            column.setSortable(false);
+            column.setEditable(true);
+            column.setPrefWidth(92);
+            column.setCellValueFactory(data -> {
+                SpreadsheetRow row = data.getValue();
+                Object value = row == null ? null : model.getValueAt(row.index(), colIndex);
+                return new ReadOnlyObjectWrapper<>(value instanceof GeoElement ? (GeoElement) value : null);
+            });
+            column.setCellFactory(
+                    new Callback<TableColumn<SpreadsheetRow, GeoElement>, TableCell<SpreadsheetRow, GeoElement>>() {
+                        @Override
+                        public TableCell<SpreadsheetRow, GeoElement> call(
+                                TableColumn<SpreadsheetRow, GeoElement> col) {
+                            return new EditableCell(colIndex);
+                        }
+                    });
+            table.getColumns().add(column);
+        }
+
+        table.getSelectionModel().selectedItemProperty().addListener((obs, oldV, newV) -> {
+            if (newV == null) {
+                return;
+            }
+            selectedRow = newV.index();
+            TablePositionHolder pos = focusedPosition();
+            selectedColumn = Math.min(Math.max(pos.column(), 0), table.getColumns().size() - 2);
+            updateFormulaBar();
+            syncSelectionToCell();
+        });
+        table.getFocusModel().focusedCellProperty().addListener((obs, oldV, newV) -> {
+            if (newV == null || newV.getRow() < 0 || newV.getRow() >= rows.size()) {
+                return;
+            }
+            SpreadsheetRow row = rows.get(newV.getRow());
+            selectedRow = row.index();
+            int col = Math.max(0, newV.getColumn() - 1);
+            selectedColumn = Math.min(col, table.getColumns().size() - 2);
+            updateFormulaBar();
+            syncSelectionToCell();
+        });
+    }
+
+    private record TablePositionHolder(int column) {
+    }
+
+    private TablePositionHolder focusedPosition() {
+        javafx.scene.control.TablePosition<?, ?> pos = table.getFocusModel().getFocusedCell();
+        return new TablePositionHolder(pos == null ? 1 : pos.getColumn());
+    }
+
+    private void wireModelListener() {
+        if (model instanceof SpreadsheetTableModelSimple simple) {
+            simple.setChangeListener(new SpreadsheetTableModelSimple.ChangeListener() {
+                @Override
+                public void dimensionChange() {
+                    scheduleRefresh();
+                }
+
+                @Override
+                public void valueChange() {
+                    scheduleRefresh();
+                }
+            });
+        }
+    }
+
+    private void scheduleRefresh() {
+        if (Platform.isFxApplicationThread()) {
+            table.refresh();
+            updateFormulaBar();
+        } else {
+            Platform.runLater(() -> {
+                table.refresh();
+                updateFormulaBar();
+            });
+        }
+    }
+
+    /**
+     * 提交单元格输入（供公式栏、单元格编辑器与冒烟测试调用）。
+     */
+    public void setCellInput(int row, int column, String input) {
+        if (row < 0 || column < 0) {
+            return;
+        }
+        new DefaultSpreadsheetCellProcessor(app.getKernel().getAlgebraProcessor())
+                .process(input == null ? "" : input, row, column);
+        table.refresh();
+        updateFormulaBar();
+    }
+
+    private void commitFormulaBar() {
+        setCellInput(selectedRow, selectedColumn, formulaField.getText());
+        table.requestFocus();
+    }
+
+    private void updateFormulaBar() {
+        if (formulaField == null || cellNameLabel == null) {
+            return;
+        }
+        String cellName = Spreadsheet.getColumnName(selectedColumn) + (selectedRow + 1);
+        if (!cellNameLabel.getText().equals(cellName)) {
+            cellNameLabel.setText(cellName);
+        }
+        if (table == null || model == null) {
+            return;
+        }
+        GeoElement geo = getGeoAt(selectedRow, selectedColumn);
+        String text = inputForCell(geo);
+        if (!formulaField.isFocused() && !text.equals(formulaField.getText())) {
+            formulaField.setText(text);
+        }
+    }
+
+    private void syncSelectionToCell() {
+        GeoElement geo = getGeoAt(selectedRow, selectedColumn);
+        app.getSelectionManager().clearSelectedGeos(false);
+        if (geo != null) {
+            app.getSelectionManager().addSelectedGeo(geo);
+        }
+        if (gui != null) {
+            gui.updateStyleBar();
+        }
+    }
+
+    private GeoElement getGeoAt(int row, int column) {
+        if (row < 0 || column < 0) {
+            return null;
+        }
+        Object value = model.getValueAt(row, column);
+        return value instanceof GeoElement ? (GeoElement) value : null;
+    }
+
+    public static String formatCell(GeoElement geo) {
+        if (geo == null) {
+            return "";
+        }
+        try {
+            String s = geo.toValueString(StringTemplate.defaultTemplate);
+            if (s != null) {
+                return s;
+            }
+        } catch (RuntimeException ignored) {
+            // 回退到定义字符串
+        }
+        try {
+            String def = geo.getDefinition(StringTemplate.defaultTemplate);
+            return def == null ? geo.getLabelSimple() : def;
+        } catch (RuntimeException e) {
+            return geo.getLabelSimple();
+        }
+    }
+
+    public static String inputForCell(GeoElement geo) {
+        if (geo == null) {
+            return "";
+        }
+        try {
+            if (geo.isIndependent()) {
+                String value = geo.toValueString(StringTemplate.defaultTemplate);
+                return value == null ? "" : value;
+            }
+            String def = geo.getDefinition(StringTemplate.defaultTemplate);
+            return def == null ? "" : "=" + def;
+        } catch (RuntimeException e) {
+            return "";
+        }
+    }
+
+    public void scrollToCell(int row, int column) {
+        if (row < 0 || row >= rows.size()) {
+            return;
+        }
+        selectedRow = row;
+        selectedColumn = Math.max(0, column);
+        table.getSelectionModel().select(row);
+        table.scrollTo(Math.max(0, row - 1));
+        updateFormulaBar();
+    }
+
+    public void setLabels() {
+        if (gui != null) {
+            gui.updateMenubar();
+        }
+    }
+
+    public TableView<SpreadsheetRow> getTable() {
+        return table;
+    }
+
+    public SpreadsheetTableModel getModel() {
+        return model;
+    }
+
+    public int getRowCount() {
+        return rows.size();
+    }
+
+    public int getColumnCount() {
+        return Math.max(0, table.getColumns().size() - 1);
+    }
+
+    public int getSelectedRow() {
+        return selectedRow;
+    }
+
+    public int getSelectedColumn() {
+        return selectedColumn;
+    }
+
+    public String getFormulaText() {
+        return formulaField.getText();
+    }
+
+    private final class EditableCell extends TableCell<SpreadsheetRow, GeoElement> {
+
+        private final int columnIndex;
+        private TextField editor;
+        private boolean committing;
+
+        private EditableCell(int columnIndex) {
+            this.columnIndex = columnIndex;
+            getStyleClass().add("gfv-spreadsheet-cell");
+        }
+
+        @Override
+        protected void updateItem(GeoElement item, boolean empty) {
+            super.updateItem(item, empty);
+            if (empty) {
+                setText(null);
+                setGraphic(null);
+                return;
+            }
+            if (isEditing() && editor != null) {
+                setText(null);
+                setGraphic(editor);
+            } else {
+                setText(formatCell(item));
+                setGraphic(null);
+            }
+        }
+
+        @Override
+        public void startEdit() {
+            if (!isEditable() || getTableRow() == null || getTableRow().getIndex() < 0) {
+                return;
+            }
+            super.startEdit();
+            if (editor == null) {
+                editor = new TextField();
+                editor.getStyleClass().add("gfv-spreadsheet-editor");
+                editor.setOnAction(e -> commitFromEditor());
+                editor.focusedProperty().addListener((obs, was, now) -> {
+                    if (was && !now && isEditing()) {
+                        commitFromEditor();
+                    }
+                });
+            }
+            editor.setText(inputForCell(getItem()));
+            setText(null);
+            setGraphic(editor);
+            editor.selectAll();
+            Platform.runLater(editor::requestFocus);
+        }
+
+        @Override
+        public void cancelEdit() {
+            super.cancelEdit();
+            setGraphic(null);
+            setText(formatCell(getItem()));
+        }
+
+        private void commitFromEditor() {
+            if (committing) {
+                return;
+            }
+            committing = true;
+            try {
+                int row = getTableRow() == null ? -1 : getTableRow().getIndex();
+                String text = editor == null ? "" : editor.getText();
+                if (row >= 0) {
+                    setCellInput(row, columnIndex, text);
+                }
+                cancelEdit();
+            } finally {
+                committing = false;
+            }
+        }
+    }
+}

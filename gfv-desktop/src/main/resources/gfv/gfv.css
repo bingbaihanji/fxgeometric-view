@@ -402,3 +402,176 @@
     -fx-border-radius: 3;
     -fx-background-radius: 3;
 }
+
+/* M4: 扩展视图 */
+.gfv-extra-views {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-extra-views .tab-header-area .tab-header-background {
+    -fx-background-color: #ececec;
+}
+
+.gfv-spreadsheet-view,
+.gfv-consprot-view,
+.gfv-cas-view,
+.gfv-prob-view,
+.gfv-data-analysis-view {
+    -fx-background-color: #ffffff;
+}
+
+.gfv-spreadsheet-formulabar {
+    -fx-background-color: #f4f4f4;
+    -fx-padding: 3;
+    -fx-border-color: #d5d5d5;
+    -fx-border-width: 0 0 1 0;
+}
+
+.gfv-spreadsheet-cellname {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+    -fx-padding: 2 4 2 4;
+}
+
+.gfv-spreadsheet-formula {
+    -fx-border-color: #a9a9a9;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+}
+
+.gfv-spreadsheet-hint {
+    -fx-text-fill: #777777;
+    -fx-font-size: 10px;
+}
+
+.gfv-spreadsheet-table {
+    -fx-background-color: #ffffff;
+    -fx-table-cell-border-color: #d8d8d8;
+}
+
+.gfv-spreadsheet-rowheader {
+    -fx-background-color: #f0f0f0;
+    -fx-text-fill: #555555;
+    -fx-font-size: 11px;
+}
+
+.gfv-spreadsheet-cell {
+    -fx-padding: 1 4 1 4;
+    -fx-alignment: CENTER-LEFT;
+}
+
+.gfv-spreadsheet-editor {
+    -fx-padding: 0 2 0 2;
+    -fx-font-size: 12px;
+}
+
+.gfv-consprot-toolbar {
+    -fx-background-color: #f4f4f4;
+    -fx-padding: 3;
+    -fx-border-color: #d5d5d5;
+    -fx-border-width: 0 0 1 0;
+}
+
+.gfv-consprot-toolbar .button,
+.gfv-consprot-toolbar .toggle-button,
+.gfv-cas-toolbar .button {
+    -fx-background-color: transparent;
+    -fx-padding: 2 5 2 5;
+}
+
+.gfv-consprot-toolbar .button:hover,
+.gfv-cas-toolbar .button:hover {
+    -fx-background-color: #e2ebfa;
+}
+
+.gfv-consprot-step,
+.gfv-cas-status {
+    -fx-text-fill: #555555;
+    -fx-font-size: 11px;
+}
+
+.gfv-cas-input {
+    -fx-border-color: #a9a9a9;
+    -fx-border-width: 1;
+    -fx-background-radius: 0;
+    -fx-border-radius: 0;
+}
+
+.gfv-cas-rows {
+    -fx-background-color: #ffffff;
+}
+
+.gfv-cas-row {
+    -fx-background-color: #fafafa;
+    -fx-border-color: transparent transparent #e6e6e6 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 4;
+}
+
+.gfv-cas-index {
+    -fx-text-fill: #888888;
+    -fx-font-size: 10px;
+}
+
+.gfv-cas-row-input {
+    -fx-text-fill: #1f3c88;
+    -fx-font-weight: bold;
+}
+
+.gfv-cas-row-output {
+    -fx-text-fill: #222222;
+}
+
+.gfv-prob-result {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f3c88;
+    -fx-padding: 3 0 3 0;
+}
+
+.gfv-prob-input {
+    -fx-pref-width: 70px;
+    -fx-border-color: #a9a9a9;
+    -fx-border-width: 1;
+}
+
+.gfv-prob-canvas,
+.gfv-stats-histogram {
+    -fx-border-color: #d0d0d0;
+    -fx-border-width: 1;
+}
+
+.gfv-stats-name {
+    -fx-text-fill: #555555;
+}
+
+.gfv-stats-value {
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f3c88;
+}
+
+.gfv-virtual-keyboard {
+    -fx-background-color: #f4f4f4;
+    -fx-border-color: #c8c8c8 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.gfv-vk-key {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #b9b9b9;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-padding: 4 8 4 8;
+    -fx-min-width: 32px;
+    -fx-font-size: 12px;
+}
+
+.gfv-vk-key:hover {
+    -fx-background-color: #e2ebfa;
+}
+
+.gfv-vk-action {
+    -fx-background-color: #e8eef8;
+}

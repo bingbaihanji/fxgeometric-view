@@ -31,6 +31,13 @@ import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
 import com.bingbaihanji.gfv.gui.inputbar.GfvInputHelpPanel;
 import com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog;
 import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidianStyleBar;
+import com.bingbaihanji.gfv.gui.view.GfvCasView;
+import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolNavigation;
+import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolView;
+import com.bingbaihanji.gfv.gui.view.GfvDataAnalysisView;
+import com.bingbaihanji.gfv.gui.view.GfvProbabilityCalculatorView;
+import com.bingbaihanji.gfv.gui.view.GfvSpreadsheetView;
+import com.bingbaihanji.gfv.gui.view.GfvVirtualKeyboard;
 
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -60,6 +67,12 @@ public class GfvGuiManager extends GuiManager {
     private GfvInputHelpPanel inputHelpPanel;
     private GfvEuclidianStyleBar styleBar;
     private GfvDialogManager dialogManager;
+    private GfvSpreadsheetView spreadsheetView;
+    private GfvCasView casView;
+    private GfvConstructionProtocolView constructionProtocolView;
+    private GfvProbabilityCalculatorView probabilityView;
+    private GfvDataAnalysisView dataAnalysisView;
+    private GfvVirtualKeyboard virtualKeyboard;
     private String toolbarDefinition;
     private final LinkedList<File> recentFiles = new LinkedList<>();
     private final List<GfvPropertiesDialog> propertyDialogs = new ArrayList<>();
@@ -128,6 +141,7 @@ public class GfvGuiManager extends GuiManager {
         algebraInput = new GfvAlgebraInput(app, this);
         inputHelpPanel = new GfvInputHelpPanel(app, this);
         styleBar = new GfvEuclidianStyleBar(app, this, (EuclidianViewFx) app.getEuclidianView1());
+        virtualKeyboard = new GfvVirtualKeyboard(app, this);
 
         layout.setMenuBarNode(menuBar);
         layout.setToolbarNode(toolbar);
@@ -136,6 +150,7 @@ public class GfvGuiManager extends GuiManager {
         layout.setStyleBarNode(styleBar);
         layout.setInputBarNode(algebraInput);
         layout.setInputHelpPanel(inputHelpPanel);
+        layout.setVirtualKeyboardNode(virtualKeyboard);
         layout.updateVisibility();
     }
 
@@ -191,7 +206,17 @@ public class GfvGuiManager extends GuiManager {
         if (viewID == GfvApp.VIEW_EUCLIDIAN) {
             return layout != null && layout.isGraphicsViewVisible();
         }
-        return false;
+        if (layout == null) {
+            return false;
+        }
+        return switch (viewID) {
+            case GfvApp.VIEW_SPREADSHEET -> layout.isExtraViewShowing(viewID);
+            case GfvApp.VIEW_CAS -> layout.isExtraViewShowing(viewID);
+            case GfvApp.VIEW_CONSTRUCTION_PROTOCOL -> layout.isExtraViewShowing(viewID);
+            case GfvApp.VIEW_PROBABILITY_CALCULATOR -> layout.isExtraViewShowing(viewID);
+            case GfvApp.VIEW_DATA_ANALYSIS -> layout.isExtraViewShowing(viewID);
+            default -> false;
+        };
     }
 
     @Override
@@ -211,8 +236,76 @@ public class GfvGuiManager extends GuiManager {
             }
         } else if (viewId == GfvApp.VIEW_EUCLIDIAN) {
             layout.setGraphicsViewVisible(visible);
+        } else if (viewId == GfvApp.VIEW_SPREADSHEET) {
+            if (visible) {
+                attachSpreadsheetView();
+            } else {
+                detachSpreadsheetView();
+            }
+        } else if (viewId == GfvApp.VIEW_CAS) {
+            if (visible) {
+                attachCasView();
+            } else {
+                detachCasView();
+            }
+        } else if (viewId == GfvApp.VIEW_CONSTRUCTION_PROTOCOL) {
+            if (visible) {
+                attachConstructionProtocolView();
+            } else {
+                detachConstructionProtocolView();
+            }
+        } else if (viewId == GfvApp.VIEW_PROBABILITY_CALCULATOR) {
+            if (visible) {
+                attachProbabilityCalculatorView();
+            } else {
+                detachProbabilityCalculatorView();
+            }
+        } else if (viewId == GfvApp.VIEW_DATA_ANALYSIS) {
+            if (visible) {
+                attachDataAnalysisView();
+            } else {
+                detachDataAnalysisView();
+            }
         }
         updateMenubar();
+    }
+
+    public GfvSpreadsheetView getSpreadsheetView() {
+        return spreadsheetView;
+    }
+
+    public GfvCasView getGfvCasView() {
+        return casView;
+    }
+
+    public GfvConstructionProtocolView getGfvConstructionProtocolView() {
+        return constructionProtocolView;
+    }
+
+    public GfvProbabilityCalculatorView getGfvProbabilityView() {
+        return probabilityView;
+    }
+
+    public GfvDataAnalysisView getGfvDataAnalysisView() {
+        return dataAnalysisView;
+    }
+
+    public GfvVirtualKeyboard getVirtualKeyboard() {
+        return virtualKeyboard;
+    }
+
+    public void setVirtualKeyboardVisible(boolean visible) {
+        if (layout != null) {
+            layout.setVirtualKeyboardVisible(visible);
+        }
+        if (visible && virtualKeyboard != null) {
+            virtualKeyboard.setLabels();
+        }
+        updateMenubar();
+    }
+
+    public boolean isVirtualKeyboardVisible() {
+        return layout != null && layout.isVirtualKeyboardVisible();
     }
 
     public boolean isAlgebraViewVisible() {
@@ -868,12 +961,12 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     protected ConstructionProtocolNavigation newConstructionProtocolNavigation(int viewID) {
-        return null;
+        return new GfvConstructionProtocolNavigation(app, viewID);
     }
 
     @Override
     public void updateCheckBoxesForShowConstructionProtocolNavigation(int id) {
-        // 构图协议视图在 M4 接入
+        // 导航条简化版无需额外复选框
     }
 
     @Override
@@ -1121,22 +1214,27 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public boolean hasSpreadsheetView() {
-        return false;
+        return spreadsheetView != null;
     }
 
     @Override
     public com.bingbaihanji.geo.common.kernel.View getCasView() {
-        return null;
+        return casView;
     }
 
     @Override
     public boolean hasCasView() {
-        return false;
+        return casView != null;
     }
 
     @Override
     public com.bingbaihanji.geo.common.kernel.View getProbabilityCalculator() {
-        return null;
+        return probabilityView;
+    }
+
+    @Override
+    public boolean hasProbabilityCalculator() {
+        return probabilityView != null;
     }
 
     @Override
@@ -1146,7 +1244,45 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void updateSpreadsheetColumnWidths() {
-        // 表格视图在 M4 接入
+        if (spreadsheetView != null) {
+            spreadsheetView.setLabels();
+        }
+    }
+
+    @Override
+    public boolean isSpreadsheetFocused() {
+        return false;
+    }
+
+    @Override
+    public void scrollSpreadsheetToCell(GeoElement geo, String labelNew) {
+        if (spreadsheetView == null || geo == null) {
+            return;
+        }
+        var coords = geo.getSpreadsheetCoords();
+        if (coords != null) {
+            spreadsheetView.scrollToCell(coords.row, coords.column);
+        }
+    }
+
+    @Override
+    public boolean isUsingConstructionProtocol() {
+        return constructionProtocolView != null;
+    }
+
+    @Override
+    public void updateConstructionProtocol() {
+        if (constructionProtocolView != null) {
+            constructionProtocolView.update();
+        }
+    }
+
+    @Override
+    public void getExtraViewsXML(XMLStringBuilder sb) {
+        if (isUsingConstructionProtocol()) {
+            getConsProtocolXML(sb);
+        }
+        // 简化版数据分析视图未实现 IDataAnalysisListener/Model XML（M4 登记）
     }
 
     @Override
@@ -1161,7 +1297,11 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void showGraphicExport() {
-        guiPlaceholder("图形导出");
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> com.bingbaihanji.gfv.gui.dialog.GfvExportDialog.show(app, this));
+            return;
+        }
+        com.bingbaihanji.gfv.gui.dialog.GfvExportDialog.show(app, this);
     }
 
     @Override
@@ -1215,66 +1355,106 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void attachSpreadsheetView() {
-        // 表格视图在 M4 接入
+        if (spreadsheetView == null) {
+            spreadsheetView = new GfvSpreadsheetView(app, this);
+        }
+        layout.showExtraView(GfvApp.VIEW_SPREADSHEET, app.getLocalization().getMenu("Spreadsheet"),
+                spreadsheetView);
+        layout.updateVisibility();
     }
 
     @Override
     public void detachSpreadsheetView() {
-        // 表格视图在 M4 接入
+        if (layout != null) {
+            layout.hideExtraView(GfvApp.VIEW_SPREADSHEET);
+        }
     }
 
     @Override
     public com.bingbaihanji.geo.common.kernel.View getDataAnalysisView() {
-        return null;
+        return dataAnalysisView;
     }
 
     @Override
     public boolean hasDataAnalysisView() {
-        return false;
+        return dataAnalysisView != null;
     }
 
     @Override
     public void attachDataAnalysisView() {
-        // 数据分析视图在 M4 接入
+        if (dataAnalysisView == null) {
+            dataAnalysisView = new GfvDataAnalysisView(app, this);
+        } else {
+            dataAnalysisView.analyze();
+        }
+        layout.showExtraView(GfvApp.VIEW_DATA_ANALYSIS, app.getLocalization().getMenu("DataAnalysis"),
+                dataAnalysisView);
+        layout.updateVisibility();
     }
 
     @Override
     public void detachDataAnalysisView() {
-        // 数据分析视图在 M4 接入
+        if (layout != null) {
+            layout.hideExtraView(GfvApp.VIEW_DATA_ANALYSIS);
+        }
     }
 
     @Override
     public void attachCasView() {
-        // CAS 视图在 M4 接入
+        if (casView == null) {
+            casView = new GfvCasView(app, this);
+        }
+        layout.showExtraView(GfvApp.VIEW_CAS, app.getLocalization().getMenu("CAS"), casView);
+        layout.updateVisibility();
     }
 
     @Override
     public void detachCasView() {
-        // CAS 视图在 M4 接入
+        if (layout != null) {
+            layout.hideExtraView(GfvApp.VIEW_CAS);
+        }
     }
 
     @Override
     public void attachConstructionProtocolView() {
-        // 构图协议视图在 M4 接入
+        if (constructionProtocolView == null) {
+            constructionProtocolView = new GfvConstructionProtocolView(app);
+        } else {
+            constructionProtocolView.update();
+        }
+        layout.showExtraView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL,
+                app.getLocalization().getMenu("ConstructionProtocol"), constructionProtocolView.getNode());
+        layout.updateVisibility();
     }
 
     @Override
     public void detachConstructionProtocolView() {
-        // 构图协议视图在 M4 接入
+        if (layout != null) {
+            layout.hideExtraView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL);
+        }
     }
 
     @Override
     public void attachProbabilityCalculatorView() {
-        // 概率计算器视图在 M4 接入
+        if (probabilityView == null) {
+            probabilityView = new GfvProbabilityCalculatorView(app, this);
+        } else {
+            probabilityView.redrawPlot();
+        }
+        layout.showExtraView(GfvApp.VIEW_PROBABILITY_CALCULATOR,
+                app.getLocalization().getMenu("ProbabilityCalculator"), probabilityView);
+        layout.updateVisibility();
     }
 
     @Override
     public void detachProbabilityCalculatorView() {
-        // 概率计算器视图在 M4 接入
+        if (layout != null) {
+            layout.hideExtraView(GfvApp.VIEW_PROBABILITY_CALCULATOR);
+        }
     }
 
     @Override
     public com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolView getConstructionProtocolView() {
-        return null;
+        return constructionProtocolView;
     }
 }

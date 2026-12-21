@@ -15,6 +15,7 @@ import com.bingbaihanji.geo.common.gui.Layout;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraView;
 import com.bingbaihanji.geo.common.jre.headless.AppCommon;
 import com.bingbaihanji.geo.common.jre.headless.AppDI;
+import com.bingbaihanji.geo.common.jre.headless.GgbAPIHeadless;
 import com.bingbaihanji.geo.common.jre.headless.LocalizationCommon;
 import com.bingbaihanji.geo.common.jre.headless.Utf8Control;
 import com.bingbaihanji.geo.common.jre.io.MyXMLioJre;
@@ -24,6 +25,8 @@ import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.DialogManager;
 import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
 import com.bingbaihanji.geo.common.main.GuiManagerInterface;
+import com.bingbaihanji.geo.common.plugin.GgbAPI;
+import com.bingbaihanji.geo.common.plugin.ScriptManager;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
 import com.bingbaihanji.geo.common.ownership.GlobalScope;
@@ -33,6 +36,7 @@ import com.bingbaihanji.geo.common.util.ImageManager;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.common.util.lang.Language;
 import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
+import com.bingbaihanji.gfv.cas.GfvCASFactory;
 import com.bingbaihanji.gfv.euclidian.DrawEquationFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
@@ -41,6 +45,8 @@ import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
 import com.bingbaihanji.gfv.io.GFileHandler;
 import com.bingbaihanji.gfv.io.GfvXmlio;
 import com.bingbaihanji.gfv.main.GfvKeyDispatcher;
+import com.bingbaihanji.gfv.script.GfvApiDelegate;
+import com.bingbaihanji.gfv.script.GfvScriptManager;
 import com.bingbaihanji.gfv.util.GfvCopyPaste;
 import com.bingbaihanji.gfv.util.ImageManagerFx;
 
@@ -64,14 +70,38 @@ public class GfvApp extends AppCommon implements AppDI {
     private GfvKeyDispatcher keyDispatcher;
     private HostServices hostServices;
     private SuiteScope suiteScope;
+    private GgbAPIHeadless ggbApi;
 
     public GfvApp() {
         super(createLocalization(), new FxAwtFactory(), new AppConfigDefault());
+        setCASFactory(new GfvCASFactory());
         suiteScope = GlobalScope.registerNewSuiteScope();
         suiteScope.registerApp(this);
         useFullGui = true;
         setUndoActive(true);
         initGuiManager();
+        startGeoScriptRunner();
+    }
+
+    @Override
+    public GgbAPI getGgbApi() {
+        if (ggbApi == null) {
+            ggbApi = new GgbAPIHeadless(this);
+            ggbApi.setImageExporter(new GfvApiDelegate(this));
+        }
+        return ggbApi;
+    }
+
+    @Override
+    public ScriptManager newScriptManager() {
+        return new GfvScriptManager(this);
+    }
+
+    @Override
+    public void evalJavaScript(App app, String script, String arg) {
+        if (getScriptManager() instanceof GfvScriptManager manager) {
+            manager.evalJavaScript(script, arg);
+        }
     }
 
     public SuiteScope getSuiteScope() {

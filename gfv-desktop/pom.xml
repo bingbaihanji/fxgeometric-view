@@ -40,6 +40,11 @@
             <artifactId>javafx-controls</artifactId>
         </dependency>
         <dependency>
+            <groupId>com.itextpdf</groupId>
+            <artifactId>itextpdf</artifactId>
+            <version>5.5.13.3</version>
+        </dependency>
+        <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter-api</artifactId>
             <scope>test</scope>
@@ -60,6 +65,51 @@
                 <configuration>
                     <mainClass>com.bingbaihanji.gfv.GeoFunVisApplication</mainClass>
                 </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.8.1</version>
+                <executions>
+                    <execution>
+                        <id>unpack-giac-natives</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>unpack</goal>
+                        </goals>
+                        <configuration>
+                            <artifactItems>
+                                <artifactItem>
+                                    <groupId>fr.ujf-grenoble</groupId>
+                                    <artifactId>javagiac</artifactId>
+                                    <version>70501</version>
+                                    <classifier>natives-windows-amd64</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.outputDirectory}/com/bingbaihanji/gfv/cas/natives</outputDirectory>
+                                    <includes>*.dll</includes>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>fr.ujf-grenoble</groupId>
+                                    <artifactId>javagiac</artifactId>
+                                    <version>70501</version>
+                                    <classifier>natives-linux-amd64</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.outputDirectory}/com/bingbaihanji/gfv/cas/natives</outputDirectory>
+                                    <includes>*.so</includes>
+                                </artifactItem>
+                                <artifactItem>
+                                    <groupId>fr.ujf-grenoble</groupId>
+                                    <artifactId>javagiac</artifactId>
+                                    <version>70501</version>
+                                    <classifier>natives-macosx-universal</classifier>
+                                    <type>jar</type>
+                                    <outputDirectory>${project.build.outputDirectory}/com/bingbaihanji/gfv/cas/natives</outputDirectory>
+                                    <includes>*.jnilib</includes>
+                                </artifactItem>
+                            </artifactItems>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

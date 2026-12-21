@@ -1,7 +1,9 @@
 package com.bingbaihanji.gfv.gui;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.bingbaihanji.geo.common.gui.Layout;
 import com.bingbaihanji.geo.common.gui.layout.DockManager;
@@ -17,6 +19,8 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.SplitPane;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -40,6 +44,8 @@ public class GfvLayout extends Layout {
     private final HBox styleBarHolder = new HBox();
     private final SplitPane centerSplit = new SplitPane();
     private final Label statusLabel = new Label();
+    private final TabPane extraViewsPane = new TabPane();
+    private final Map<Integer, Tab> extraViewTabs = new HashMap<>();
 
     private Node menuBarNode;
     private Node toolbarNode;
@@ -48,6 +54,8 @@ public class GfvLayout extends Layout {
     private Node styleBarNode;
     private Node helpPanelNode;
     private Node viewNode;
+    private Node virtualKeyboardNode;
+    private boolean virtualKeyboardVisible = false;
 
     private boolean algebraVisible = true;
     private boolean graphicsVisible = true;
@@ -74,6 +82,10 @@ public class GfvLayout extends Layout {
         styleBarHolder.setAlignment(Pos.CENTER_RIGHT);
         styleBarHolder.setPadding(new Insets(2, 6, 2, 6));
         styleBarHolder.getStyleClass().add("gfv-stylebar-holder");
+        extraViewsPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        extraViewsPane.getStyleClass().add("gfv-extra-views");
+        extraViewsPane.setMinWidth(260);
+        extraViewsPane.setPrefWidth(380);
         statusLabel.getStyleClass().add("gfv-status");
         statusLabel.setPadding(new Insets(2, 8, 2, 8));
         statusLabel.setText("Ready");
@@ -151,6 +163,64 @@ public class GfvLayout extends Layout {
         updateVisibility();
     }
 
+    public void setVirtualKeyboardNode(Node node) {
+        this.virtualKeyboardNode = node;
+        updateVisibility();
+    }
+
+    public void setVirtualKeyboardVisible(boolean visible) {
+        this.virtualKeyboardVisible = visible;
+        updateVisibility();
+    }
+
+    public boolean isVirtualKeyboardVisible() {
+        return virtualKeyboardVisible;
+    }
+
+    /**
+     * 在扩展视图区域显示/更新一个视图页签（Spreadsheet/CAS/Construction Protocol/...）。
+     */
+    public void showExtraView(int viewId, String title, Node content) {
+        Tab tab = extraViewTabs.get(viewId);
+        if (tab == null) {
+            tab = new Tab();
+            tab.setClosable(false);
+            tab.setUserData(viewId);
+            tab.setContent(content);
+            extraViewTabs.put(viewId, tab);
+            extraViewsPane.getTabs().add(tab);
+        } else {
+            tab.setContent(content);
+        }
+        tab.setText(title == null ? "" : title);
+        extraViewsPane.getSelectionModel().select(tab);
+        updateVisibility();
+    }
+
+    public void hideExtraView(int viewId) {
+        Tab tab = extraViewTabs.remove(viewId);
+        if (tab != null) {
+            extraViewsPane.getTabs().remove(tab);
+        }
+        updateVisibility();
+    }
+
+    public boolean isExtraViewShowing(int viewId) {
+        Tab tab = extraViewTabs.get(viewId);
+        return tab != null && tab.getContent() != null;
+    }
+
+    public int getExtraViewCount() {
+        return extraViewTabs.size();
+    }
+
+    public void setExtraViewTitle(int viewId, String title) {
+        Tab tab = extraViewTabs.get(viewId);
+        if (tab != null) {
+            tab.setText(title == null ? "" : title);
+        }
+    }
+
     public void setHelpPanelVisible(boolean visible) {
         this.helpPanelVisible = visible;
         updateVisibility();
@@ -184,8 +254,11 @@ public class GfvLayout extends Layout {
         topBox.setVisible(!top.isEmpty());
         topBox.setManaged(!top.isEmpty());
 
-        // 底部：输入栏（默认）+ 状态栏
+        // 底部：虚拟键盘（可选）+ 输入栏（默认）+ 状态栏
         List<Node> bottom = new ArrayList<>();
+        if (virtualKeyboardVisible && virtualKeyboardNode != null) {
+            bottom.add(virtualKeyboardNode);
+        }
         if (app.showAlgebraInput() && inputBarNode != null && !inputAtTop) {
             bottom.add(inputBarNode);
         }
@@ -206,6 +279,9 @@ public class GfvLayout extends Layout {
             }
             styleBarHolder.setVisible(styleBarVisible);
             central.add(graphicsPanel);
+        }
+        if (!extraViewsPane.getTabs().isEmpty()) {
+            central.add(extraViewsPane);
         }
         if (helpPanelVisible && helpPanelNode != null) {
             central.add(helpPanelNode);

@@ -56,6 +56,12 @@ public class GfvMenuBar extends MenuBar {
     private CheckMenuItem algebraViewItem;
     private CheckMenuItem styleBarItem;
     private CheckMenuItem inputBarItem;
+    private CheckMenuItem spreadsheetItem;
+    private CheckMenuItem casItem;
+    private CheckMenuItem constructionProtocolItem;
+    private CheckMenuItem probabilityItem;
+    private CheckMenuItem dataAnalysisItem;
+    private CheckMenuItem virtualKeyboardItem;
     private MenuItem newItem;
     private RadioMenuItem roundingSelection;
     private ToggleGroup roundingGroup;
@@ -124,7 +130,7 @@ public class GfvMenuBar extends MenuBar {
         MenuItem saveAs = item("SaveAs", null, null, gui::saveAs);
         Menu export = menu("Export");
         export.getItems().addAll(
-                disabled("DrawingPadAsPicture"),
+                item("DrawingPadAsPicture", null, "menu-file-export", gui::showGraphicExport),
                 disabled("DynamicWorksheetAsWebpage"),
                 new SeparatorMenuItem(),
                 disabled("DrawingPadAsPSTricks"),
@@ -218,6 +224,23 @@ public class GfvMenuBar extends MenuBar {
         inputBarItem = new CheckMenuItem(loc.getMenu("InputField"));
         inputBarItem.setOnAction(e -> gui.setInputBarVisible(inputBarItem.isSelected()));
 
+        spreadsheetItem = new CheckMenuItem(loc.getMenu("Spreadsheet"));
+        spreadsheetItem.setOnAction(e ->
+                gui.setShowView(spreadsheetItem.isSelected(), App.VIEW_SPREADSHEET));
+        casItem = new CheckMenuItem(loc.getMenu("CAS"));
+        casItem.setOnAction(e -> gui.setShowView(casItem.isSelected(), App.VIEW_CAS));
+        constructionProtocolItem = new CheckMenuItem(loc.getMenu("ConstructionProtocol"));
+        constructionProtocolItem.setOnAction(e ->
+                gui.setShowView(constructionProtocolItem.isSelected(), App.VIEW_CONSTRUCTION_PROTOCOL));
+        probabilityItem = new CheckMenuItem(loc.getMenu("ProbabilityCalculator"));
+        probabilityItem.setOnAction(e ->
+                gui.setShowView(probabilityItem.isSelected(), App.VIEW_PROBABILITY_CALCULATOR));
+        dataAnalysisItem = new CheckMenuItem(loc.getMenu("DataAnalysis"));
+        dataAnalysisItem.setOnAction(e ->
+                gui.setShowView(dataAnalysisItem.isSelected(), App.VIEW_DATA_ANALYSIS));
+        virtualKeyboardItem = new CheckMenuItem(loc.getMenu("VirtualKeyboard"));
+        virtualKeyboardItem.setOnAction(e -> gui.setVirtualKeyboardVisible(virtualKeyboardItem.isSelected()));
+
         MenuItem refresh = item("Refresh", "Shortcut+F", "menu-view-refresh-views", () -> {
             app.refreshViews();
             gui.updateStyleBar();
@@ -230,6 +253,8 @@ public class GfvMenuBar extends MenuBar {
 
         view.getItems().addAll(
                 algebraViewItem, styleBarItem, inputBarItem, new SeparatorMenuItem(),
+                spreadsheetItem, casItem, constructionProtocolItem, probabilityItem, dataAnalysisItem,
+                new SeparatorMenuItem(), virtualKeyboardItem, new SeparatorMenuItem(),
                 refresh, recompute, new SeparatorMenuItem(), layout);
         view.setOnShowing(e -> syncViewChecks());
         return view;
@@ -370,6 +395,24 @@ public class GfvMenuBar extends MenuBar {
         }
         if (inputBarItem != null) {
             inputBarItem.setSelected(app.showAlgebraInput());
+        }
+        if (spreadsheetItem != null) {
+            spreadsheetItem.setSelected(gui.showView(App.VIEW_SPREADSHEET));
+        }
+        if (casItem != null) {
+            casItem.setSelected(gui.showView(App.VIEW_CAS));
+        }
+        if (constructionProtocolItem != null) {
+            constructionProtocolItem.setSelected(gui.showView(App.VIEW_CONSTRUCTION_PROTOCOL));
+        }
+        if (probabilityItem != null) {
+            probabilityItem.setSelected(gui.showView(App.VIEW_PROBABILITY_CALCULATOR));
+        }
+        if (dataAnalysisItem != null) {
+            dataAnalysisItem.setSelected(gui.showView(App.VIEW_DATA_ANALYSIS));
+        }
+        if (virtualKeyboardItem != null) {
+            virtualKeyboardItem.setSelected(gui.isVirtualKeyboardVisible());
         }
     }
 
