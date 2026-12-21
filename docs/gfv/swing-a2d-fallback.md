@@ -12,8 +12,14 @@
 | FB-04 | 导出（PDF/EMF/EPS/GIF 等） | 后续阶段按需复用 freehep/AWT 或动画 GIF 编码实现 | GeoGebra desktop 的导出实现基于 AWT/Graphics2D | 待定（导出阶段） | 优先 PNG/SVG 走 JavaFX 原生；其余保留 AWT 并登记 | M4 | 预留 |
 | FB-05 | 打印 | 后续阶段通过 AWT `Printable`/JavaFX `PrinterJob` 实现 | JavaFX 17 无内置打印 API | 待定 | 引入 `javafx.print.PrinterJob`，必要时用 AWT 兜底 | M4 | 预留 |
 | FB-06 | AWT 版 `G*`/`AwtFactory` 实现 | 复制 `desktop/canvas-desktop` 为 `geogebra-canvas-desktop`，供过渡期 `geogebra-renderer-desktop` 与无界面测试（`.ggb` 往返）使用 | `renderer-desktop` 依赖其 AWT 类；无界面冒烟测试需要可用的 `AwtFactory` | `geogebra-canvas-desktop` | 新 UI 全部走 `geogebra-canvas-javafx`；retex 迁移后不再作为运行时依赖，仅测试保留 | M0 起过渡 | 已登记 |
+| FB-07 | 几何布尔/轮廓运算 | `geogebra-canvas-javafx` 中 `GGeneralPathFx`/`GAreaFx`/`GBasicStrokeFx`/各 `GRectangle2DFx` 等用 `java.awt.geom`（`Path2D`/`Area`/`BasicStroke`/`Line2D` 等）做纯数学几何运算（contains/intersects/布尔加减/描边轮廓/边界计算），不涉及 AWT 绘制或 Swing 组件 | JavaFX `GraphicsContext` 只提供绘制，无路径包含判断、区域布尔运算、描边轮廓 API | `geogebra-canvas-javafx/.../awt/*Fx` | 如需彻底去除 AWT，可在后续用纯 Java 几何实现替换（性能敏感处已按需缓存）；当前不作为渲染路径 | M1 | 已登记 |
 
 ## 说明
 
 - 兜底代码应尽量收敛在少数适配类中，禁止在 `gfv-desktop` 的 UI 代码中直接扩散 `javax.swing`/`java.awt`。
 - 每次阶段验收时复核本表：确认新增项已登记、退出项已实现并删除兜底代码。
+
+## M1 状态
+
+- 已落地：FB-01（`DrawEquationFx` AWT 离屏渲染 → JavaFX 图像）、FB-02（`GTextLayoutFx` 使用 AWT `TextLayout` 度量）、FB-03（`GfvXmlio`/`GBufferedImageFx` 用 ImageIO 编解码）、FB-06（测试依赖）、FB-07（`java.awt.geom` 纯几何运算）。
+- 实际绘制路径：`EuclidianViewFx` 通过 JavaFX `Canvas` + `GGraphics2DFx`（`GraphicsContext`）直接绘制背景/坐标轴/网格/对象，未使用 Swing 组件；`gfv-desktop` 仅 `DrawEquationFx`、`GfvXmlio`、`GeoFunVisApplication`（冒烟快照）触及 AWT/ImageIO。
