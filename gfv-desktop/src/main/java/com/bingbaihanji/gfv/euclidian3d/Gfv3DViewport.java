@@ -1,21 +1,23 @@
 package com.bingbaihanji.gfv.euclidian3d;
 
-import java.awt.image.BufferedImage;
 import java.io.File;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntConsumer;
 
-import javax.imageio.ImageIO;
-
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 import com.bingbaihanji.zonem.api.draw.MeshHandle;
 import com.bingbaihanji.zonem.api.structure.ColorSettings;
 import com.bingbaihanji.zonem.api.structure.DebugSettings;
@@ -110,6 +112,7 @@ public final class Gfv3DViewport extends StackPane {
     private volatile CountDownLatch pickLatch;
     private volatile IntConsumer onPickResult;
     private volatile GroundClickHandler onGroundClick;
+    private volatile ContextMenuHandler onContextMenu;
     private volatile boolean pointToolActive;
 
     // GeoGebra 3D 视图姿态 (角度/比例/投影), 由 <euclidianView3D> 设置应用
@@ -121,6 +124,9 @@ public final class Gfv3DViewport extends StackPane {
     private volatile double logicalHeight = 480.0;
     private volatile boolean posePendingForSize = true;
     private volatile LatexImageProvider latexImageProvider;
+
+    // 覆盖层标签字体缓存, 避免每帧重复构造 JavaFX Font
+    private final Map<String, Font> labelFontCache = new HashMap<>();
 
     /**
      * LaTeX 文本图像提供者 (由 3D 视图注入, 在 FX 线程调用).
@@ -150,6 +156,7 @@ public final class Gfv3DViewport extends StackPane {
     private boolean pressMoved;
     private boolean pressRotate;
     private boolean pressPan;
+    private MouseButton pressButton = MouseButton.NONE;
 
     /**
      * 地面点击回调: 射线与 xOy 平面交点 (GeoGebra x, y).
@@ -163,6 +170,20 @@ public final class Gfv3DViewport extends StackPane {
          * @param y GeoGebra y 坐标
          */
         void onClick(double x, double y);
+    }
+
+    /**
+     * 3D 视图右键菜单回调.
+     */
+    @FunctionalInterface
+    public interface ContextMenuHandler {
+        /**
+         * 请求显示右键菜单.
+         *
+         * @param screenX 屏幕 x
+         * @param screenY 屏幕 y
+         */
+        void onContextMenu(double screenX, double screenY);
     }
 
     /**
@@ -551,11 +572,10 @@ public final class Gfv3DViewport extends StackPane {
             int a = rgba.get() & 0xFF;
             pixels[i] = (a << 24) | (r << 16) | (g << 8) | b;
         }
-        BufferedImage buffered = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        buffered.setRGB(0, 0, w, h, pixels, 0, w);
         try {
-            return ImageIO.write(buffered, "png", file);
-        } catch (Exception e) {
+            Files.write(file.toPath(), FxPngEncoder.encodeArgb(pixels, w, h));
+            return true;
+        } catch (IOException | RuntimeException e) {
             recordGlError("capture", e);
             return false;
         }
@@ -604,6 +624,7 @@ public final class Gfv3DViewport extends StackPane {
         pressX = e.getX();
         pressY = e.getY();
         pressMoved = false;
+        pressButton = e.getButton();
         double[] v = toViewport(e.getX(), e.getY());
         boolean primary = e.getButton() == MouseButton.PRIMARY;
         pressRotate = primary && !e.isShiftDown();
@@ -639,7 +660,17 @@ public final class Gfv3DViewport extends StackPane {
      */
     private void handleMouseReleased(MouseEvent e) {
         camera.mouseReleased();
-        if (pressMoved || e.getButton() != MouseButton.PRIMARY) {
+        if (pressMoved) {
+            return;
+        }
+        if (pressButton == MouseButton.SECONDARY) {
+            ContextMenuHandler handler = onContextMenu;
+            if (handler != null) {
+                handler.onContextMenu(e.getScreenX(), e.getScreenY());
+            }
+            return;
+        }
+        if (e.getButton() != MouseButton.PRIMARY) {
             return;
         }
         double[] v = toViewport(e.getX(), e.getY());
@@ -863,6 +894,15 @@ public final class Gfv3DViewport extends StackPane {
      */
     public void setOnGroundClick(GroundClickHandler handler) {
         this.onGroundClick = handler;
+    }
+
+    /**
+     * 设置右键菜单回调.
+     *
+     * @param handler 回调
+     */
+    public void setOnContextMenu(ContextMenuHandler handler) {
+        this.onContextMenu = handler;
     }
 
     /**
@@ -1248,18 +1288,28 @@ public final class Gfv3DViewport extends StackPane {
     }
 
     /**
-     * 构造标签字体.
+     * 构造标签字体 (带缓存).
      *
      * @param label 标签
      * @param size 字号
      * @return JavaFX 字体
      */
-    private static Font labelFont(Gfv3DSceneSnapshot.Label label, double size) {
-        String family = label.isSerif() ? "Serif" : "System";
-        FontWeight weight = label.isBold() || label.isSelected() ? FontWeight.BOLD
-                : FontWeight.NORMAL;
-        FontPosture posture = label.isItalic() ? FontPosture.ITALIC : FontPosture.REGULAR;
-        return Font.font(family, weight, posture, size);
+    private Font labelFont(Gfv3DSceneSnapshot.Label label, double size) {
+        boolean serif = label.isSerif();
+        boolean bold = label.isBold() || label.isSelected();
+        boolean italic = label.isItalic();
+        String key = (serif ? "S" : "D") + (bold ? "B" : "N") + (italic ? "I" : "R")
+                + ":" + Math.round(size * 10.0);
+        Font cached = labelFontCache.get(key);
+        if (cached != null) {
+            return cached;
+        }
+        String family = serif ? "Serif" : "System";
+        FontWeight weight = bold ? FontWeight.BOLD : FontWeight.NORMAL;
+        FontPosture posture = italic ? FontPosture.ITALIC : FontPosture.REGULAR;
+        Font font = Font.font(family, weight, posture, size);
+        labelFontCache.put(key, font);
+        return font;
     }
 
     /**
@@ -1270,7 +1320,7 @@ public final class Gfv3DViewport extends StackPane {
      * @param px 屏幕 x
      * @param py 屏幕 y
      */
-    private static void drawLabel(GraphicsContext gc, Gfv3DSceneSnapshot.Label label,
+    private void drawLabel(GraphicsContext gc, Gfv3DSceneSnapshot.Label label,
             double px, double py) {
         String text = label.getText();
         if (text == null || text.isEmpty()) {

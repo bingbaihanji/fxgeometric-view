@@ -16,6 +16,7 @@ import com.bingbaihanji.geo.common.kernel.Construction;
 import com.bingbaihanji.geo.common.kernel.Kernel;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.MyImageFx;
+import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 
 import javafx.scene.image.Image;
 import javafx.scene.image.PixelReader;
@@ -68,8 +69,7 @@ public class GfvXmlio extends MyXMLioJre {
 
     @Override
     protected MyImage getExportImage(double width, double height) {
-        // 缩略图导出在后续阶段实现
-        return null;
+        return ((AppDI) app).getExportImage(width, height);
     }
 
     @Override
@@ -91,7 +91,13 @@ public class GfvXmlio extends MyXMLioJre {
         if (width <= 0 || height <= 0) {
             return;
         }
-        // 图片编码兜底：JavaFX 图像 → AWT BufferedImage → ImageIO（登记 FB-03）
+        boolean jpeg = "jpg".equalsIgnoreCase(ext) || "jpeg".equalsIgnoreCase(ext);
+        if (!jpeg) {
+            // PNG 由纯 Java 编码器写出, 不依赖 AWT/ImageIO
+            FxPngEncoder.write(image, os);
+            return;
+        }
+        // JPEG 仍使用 ImageIO 编码 (登记 FB-03 JPEG 残留)
         BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         PixelReader reader = image.getPixelReader();
         int[] pixels = new int[width * height];
@@ -101,7 +107,6 @@ public class GfvXmlio extends MyXMLioJre {
             }
         }
         buffered.setRGB(0, 0, width, height, pixels, 0, width);
-        String format = "jpg".equalsIgnoreCase(ext) || "jpeg".equalsIgnoreCase(ext) ? "jpg" : "png";
-        ImageIO.write(buffered, format, os);
+        ImageIO.write(buffered, "jpg", os);
     }
 }

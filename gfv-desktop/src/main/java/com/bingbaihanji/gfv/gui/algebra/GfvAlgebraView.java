@@ -92,7 +92,6 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     private TextField editor;
 
     private boolean rebuildScheduled;
-    private final java.util.Set<Integer> pendingItemIds = new java.util.HashSet<>();
 
     public GfvAlgebraView(GfvApp app, GfvGuiManager gui) {
         this.app = app;
@@ -323,10 +322,6 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 groups.computeIfAbsent(key, k -> new ArrayList<>()).add(item);
             }
             if (mode == SortMode.DEPENDENCY) {
-                List<String> orderedKeys = new ArrayList<>(groups.keySet());
-                for (Map.Entry<String, List<AlgebraViewItem>> entry : groups.entrySet()) {
-                    orderedKeys.set(orderedKeys.indexOf(entry.getKey()), entry.getKey());
-                }
                 // DEPENDENCY 以固定顺序输出
                 for (String fixed : new String[] {loc.getMenu("FreeObjects"),
                         loc.getMenu("DependentObjects"), loc.getMenu("AuxiliaryObjects")}) {

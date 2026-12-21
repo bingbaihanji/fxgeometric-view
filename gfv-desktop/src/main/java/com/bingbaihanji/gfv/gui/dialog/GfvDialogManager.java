@@ -305,7 +305,9 @@ public class GfvDialogManager extends DialogManagerNoGui {
 
     @Override
     public void showDataSourceDialog(int mode, boolean doAutoLoadSelectedGeos) {
-        // 数据分析对话框在 M4 接入
+        if (gui != null) {
+            gui.setShowView(true, GfvApp.VIEW_DATA_ANALYSIS);
+        }
     }
 
     @Override

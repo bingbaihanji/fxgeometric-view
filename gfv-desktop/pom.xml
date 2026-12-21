@@ -171,6 +171,50 @@
                     </execution>
                 </executions>
             </plugin>
+            <!-- M6 打包: 生成包含 JavaFX/ZONEM/依赖模块的可执行 fat JAR 到根目录 bin -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.4.1</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.parent.basedir}/bin</outputDirectory>
+                            <finalName>GeoFunVis-1.0-SNAPSHOT</finalName>
+                            <shadedArtifactAttached>false</shadedArtifactAttached>
+                            <createDependencyReducedPom>false</createDependencyReducedPom>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/*.DSA</exclude>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>module-info.class</exclude>
+                                        <exclude>META-INF/versions/*/module-info.class</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                            <transformers>
+                                <transformer
+                                        implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                <transformer
+                                        implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                    <mainClass>com.bingbaihanji.gfv.GfvLauncher</mainClass>
+                                    <manifestEntries>
+                                        <Add-Exports>javafx.graphics/com.sun.prism javafx.graphics/com.sun.javafx.geom javafx.graphics/com.sun.javafx.scene javafx.graphics/com.sun.javafx.scene.layout javafx.graphics/com.sun.javafx.sg.prism javafx.graphics/com.sun.javafx.tk javafx.graphics/com.sun.glass.ui</Add-Exports>
+                                        <Add-Opens>javafx.graphics/com.sun.javafx.scene javafx.graphics/com.sun.javafx.scene.layout javafx.graphics/com.sun.javafx.sg.prism javafx.graphics/com.sun.prism</Add-Opens>
+                                    </manifestEntries>
+                                </transformer>
+                            </transformers>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
         </plugins>
     </build>
 </project>

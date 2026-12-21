@@ -1,0 +1,88 @@
+# GeoFunVis（GFV）项目架构说明
+
+> GeoFunVis 是基于 JavaFX 的 GeoGebra 桌面版复刻：工程父本为 FXGeometricView，功能母本为 GeoGebra desktop。  
+> 作者：bingbaihanji · 邮箱：bingbaihanji@gmail.com
+
+## 1. 总体思路
+
+- **内核与界面分离**：数学内核、命令系统、代数/几何对象、XML 序列化直接复用 GeoGebra `shared/common`（改包名为 `com.bingbaihanji.geo.common.*`），界面与平台绘制集中在 `gfv-desktop` 与 `geo-canvas-javafx`。
+- **JavaFX 优先**：主窗口、菜单、工具栏、代数区、绘图区、扩展视图、对话框均为 JavaFX 原生控件；Swing/AWT 仅保留在 LaTeX 排版（retex desktop）与纯几何运算等登记兜底项中，详见 `swing-a2d-fallback.md`。
+- **3D 渲染后端**：3D 绘图区通过 ZONEM（Kotlin + JavaFX `GLCanvas` + LWJGL OpenGL 3.3 Core）渲染，GFV 侧负责场景快照与覆盖层。
+- **序列化标准**：`.ggb`/`.ggt` 读写完全使用 GeoGebra XML/ZIP 格式，GFV 保存的文件可由 GeoGebra 打开，GeoGebra 文件也可由 GFV 打开还原。
+
+## 2. 模块分层
+
+| 模块 | 职责 |
+|---|---|
+| `geo-common` | 平台无关数学内核：代数/几何对象、算法、命令、XML 模型、属性视图模型、抽象 `GuiManager`/`App` |
+| `geo-common-jre` | JRE 平台实现：本地化语言包、无界面 `AppCommon`、GgbAPI、CAS/脚本绑定、`MyXMLioJre` |
+| `geo-canvas-base` | GeoGebra `G*` 绘图抽象接口与 `AwtFactory` 契约 |
+| `geo-canvas-javafx` | JavaFX Canvas 绘制实现：`GGraphics2DFx`、`GTextLayoutFx`（JavaFX 文本度量）、`FxPngEncoder`（纯 Java PNG 编码） |
+| `geo-canvas-desktop` | 过渡期 AWT `G*` 实现，仅保留给 retex/无界面测试（FB-06） |
+| `geo-renderer-base` | retex 公式排版共享层 |
+| `geo-renderer-desktop` | retex AWT 离屏 LaTeX 渲染（FB-01） |
+| `geo-editor-base` | 公式编辑器共享内核（MathField 控制器/语法/模板） |
+| `geo-keyboard-base` | 虚拟键盘布局定义 |
+| `geo-giac-jni` | Giac CAS JNI 绑定与原生库 |
+| `gfv-desktop` | GeoFunVis JavaFX 桌面应用壳：主窗口、菜单/工具栏、代数区、输入栏、扩展视图、3D 视图、对话框、脚本与导出 |
+| `fxgeometric-legacy` | 原 FXGeometricView 应用过渡模块，功能被 GFV 替代后移除 |
+
+依赖方向：`gfv-desktop` → `geo-common`/`geo-common-jre` → `geo-canvas-*`/`geo-renderer-*`/`geo-editor-base`/`geo-keyboard-base`；平台无关内核不反向依赖 JavaFX UI。
+
+## 3. 运行数据流
+
+```text
+JavaFX 事件（GfvKeyDispatcher / EuclidianControllerFx / 3D 视口）
+        ↓
+GfvApp / GfvGuiManager / GfvDialogManager
+        ↓
+Kernel / Construction / Algo*（GeoGebra 数学内核）
+        ↓ 观察者通知（View / SettingListener / SelectionManager）
+┌──────────────────────────────────────────────────────────┐
+│ 2D 绘图区  EuclidianViewFx → GGraphics2DFx（JavaFX Canvas） │
+│ 3D 绘图区  GfvEuclidian3DView → Gfv3DSceneBuilder 快照      │
+│            → Gfv3DViewport（ZONEM OpenGL 渲染 + 标签覆盖层） │
+│ 代数区     AlgebraViewUIAdapter → GfvAlgebraView（JavaFX） │
+│ 扩展视图   表格/CAS/构图协议/概率/数据分析（右侧 TabPane）  │
+│ 持久化     GfvXmlio → MyXMLioJre（.ggb / .ggt / 缩略图/图片）│
+└──────────────────────────────────────────────────────────┘
+LaTeX 公式：retex（geo-renderer-desktop）离屏渲染 → JavaFX Image（LatexRenderer 缓存）
+```
+
+## 4. 设计模式与职责划分
+
+- **适配器**：`FxAwtFactory`/`GGraphics2DFx` 把 GeoGebra 平台抽象 `G*` 映射到 JavaFX `GraphicsContext`；`GfvApp`/`GfvGuiManager`/`GfvDialogManager` 实现公共 `App`/`GuiManager`/`DialogManager` 钩子。
+- **观察者**：内核 `View`、设置 `SettingListener`、`SelectionManager` 监听器驱动代数区、2D/3D 绘图区刷新（3D 侧以 `AtomicBoolean` 合并多次通知）。
+- **构建器 + 快照**：`Gfv3DSceneBuilder` 在 FX 线程把构造打包为不可变 `Gfv3DSceneSnapshot`，GL 线程只负责上传网格与渲染，避免跨线程访问内核对象。
+- **工厂/命令分发**：`GfvCASFactory`、`GfvApp3DCompanion`、`CommandDispatcher3DJre` 提供平台与 3D 命令实现。
+- **壳层/管理器**：`GfvFrame`（窗口生命周期与图标）、`GfvLayout`（面板可见性与分割）、`GfvGuiManager`（动作/文件流程/视图管理）、`GfvSmokeRunner`（无人工干预回归入口）。
+- **兜底登记**：所有 Swing/AWT 过渡实现集中登记在 `swing-a2d-fallback.md`，便于后续逐项迁移或验收。
+
+## 5. 性能与资源要点
+
+- **纯 Java PNG 编码**：`FxPngEncoder` 直接读取 JavaFX 像素写 PNG（`Deflater` + `CRC32`），导出、3D 截图、缩略图与 `.ggb` 内嵌图片不再经过 `BufferedImage` 拷贝与 ImageIO。
+- **缓存有界**：`LatexRenderer` 使用 512 项 LRU 缓存；`GfvIcon` 使用 `ConcurrentHashMap` 缓存图标并预编译提示清洗正则；3D 覆盖层按字体特征缓存 JavaFX `Font`。
+- **合帧与按需重建**：2D 重绘以 `Platform.runLater` 合并；3D 场景更新按需重建快照并延迟上传；布局仅在节点列表变化时替换。
+- **3D 渲染**：复用 ZONEM `GLCanvas`/`OpenGlRenderer` 与 LWJGL，按尺寸变化重绑 FBO 规避后处理尺寸帧丢帧缺陷。
+
+## 6. 测试与构建
+
+```bash
+# 全量单元测试（离线）
+mvn -o clean test
+
+# 安装本地模块后运行冒烟（--smokeTest 触发 GfvSmokeRunner）
+mvn -o clean install -DskipTests
+mvn -o -pl gfv-desktop javafx:run \
+  -Djavafx.args="--smokeTest=E:/bingbaihanji/FXGeometricView/gfv-desktop/target/smoke/circles.ggb"
+
+# 打包可执行 fat JAR（maven-shade-plugin，输出 bin/GeoFunVis-1.0-SNAPSHOT.jar，入口 GfvLauncher）
+mvn -o -DskipTests package
+java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar --smokeTest=gfv-desktop/target/smoke/circles.ggb
+```
+
+冒烟覆盖：2D 绘制/命令/撤销重做、所有面板与对话框、扩展视图（表格/CAS/构图协议/概率/数据分析）、脚本、导出、3D 渲染/拾取/往返、网页 3D 导出兼容、关于对话框、打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
+
+## 7. 已知简化项
+
+LaTeX retex AWT 离线渲染（FB-01）、`java.awt.geom` 纯几何运算（FB-07）、MathField 纯文本编辑（FB-08）、SVG/PDF 位图包装导出、部分 3D 类型与 3D 工具交互等仍在 `swing-a2d-fallback.md` 中登记，后续迭代继续补齐。

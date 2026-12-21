@@ -1,15 +1,15 @@
 package com.bingbaihanji.gfv.gui;
 
 import java.net.URL;
-import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Pattern;
 
 import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
 
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.image.WritableImage;
 
 /**
  * 加载 geo-common 内置图标资源（继承自 GeoGebra 图标集）的辅助类。
@@ -18,7 +18,12 @@ public final class GfvIcon {
 
     public static final String BASE = "/com/bingbaihanji/geo/common/";
 
-    private static final Map<String, Image> CACHE = new HashMap<>();
+    private static final Map<String, Image> CACHE = new ConcurrentHashMap<>();
+
+    // 工具提示 HTML 清洗正则 (预编译避免重复解析)
+    private static final Pattern BR_PATTERN = Pattern.compile("(?i)<br\\s*/?>");
+    private static final Pattern P_CLOSE_PATTERN = Pattern.compile("(?i)</p>");
+    private static final Pattern TAG_PATTERN = Pattern.compile("<[^>]+>");
 
     private GfvIcon() {
     }
@@ -41,8 +46,8 @@ public final class GfvIcon {
             return null;
         }
         Image image = new Image(url.toExternalForm(), size, size, true, true);
-        CACHE.put(key, image);
-        return image;
+        Image previous = CACHE.putIfAbsent(key, image);
+        return previous != null ? previous : image;
     }
 
     /**
@@ -119,12 +124,6 @@ public final class GfvIcon {
         return view;
     }
 
-    private static Image emptyImage() {
-        WritableImage empty = new WritableImage(1, 1);
-        CACHE.put("empty", empty);
-        return empty;
-    }
-
     /**
      * 将 GeoGebra 工具提示 HTML 转为 JavaFX Tooltip 可显示的纯文本。
      */
@@ -132,9 +131,10 @@ public final class GfvIcon {
         if (html == null) {
             return "";
         }
-        String text = html.replaceAll("(?i)<br\\s*/?>", "\n")
-                .replaceAll("(?i)</p>", "\n")
-                .replaceAll("<[^>]+>", "")
+        String text = TAG_PATTERN.matcher(
+                P_CLOSE_PATTERN.matcher(BR_PATTERN.matcher(html).replaceAll("\n"))
+                        .replaceAll("\n"))
+                .replaceAll("")
                 .replace("&nbsp;", " ")
                 .replace("&amp;", "&")
                 .replace("&lt;", "<")

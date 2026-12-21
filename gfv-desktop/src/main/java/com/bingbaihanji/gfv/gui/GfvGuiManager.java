@@ -1,9 +1,13 @@
 package com.bingbaihanji.gfv.gui;
 
+import java.io.ByteArrayInputStream;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 
 import com.bingbaihanji.geo.common.awt.GPoint;
 import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
@@ -19,18 +23,24 @@ import com.bingbaihanji.geo.common.io.layout.DockPanelData;
 import com.bingbaihanji.geo.common.io.layout.Perspective;
 import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
+import com.bingbaihanji.geo.common.kernel.geos.GeoImage;
+import com.bingbaihanji.geo.common.kernel.geos.GeoPoint;
+import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.OptionType;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.GfvFrame;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.export.GfvExportService;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 import com.bingbaihanji.gfv.gui.algebra.GfvAlgebraView;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuChooseGeo;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuGeoElement;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuGraphicsWindow;
+import com.bingbaihanji.gfv.gui.dialog.GfvAboutDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
+import com.bingbaihanji.gfv.gui.dialog.GfvPrintPreviewDialog;
 import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
 import com.bingbaihanji.gfv.gui.inputbar.GfvInputHelpPanel;
 import com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog;
@@ -48,6 +58,10 @@ import javafx.scene.Node;
 import javafx.scene.control.Alert;
 import javafx.scene.control.ButtonBar;
 import javafx.scene.control.ButtonType;
+import javafx.scene.image.Image;
+import javafx.scene.image.WritableImage;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 
@@ -520,7 +534,11 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void showDrawingPadPopup3D(EuclidianViewInterfaceCommon view, GPoint mouseLoc) {
-        // 3D 视图在 M5 接入
+        if (euclidian3DView != null) {
+            double x = mouseLoc == null ? 0 : mouseLoc.x;
+            double y = mouseLoc == null ? 0 : mouseLoc.y;
+            euclidian3DView.showDrawingPadPopup(x, y);
+        }
     }
 
     @Override
@@ -667,6 +685,24 @@ public class GfvGuiManager extends GuiManager {
 
     public void openFile() {
         openFileDialog();
+    }
+
+    /**
+     * 打开新的应用窗口.
+     *
+     * @return 新窗口, 失败返回 null
+     */
+    public GfvFrame openNewWindow() {
+        if (frame == null) {
+            return null;
+        }
+        try {
+            return frame.openNewWindow();
+        } catch (RuntimeException | LinkageError e) {
+            Log.debug(e);
+            showError(e.getMessage() == null ? e.toString() : e.getMessage());
+            return null;
+        }
     }
 
     public void openFileDialog() {
@@ -948,13 +984,51 @@ public class GfvGuiManager extends GuiManager {
         }
     }
 
-    public void openHelp() {
-        app.showURLinBrowser("https://www.geogebra.org/help");
+    /**
+     * 打开关于对话框 (含作者/邮箱/架构说明).
+     *
+     * @return 对话框窗口
+     */
+    public Stage showAbout() {
+        return GfvAboutDialog.show(app, this);
     }
 
-    public void showAbout() {
-        showInfo(app.getLocalization().getMenu("About"),
-                I18nUtil.getString("about.description"));
+    /**
+     * 打开打印预览对话框 (JavaFX PrinterJob 打印).
+     *
+     * @return 对话框窗口
+     */
+    public Stage showPrintPreview() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::showPrintPreview);
+            return null;
+        }
+        return GfvPrintPreviewDialog.show(app, this);
+    }
+
+    /**
+     * 把当前 2D 绘图区快照复制到系统剪贴板 (JavaFX Clipboard).
+     */
+    public void copyGraphicsViewToClipboard() {
+        Runnable task = () -> {
+            if (!(app.getEuclidianView1() instanceof EuclidianViewFx view)) {
+                return;
+            }
+            double scale = App.getMaxScaleForClipBoard(view);
+            WritableImage image = GfvExportService.snapshot(view, scale);
+            if (image == null) {
+                return;
+            }
+            ClipboardContent content = new ClipboardContent();
+            content.putImage(image);
+            Clipboard.getSystemClipboard().setContent(content);
+            setStatusMessage(app.getLocalization().getMenu("DrawingPadToClipboard"));
+        };
+        if (Platform.isFxApplicationThread()) {
+            task.run();
+        } else {
+            Platform.runLater(task);
+        }
     }
 
     public void showInfo(String title, String message) {
@@ -1116,9 +1190,135 @@ public class GfvGuiManager extends GuiManager {
     // ------------------------------------------------------------------
 
     @Override
-    public void loadImage(com.bingbaihanji.geo.common.kernel.geos.GeoPoint loc, Object object,
-            boolean fromClipboard, EuclidianView view) {
-        guiPlaceholder("feature.insertImage");
+    public void loadImage(GeoPoint loc, Object object, boolean fromClipboard, EuclidianView view) {
+        Runnable task = () -> loadImageOnFx(loc, object, fromClipboard);
+        if (Platform.isFxApplicationThread()) {
+            task.run();
+        } else {
+            Platform.runLater(task);
+        }
+    }
+
+    // 在 JavaFX 线程读取图片文件/剪贴板图片并创建 GeoImage
+    private void loadImageOnFx(GeoPoint loc, Object object, boolean fromClipboard) {
+        Image image = null;
+        String imageName = null;
+        boolean cancelled = false;
+        if (fromClipboard) {
+            try {
+                Clipboard clipboard = Clipboard.getSystemClipboard();
+                if (clipboard.hasImage()) {
+                    image = clipboard.getImage();
+                    imageName = "transferImage.png";
+                } else if (clipboard.hasFiles()) {
+                    for (File file : clipboard.getFiles()) {
+                        if (isSupportedImageFile(file)) {
+                            image = readImageFile(file);
+                            imageName = file.getName();
+                            break;
+                        }
+                    }
+                }
+            } catch (RuntimeException e) {
+                Log.debug(e);
+            }
+            if (image == null) {
+                // 剪贴板无可用图片
+                app.setMoveMode();
+                showError(I18nUtil.getString("error.pasteImageFailed"));
+                return;
+            }
+        } else if (object instanceof File file) {
+            image = readImageFile(file);
+            imageName = file.getName();
+        } else {
+            FileChooser chooser = new FileChooser();
+            chooser.setTitle(app.getLocalization().getMenu("InsertImageFrom"));
+            chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter(
+                    app.getLocalization().getMenu("Image") + " (*.png, *.jpg, *.jpeg, *.gif, *.bmp)",
+                    "*.png", "*.jpg", "*.jpeg", "*.gif", "*.bmp"));
+            if (lastDirectory != null && lastDirectory.isDirectory()) {
+                chooser.setInitialDirectory(lastDirectory);
+            }
+            Stage stage = getStage();
+            File file = stage == null ? chooser.showOpenDialog(null) : chooser.showOpenDialog(stage);
+            if (file == null) {
+                cancelled = true;
+            } else {
+                image = readImageFile(file);
+                imageName = file.getName();
+                lastDirectory = file.getParentFile();
+            }
+        }
+        if (cancelled) {
+            app.setMoveMode();
+            return;
+        }
+        if (image == null || image.isError()) {
+            app.setMoveMode();
+            showError(I18nUtil.getString("error.insertImageFailed"));
+            return;
+        }
+        if (!insertImage(image, imageName)) {
+            app.setMoveMode();
+        }
+    }
+
+    /**
+     * 把已加载的 JavaFX 图像插入当前构造并创建 GeoImage (供文件/剪贴板/测试调用).
+     *
+     * @param image 图像
+     * @param fileName 原始文件名
+     * @return 是否创建成功
+     */
+    public boolean insertImage(Image image, String fileName) {
+        if (image == null || image.isError()) {
+            return false;
+        }
+        String stored = app.registerImage(image, fileName);
+        if (stored == null) {
+            showError(I18nUtil.getString("error.insertImageFailed"));
+            return false;
+        }
+        try {
+            GeoImage geoImage = new GeoImage(app.getKernel().getConstruction());
+            geoImage.setImageFileName(stored);
+            setImageCornersFromSelection(geoImage);
+            app.setUnsaved();
+            app.getKernel().notifyRepaint();
+            updateMenubar();
+            updateStyleBar();
+            return true;
+        } catch (RuntimeException e) {
+            Log.debug(e);
+            showError(I18nUtil.getString("error.insertImageFailed"));
+            return false;
+        }
+    }
+
+    // 从文件读取为同步加载的 JavaFX 图像
+    private static Image readImageFile(File file) {
+        if (file == null || !file.isFile()) {
+            return null;
+        }
+        try {
+            byte[] bytes = Files.readAllBytes(file.toPath());
+            Image image = new Image(new ByteArrayInputStream(bytes));
+            return image.isError() ? null : image;
+        } catch (IOException | RuntimeException e) {
+            Log.debug(e);
+            return null;
+        }
+    }
+
+    // 判断文件扩展名是否为支持的位图格式
+    private static boolean isSupportedImageFile(File file) {
+        if (file == null || !file.isFile()) {
+            return false;
+        }
+        String name = file.getName().toLowerCase(Locale.ROOT);
+        return name.endsWith(".png") || name.endsWith(".jpg") || name.endsWith(".jpeg")
+                || name.endsWith(".gif") || name.endsWith(".bmp");
     }
 
     @Override

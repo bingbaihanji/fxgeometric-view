@@ -16,7 +16,6 @@ import com.bingbaihanji.geo.editor.share.util.KeyCodes;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
-import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -52,7 +51,11 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
 
     private boolean onKeyPressed(KeyEvent event) {
         Node focus = scene == null ? null : scene.getFocusOwner();
-        if (focus instanceof TextInputControl) {
+        if (focus instanceof TextInputControl textInput) {
+            // 文本输入控件优先处理编辑快捷键, 阻止菜单 Accelerator 抢占 Ctrl+C/V/X/A/Z/Y/Delete
+            if (handleTextInputShortcut(event, textInput)) {
+                return true;
+            }
             return false;
         }
         if (event.getCode() == KeyCode.F10 && event.isShiftDown()
@@ -84,6 +87,70 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
                 event.consume();
                 return true;
             }
+        }
+        return false;
+    }
+
+    // 处理文本输入控件内的编辑快捷键 (复制/剪切/粘贴/全选/撤销/重做/删除)
+    private boolean handleTextInputShortcut(KeyEvent event, TextInputControl text) {
+        KeyCode code = event.getCode();
+        boolean ctrl = event.isControlDown() || event.isMetaDown();
+        boolean alt = event.isAltDown();
+        boolean editable = text.isEditable();
+        if (ctrl && !alt) {
+            boolean shift = event.isShiftDown();
+            switch (code) {
+                case C:
+                    text.copy();
+                    event.consume();
+                    return true;
+                case X:
+                    if (editable) {
+                        text.cut();
+                    }
+                    event.consume();
+                    return true;
+                case V:
+                    if (editable) {
+                        text.paste();
+                    }
+                    event.consume();
+                    return true;
+                case A:
+                    text.selectAll();
+                    event.consume();
+                    return true;
+                case Z:
+                    if (editable) {
+                        if (shift) {
+                            text.redo();
+                        } else {
+                            text.undo();
+                        }
+                    }
+                    event.consume();
+                    return true;
+                case Y:
+                    if (editable && !shift) {
+                        text.redo();
+                    }
+                    event.consume();
+                    return true;
+                default:
+                    break;
+            }
+        }
+        if (!ctrl && !alt && code == KeyCode.DELETE && editable) {
+            if (text.getSelection().getLength() > 0) {
+                text.replaceSelection("");
+            } else {
+                int caret = text.getCaretPosition();
+                if (caret < text.getLength()) {
+                    text.deleteText(caret, caret + 1);
+                }
+            }
+            event.consume();
+            return true;
         }
         return false;
     }
@@ -227,23 +294,21 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
 
     @Override
     protected void showPrintPreview(App app2) {
-        gui.showInfo(app.getLocalization().getMenu("PrintPreview"),
-                I18nUtil.getString("feature.printPreview"));
+        gui.showPrintPreview();
     }
 
     @Override
     protected void createNewWindow() {
         if (newWindowAllowed) {
             newWindowAllowed = false;
-            gui.showInfo(app.getLocalization().getMenu("NewWindow"),
-                    I18nUtil.getString("feature.newWindow"));
+            gui.openNewWindow();
         }
     }
 
     @Override
     protected boolean openToolHelp() {
-        gui.openHelp();
-        return true;
+        // 已按需求移除手册菜单与 F1 帮助
+        return false;
     }
 
     // ------------------------------------------------------------------

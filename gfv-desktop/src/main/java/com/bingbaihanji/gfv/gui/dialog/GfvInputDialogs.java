@@ -10,6 +10,7 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoNumberValue;
 import com.bingbaihanji.geo.common.main.error.ErrorHandler;
 import com.bingbaihanji.geo.common.util.AsyncOperation;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.GfvInfo;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
@@ -58,6 +59,7 @@ public final class GfvInputDialogs {
 
     public static Stage createStage(GfvApp app, GfvGuiManager gui, String title) {
         Stage stage = new Stage();
+        GfvInfo.applyIcon(stage);
         stage.setTitle(title == null ? "" : title);
         Stage owner = gui == null ? null : gui.getStage();
         if (owner != null) {

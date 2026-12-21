@@ -24,7 +24,11 @@ import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ContextMenu;
+import javafx.scene.control.MenuItem;
 import javafx.scene.control.Separator;
+import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.BorderPane;
@@ -51,6 +55,7 @@ public class GfvEuclidian3DView extends BorderPane implements View {
 
     private final AtomicBoolean rebuildScheduled = new AtomicBoolean();
     private volatile Gfv3DSceneSnapshot lastSnapshot;
+    private ContextMenu contextMenu;
     private volatile boolean updatingControls;
     private boolean detached;
 
@@ -73,6 +78,7 @@ public class GfvEuclidian3DView extends BorderPane implements View {
                         | b), bold, italic));
         viewport.setOnPickResult(this::handlePickResult);
         viewport.setOnGroundClick(this::createPointOnGround);
+        viewport.setOnContextMenu((screenX, screenY) -> showDrawingPadPopup(screenX, screenY));
         app.getKernel().attach(this);
         app.getSelectionManager().addSelectionListener((geo, addToSelection) -> markDirty());
         viewport.widthProperty().addListener((obs, oldV, newV) -> {
@@ -247,6 +253,66 @@ public class GfvEuclidian3DView extends BorderPane implements View {
                 ? "view3d.projection.orthographic" : "view3d.projection.perspective";
         projectionButton.setText(I18nUtil.getString(key));
         projectionButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.projection.tip")));
+    }
+
+    /**
+     * 显示 3D 绘图区右键菜单 (坐标轴/网格/xOy 平面/投影/复位).
+     *
+     * @param screenX 屏幕 x
+     * @param screenY 屏幕 y
+     */
+    public void showDrawingPadPopup(double screenX, double screenY) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> showDrawingPadPopup(screenX, screenY));
+            return;
+        }
+        if (contextMenu == null) {
+            contextMenu = new ContextMenu();
+            contextMenu.getStyleClass().add("gfv-3d-context-menu");
+        }
+        contextMenu.getItems().clear();
+        EuclidianSettings3D settings = settings3D();
+        boolean axesShown = settings == null || settings.getShowAxis(0) || settings.getShowAxis(1)
+                || settings.getShowAxis(2);
+        boolean gridShown = settings == null || settings.getShowGrid();
+        boolean planeShown = settings == null || settings.getShowPlate();
+
+        CheckMenuItem axesItem = new CheckMenuItem(I18nUtil.getString("view3d.axes"));
+        axesItem.setSelected(axesShown);
+        axesItem.setOnAction(e -> {
+            applySettingsChange(() -> updateAxesVisibility(axesItem.isSelected()));
+            syncControlsFromSettings();
+        });
+        CheckMenuItem gridItem = new CheckMenuItem(I18nUtil.getString("view3d.grid"));
+        gridItem.setSelected(gridShown);
+        gridItem.setOnAction(e -> {
+            applySettingsChange(() -> settings3D().setShowGridSetting(gridItem.isSelected()));
+            syncControlsFromSettings();
+        });
+        CheckMenuItem planeItem = new CheckMenuItem(I18nUtil.getString("view3d.plane"));
+        planeItem.setSelected(planeShown);
+        planeItem.setOnAction(e -> {
+            applySettingsChange(() -> settings3D().setShowPlate(planeItem.isSelected()));
+            syncControlsFromSettings();
+        });
+        CheckMenuItem projectionItem = new CheckMenuItem(
+                I18nUtil.getString("view3d.projection.tip"));
+        projectionItem.setSelected(viewport.isOrthographic());
+        projectionItem.setOnAction(e -> {
+            boolean orthographic = projectionItem.isSelected();
+            viewport.setOrthographic(orthographic);
+            if (settings != null && !updatingControls) {
+                settings.setProjection(orthographic ? 0 : 1);
+                app.setUnsaved();
+            }
+            syncControlsFromSettings();
+            updateProjectionButtonText();
+        });
+        MenuItem resetItem = new MenuItem(I18nUtil.getString("view3d.reset"));
+        resetItem.setOnAction(e -> viewport.resetCamera());
+        contextMenu.getItems().addAll(axesItem, gridItem, planeItem, new SeparatorMenuItem(),
+                projectionItem, resetItem);
+        contextMenu.show(viewport, screenX, screenY);
     }
 
     /**

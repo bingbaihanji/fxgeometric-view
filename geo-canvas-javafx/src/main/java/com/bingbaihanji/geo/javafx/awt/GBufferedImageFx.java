@@ -1,20 +1,17 @@
 package com.bingbaihanji.geo.javafx.awt;
 
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.util.Base64;
 
-import javax.imageio.ImageIO;
-
 import com.bingbaihanji.geo.common.awt.GBufferedImage;
 import com.bingbaihanji.geo.common.awt.GGraphics2D;
+import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 
 import javafx.scene.canvas.Canvas;
 import javafx.scene.image.Image;
-import javafx.scene.image.PixelReader;
 
 /**
- * 离屏缓冲图像实现：以 JavaFX {@link Canvas} 承载绘制，需要作为图片绘制时通过快照转换（登记 FB-03 图片编解码）。
+ * 离屏缓冲图像实现：以 JavaFX {@link Canvas} 承载绘制，需要作为图片绘制时通过快照转换并使用纯 Java PNG 编码。
  */
 public class GBufferedImageFx implements GBufferedImage {
 
@@ -97,17 +94,8 @@ public class GBufferedImageFx implements GBufferedImage {
             return null;
         }
         try {
-            BufferedImage bi = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-            PixelReader reader = img.getPixelReader();
-            int[] pixels = new int[w * h];
-            for (int yy = 0; yy < h; yy++) {
-                for (int xx = 0; xx < w; xx++) {
-                    pixels[yy * w + xx] = reader.getArgb(xx, yy);
-                }
-            }
-            bi.setRGB(0, 0, w, h, pixels, 0, w);
             ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            ImageIO.write(bi, "png", bos);
+            FxPngEncoder.write(img, bos);
             return Base64.getEncoder().encodeToString(bos.toByteArray());
         } catch (Exception e) {
             return null;

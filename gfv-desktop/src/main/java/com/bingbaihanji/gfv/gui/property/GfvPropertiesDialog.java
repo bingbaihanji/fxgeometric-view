@@ -11,6 +11,7 @@ import com.bingbaihanji.geo.common.properties.ObjectSettingsSession;
 import com.bingbaihanji.geo.common.properties.PropertyView;
 import com.bingbaihanji.geo.common.properties.PropertyViewFactory;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.GfvInfo;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 
 import javafx.geometry.Insets;
@@ -45,6 +46,7 @@ public final class GfvPropertiesDialog {
         this.selector = selector;
         this.onClosed = onClosed;
         this.stage = new Stage();
+        GfvInfo.applyIcon(stage);
         Localization loc = app.getLocalization();
         stage.setTitle(selector.getTitle());
         Stage owner = gui.getStage();

@@ -594,3 +594,42 @@
 .gfv-3d-viewport {
     -fx-background-color: #ffffff;
 }
+
+.gfv-about-title {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1f3c88;
+}
+
+.gfv-about-line {
+    -fx-font-size: 12px;
+    -fx-text-fill: #333333;
+}
+
+.gfv-about-section-title {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #333333;
+}
+
+.gfv-about-text {
+    -fx-font-size: 12px;
+    -fx-text-fill: #444444;
+}
+
+.gfv-about-arch {
+    -fx-background-color: #f5f7fb;
+    -fx-padding: 8;
+    -fx-border-color: #dde3ee;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+
+.gfv-about-scroll {
+    -fx-background-color: transparent;
+}
+
+.gfv-about-scroll > .viewport {
+    -fx-background-color: transparent;
+}

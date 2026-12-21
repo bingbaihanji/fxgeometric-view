@@ -2,9 +2,7 @@ package com.bingbaihanji.gfv;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.util.HashMap;
 import java.util.Locale;
-import java.util.Map;
 
 import com.bingbaihanji.geo.common.awt.AwtFactory;
 import com.bingbaihanji.geo.common.awt.MyImage;
@@ -42,10 +40,12 @@ import com.bingbaihanji.geo.common.util.ImageManager;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.common.util.lang.Language;
 import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
+import com.bingbaihanji.geo.javafx.awt.MyImageFx;
 import com.bingbaihanji.gfv.cas.GfvCASFactory;
 import com.bingbaihanji.gfv.euclidian.DrawEquationFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.export.GfvExportService;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
@@ -55,10 +55,13 @@ import com.bingbaihanji.gfv.main.GfvKeyDispatcher;
 import com.bingbaihanji.gfv.script.GfvApiDelegate;
 import com.bingbaihanji.gfv.script.GfvScriptManager;
 import com.bingbaihanji.gfv.util.GfvCopyPaste;
+import com.bingbaihanji.gfv.util.GfvFontManager;
 import com.bingbaihanji.gfv.util.ImageManagerFx;
 
 import javafx.application.HostServices;
 import javafx.application.Platform;
+import javafx.scene.image.Image;
+import javafx.scene.image.WritableImage;
 
 /**
  * GFV 桌面版应用对象（对照 GeoGebra desktop 的 AppD，基于 AppCommon 扩展）。
@@ -70,9 +73,9 @@ public class GfvApp extends AppCommon implements AppDI {
     /** 默认界面语言: 简体中文. */
     private static final Locale DEFAULT_LOCALE = Locale.SIMPLIFIED_CHINESE;
 
-    private final Map<String, MyImage> externalImages = new HashMap<>();
     private DrawEquationFx drawEquation;
     private ImageManagerFx imageManager;
+    private GfvFontManager fontManager;
     private File currentFile;
     private GfvGuiManager guiManager;
     private GfvDialogManager dialogManager;
@@ -203,10 +206,29 @@ public class GfvApp extends AppCommon implements AppDI {
 
     @Override
     public ImageManager getImageManager() {
+        return imageManagerFx();
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.main.FontManager getFontManager() {
+        if (fontManager == null) {
+            fontManager = new GfvFontManager();
+        }
+        return fontManager;
+    }
+
+    // 获取 JavaFX 图片管理器实例
+    public ImageManagerFx imageManagerFx() {
         if (imageManager == null) {
             imageManager = new ImageManagerFx();
         }
         return imageManager;
+    }
+
+    // 外部图片适配: 返回 JavaFX 图片, 未找到返回 null 由 GeoImage 判定不可见
+    @Override
+    public MyImage getExternalImageAdapter(String filename, int width, int height) {
+        return getExternalImage(filename);
     }
 
     @Override
@@ -509,6 +531,13 @@ public class GfvApp extends AppCommon implements AppDI {
         this.hostServices = hostServices;
     }
 
+    /**
+     * @return JavaFX HostServices, 未注入时为 null
+     */
+    public HostServices getHostServices() {
+        return hostServices;
+    }
+
     // ------------------------------------------------------------------
     // AppDI
     // ------------------------------------------------------------------
@@ -516,19 +545,47 @@ public class GfvApp extends AppCommon implements AppDI {
     @Override
     public void addExternalImage(String name, MyImage img) {
         if (name != null && img != null) {
-            externalImages.put(name, img);
+            imageManagerFx().addExternalImage(img, name);
         }
+    }
+
+    /**
+     * 登记用户图片并返回 md5/文件名 存储路径.
+     *
+     * @param image JavaFX 图像
+     * @param fileName 原始文件名
+     * @return 存储路径, 失败返回 null
+     */
+    public String registerImage(Image image, String fileName) {
+        return imageManagerFx().createExternalImage(image, fileName);
     }
 
     @Override
     public MyImage getExportImage(double thumbnailPixelsX, double thumbnailPixelsY) {
-        // 缩略图导出在后续阶段实现
-        return null;
+        if (guiManager == null || !(getEuclidianView1() instanceof EuclidianViewFx view)) {
+            return null;
+        }
+        try {
+            WritableImage image = GfvExportService.snapshotFitted(view, thumbnailPixelsX,
+                    thumbnailPixelsY);
+            return image == null ? null : new MyImageFx(image);
+        } catch (RuntimeException e) {
+            Log.debug(e);
+            return null;
+        }
     }
 
     @Override
     public MyImage getExternalImage(String fileName) {
-        return fileName == null ? null : externalImages.get(fileName);
+        return fileName == null ? null : imageManagerFx().getExternalImage(fileName);
+    }
+
+    // 复制当前 2D 绘图区图像到系统剪贴板
+    @Override
+    public void copyGraphicsViewToClipboard() {
+        if (guiManager != null) {
+            guiManager.copyGraphicsViewToClipboard();
+        }
     }
 
     // ------------------------------------------------------------------

@@ -9,7 +9,7 @@ import javafx.scene.text.FontPosture;
 import javafx.scene.text.FontWeight;
 
 /**
- * 字体实现：同时映射到 JavaFX {@link Font}（绘制）与 {@link java.awt.Font}（度量兜底，登记 FB-02）。
+ * 字体实现: 映射到 JavaFX {@link Font} 用于度量与绘制.
  */
 public class GFontFx implements GFont {
 
@@ -17,6 +17,13 @@ public class GFontFx implements GFont {
     private final int style;
     private final double size;
 
+    /**
+     * 构造字体.
+     *
+     * @param name 逻辑字体族名
+     * @param style 字体样式位
+     * @param size 字号
+     */
     public GFontFx(String name, int style, double size) {
         this.name = name;
         this.style = style;
@@ -28,7 +35,10 @@ public class GFontFx implements GFont {
     }
 
     /**
-     * 把逻辑字体名规范化为 JavaFX/AWT 均可识别的逻辑族名。
+     * 把逻辑字体名规范化为 JavaFX 可识别的逻辑族名.
+     *
+     * @param name 字体名
+     * @return 逻辑族名
      */
     static String toFamily(String name) {
         if (name == null || name.isEmpty()) {
@@ -52,6 +62,8 @@ public class GFontFx implements GFont {
     }
 
     /**
+     * 转换为 JavaFX 字体.
+     *
      * @param font 跨平台字体
      * @return JavaFX 字体
      */
@@ -64,26 +76,6 @@ public class GFontFx implements GFont {
         FontWeight weight = font.isBold() ? FontWeight.BOLD : FontWeight.NORMAL;
         FontPosture posture = font.isItalic() ? FontPosture.ITALIC : FontPosture.REGULAR;
         return Font.font(toFamily(family), weight, posture, fontSize);
-    }
-
-    /**
-     * @param font 跨平台字体
-     * @return AWT 字体（仅用于文字度量，登记 FB-02）
-     */
-    public static java.awt.Font toAwtFont(GFont font) {
-        if (font == null) {
-            return new java.awt.Font("SansSerif", java.awt.Font.PLAIN, 12);
-        }
-        String family = font instanceof GFontFx ? ((GFontFx) font).name : font.getFontName();
-        double fontSize = font.getSize() > 0 ? font.getSize() : 12;
-        int awtStyle = 0;
-        if (font.isBold()) {
-            awtStyle |= java.awt.Font.BOLD;
-        }
-        if (font.isItalic()) {
-            awtStyle |= java.awt.Font.ITALIC;
-        }
-        return new java.awt.Font(toFamily(family), awtStyle, 1).deriveFont((float) fontSize);
     }
 
     @Override
@@ -106,9 +98,10 @@ public class GFontFx implements GFont {
         return (style & BOLD) != 0;
     }
 
+    // JavaFX 渲染器自动进行字形回退, 无需替换字体
     @Override
     public int canDisplayUpTo(String str) {
-        return toAwtFont(this).canDisplayUpTo(str);
+        return -1;
     }
 
     @Override

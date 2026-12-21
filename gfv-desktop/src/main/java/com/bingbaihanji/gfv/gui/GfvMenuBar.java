@@ -112,8 +112,7 @@ public class GfvMenuBar extends MenuBar {
 
     private Menu buildFileMenu() {
         Menu file = menu("File");
-        MenuItem newWindow = item("NewWindow", "Shortcut+N", "menu-file-new", () ->
-                gui.showInfo(loc.getMenu("NewWindow"), I18nUtil.getString("feature.newWindow")));
+        MenuItem newWindow = item("NewWindow", "Shortcut+N", "menu-file-new", gui::openNewWindow);
         newItem = item("New", null, "menu-file-new", gui::newFile);
         MenuItem open = item("Open", "Shortcut+O", "menu-file-open", gui::openFileDialog);
         Menu recent = menu("Recent");
@@ -137,7 +136,7 @@ public class GfvMenuBar extends MenuBar {
                 new SeparatorMenuItem(),
                 disabled("DrawingPadAsPSTricks"),
                 disabled("DrawingPadAsPGF"));
-        MenuItem printPreview = disabledWithIcon("PrintPreview", "Shortcut+P", null);
+        MenuItem printPreview = item("PrintPreview", "Shortcut+P", null, gui::showPrintPreview);
         MenuItem close = item("Exit", null, null, gui::exitApplication);
 
         file.getItems().addAll(
@@ -162,7 +161,8 @@ public class GfvMenuBar extends MenuBar {
         cutItem = item("Cut", "Shortcut+X", "menu-edit-cut", () -> CutPasteUtil.cut(app));
         copyItem = item("Copy", "Shortcut+C", "menu-edit-copy", () -> CutPasteUtil.copy(app));
         pasteItem = item("Paste", "Shortcut+V", "menu-edit-paste", () -> CutPasteUtil.paste(app));
-        MenuItem copyToClipboard = item("DrawingPadToClipboard", "Shortcut+Shift+C", null, null, true);
+        MenuItem copyToClipboard = item("DrawingPadToClipboard", "Shortcut+Shift+C", null,
+                app::copyGraphicsViewToClipboard);
 
         propertiesItem = item("Properties", "Shortcut+E", "menu-edit-view", gui::showPropertiesPlaceholder);
 
@@ -193,10 +193,13 @@ public class GfvMenuBar extends MenuBar {
         deleteItem = item("Delete", null, "menu-edit-delete", () -> app.deleteSelectedObjects(false));
         deleteItem.setAccelerator(new KeyCodeCombination(KeyCode.DELETE));
 
-        // 插入图片（M4 图像/剪贴板功能实现后启用）
+        // 插入图片: 文件选择或系统剪贴板
         Menu insertImage = menu("InsertImageFrom");
-        insertImage.getItems().addAll(disabled("File"), disabled("Clipboard"));
-        insertImage.setDisable(true);
+        insertImage.getItems().addAll(
+                item("File", null, null, () -> gui.loadImage(null, null, false,
+                        app.getActiveEuclidianView())),
+                item("Clipboard", null, null, () -> gui.loadImage(null, null, true,
+                        app.getActiveEuclidianView())));
 
         edit.setOnShowing(e -> {
             updateSelection();
@@ -381,10 +384,8 @@ public class GfvMenuBar extends MenuBar {
 
     private Menu buildHelpMenu() {
         Menu help = menu("Help");
-        MenuItem manual = item("Manual", null, "menu-help", gui::openHelp);
-        manual.setAccelerator(new KeyCodeCombination(KeyCode.F1));
         MenuItem about = item("About", null, "menu-help-about", gui::showAbout);
-        help.getItems().addAll(manual, new SeparatorMenuItem(), about);
+        help.getItems().add(about);
         return help;
     }
 

@@ -1,7 +1,5 @@
 package com.bingbaihanji.gfv.export;
 
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -11,29 +9,34 @@ import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
-import javax.imageio.ImageIO;
-
+import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 
 import javafx.application.Platform;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.SnapshotParameters;
 import javafx.scene.canvas.Canvas;
-import javafx.scene.image.PixelReader;
 import javafx.scene.image.WritableImage;
 import javafx.scene.transform.Transform;
 
 /**
- * GFV 图形导出服务：PNG 使用 JavaFX Canvas 快照 + ImageIO 编码（FB-03）；
- * SVG 以合法 SVG 文档内嵌 PNG 图像；PDF 通过 iText 5 嵌入图像。
+ * GFV 图形导出服务: PNG 使用 JavaFX Canvas 快照 + 纯 Java PNG 编码 (无 AWT/ImageIO), SVG 内嵌 PNG 快照, PDF 通过 iText 5 嵌入图像.
  * <p>
- * 首期 SVG/PDF 为位图包装（非矢量/非可选中文字），已在兜底清单登记，后续替换为矢量导出。
+ * 首期 SVG/PDF 为位图包装 (非矢量/非可选中文字), 已在兜底清单登记, 后续替换为矢量导出.
  */
 public final class GfvExportService {
 
+    // 工具类禁止实例化
     private GfvExportService() {
     }
 
+    /**
+     * 对绘图区画布执行按比例快照 (可在任意线程调用).
+     *
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @return 快照图像, 失败返回 null
+     */
     public static WritableImage snapshot(EuclidianViewFx view, double scale) {
         if (view == null) {
             return null;
@@ -65,6 +68,7 @@ public final class GfvExportService {
         return out[0];
     }
 
+    // 在 JavaFX 线程上对画布按指定倍率快照
     private static WritableImage snapshotImpl(EuclidianViewFx view, double scale) {
         Canvas canvas = view.getCanvas();
         double w = canvas.getWidth();
@@ -80,29 +84,29 @@ public final class GfvExportService {
         return canvas.snapshot(params, null);
     }
 
+    /**
+     * 把 JavaFX 图像编码为 PNG 字节数组 (纯 Java 实现, 不依赖 ImageIO).
+     *
+     * @param image JavaFX 图像
+     * @return PNG 字节数组
+     * @throws IOException 图像无效或编码失败
+     */
     public static byte[] toPngBytes(WritableImage image) throws IOException {
         if (image == null) {
             return new byte[0];
         }
-        int w = (int) Math.round(image.getWidth());
-        int h = (int) Math.round(image.getHeight());
-        if (w <= 0 || h <= 0) {
-            return new byte[0];
-        }
-        BufferedImage buffered = new BufferedImage(w, h, BufferedImage.TYPE_INT_ARGB);
-        PixelReader reader = image.getPixelReader();
-        int[] pixels = new int[w * h];
-        for (int y = 0; y < h; y++) {
-            for (int x = 0; x < w; x++) {
-                pixels[y * w + x] = reader.getArgb(x, y);
-            }
-        }
-        buffered.setRGB(0, 0, w, h, pixels, 0, w);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        ImageIO.write(buffered, "png", out);
-        return out.toByteArray();
+        return FxPngEncoder.encode(image);
     }
 
+    /**
+     * 导出 PNG 图片.
+     *
+     * @param file 目标文件
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @return 是否成功
+     * @throws IOException 写文件失败
+     */
     public static boolean exportPng(File file, EuclidianViewFx view, double scale) throws IOException {
         WritableImage image = snapshot(view, scale);
         byte[] bytes = toPngBytes(image);
@@ -114,7 +118,13 @@ public final class GfvExportService {
     }
 
     /**
-     * 导出 SVG：首期以 PNG 位图嵌入合法 SVG 文档（登记简化）。
+     * 导出 SVG: 首期以 PNG 位图嵌入合法 SVG 文档 (登记简化).
+     *
+     * @param file 目标文件
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @return 是否成功
+     * @throws IOException 写文件失败
      */
     public static boolean exportSvg(File file, EuclidianViewFx view, double scale) throws IOException {
         WritableImage image = snapshot(view, scale);
@@ -137,7 +147,13 @@ public final class GfvExportService {
     }
 
     /**
-     * 导出 PDF：使用 iText 5 将 PNG 快照嵌入单页 PDF（登记为位图包装简化）。
+     * 导出 PDF: 使用 iText 5 将 PNG 快照嵌入单页 PDF (登记为位图包装简化).
+     *
+     * @param file 目标文件
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @return 是否成功
+     * @throws IOException 写文件失败
      */
     public static boolean exportPdf(File file, EuclidianViewFx view, double scale) throws IOException {
         WritableImage image = snapshot(view, scale);
@@ -162,10 +178,44 @@ public final class GfvExportService {
         return true;
     }
 
+    /**
+     * 获取当前绘图区 PNG 的 Base64 字符串.
+     *
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @param transparent 是否透明背景 (保留兼容参数)
+     * @return Base64 字符串
+     * @throws IOException 编码失败
+     */
     public static String pngBase64(EuclidianViewFx view, double scale, boolean transparent)
             throws IOException {
         WritableImage image = snapshot(view, scale);
         byte[] bytes = toPngBytes(image);
         return Base64.getEncoder().encodeToString(bytes);
+    }
+
+    /**
+     * 按最大宽高限制对绘图区快照 (用于.ggb缩略图等场景).
+     *
+     * @param view 2D 绘图区
+     * @param maxWidth 最大宽度像素
+     * @param maxHeight 最大高度像素
+     * @return 快照图像, 无法快照返回 null
+     */
+    public static WritableImage snapshotFitted(EuclidianViewFx view, double maxWidth,
+            double maxHeight) {
+        if (view == null || maxWidth <= 0 || maxHeight <= 0) {
+            return null;
+        }
+        double w = view.getWidth();
+        double h = view.getHeight();
+        if (w <= 0 || h <= 0) {
+            return null;
+        }
+        double scale = Math.min(maxWidth / w, maxHeight / h);
+        if (scale <= 0) {
+            return null;
+        }
+        return snapshot(view, scale);
     }
 }

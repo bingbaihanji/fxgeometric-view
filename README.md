@@ -1,3 +1,30 @@
+# GeoFunVis（GFV）- 基于 JavaFX 的 GeoGebra 桌面版复刻
+
+> 作者：bingbaihanji · 邮箱：bingbaihanji@gmail.com
+
+GeoFunVis（GFV）是以 **FXGeometricView** 为工程父本、以 **GeoGebra Desktop** 为功能母本，使用 JavaFX 重写的桌面版几何与函数可视化应用。内核复用 GeoGebra 数学引擎（改包名 `com.bingbaihanji.geo.*`），3D 绘图区基于 ZONEM（OpenGL 3.3 / LWJGL）渲染，`.ggb` 序列化完全兼容 GeoGebra。原 FXGeometricView 应用保留在 `fxgeometric-legacy` 过渡模块中。
+
+- 项目架构说明：[docs/gfv/architecture.md](docs/gfv/architecture.md)
+- Swing/AWT 兜底清单：[docs/gfv/swing-a2d-fallback.md](docs/gfv/swing-a2d-fallback.md)
+
+### 快速开始（GFV）
+
+```bash
+# 离线构建并运行单元测试
+mvn -o clean test
+
+# 启动 GFV 桌面版（开发模式）
+mvn -o -q -pl gfv-desktop javafx:run
+
+# 打包可执行 fat JAR（输出到 bin/GeoFunVis-1.0-SNAPSHOT.jar）
+mvn -o -DskipTests package
+
+# 直接运行 fat JAR
+java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar
+```
+
+---
+
 # FXGeometricView - 几何绘图工具
 
 [![JavaFX Version](https://img.shields.io/badge/JavaFX-21-green)](https://openjfx.io/)

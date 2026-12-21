@@ -1,7 +1,7 @@
 package com.bingbaihanji.gfv.gui.algebra;
 
 import java.awt.image.BufferedImage;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.bingbaihanji.geo.common.awt.AwtFactory;
@@ -30,7 +30,17 @@ import javafx.scene.image.WritableImage;
  */
 public final class LatexRenderer {
 
-    private static final Map<String, Image> CACHE = new HashMap<>();
+    // 公式图像缓存上限: 超过后按最近最少使用淘汰, 避免长时间运行内存持续增长
+    private static final int MAX_CACHE_ENTRIES = 512;
+
+    // 访问顺序 LRU 缓存 (FX 线程访问, 读写加锁保护)
+    private static final Map<String, Image> CACHE =
+            new LinkedHashMap<>(64, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+                    return size() > MAX_CACHE_ENTRIES;
+                }
+            };
 
     private LatexRenderer() {
     }
@@ -77,9 +87,11 @@ public final class LatexRenderer {
             return null;
         }
         String key = latex + "|" + fontSize + "|" + color.getARGB() + "|" + bold + "|" + italic;
-        Image cached = CACHE.get(key);
-        if (cached != null) {
-            return cached;
+        synchronized (CACHE) {
+            Image cached = CACHE.get(key);
+            if (cached != null) {
+                return cached;
+            }
         }
         try {
             if (FactoryProvider.getInstance() == null) {
@@ -123,7 +135,9 @@ public final class LatexRenderer {
             WritableImage fxImage = new WritableImage(width, height);
             fxImage.getPixelWriter().setPixels(0, 0, width, height,
                     PixelFormat.getIntArgbInstance(), pixels, 0, width);
-            CACHE.put(key, fxImage);
+            synchronized (CACHE) {
+                CACHE.put(key, fxImage);
+            }
             return fxImage;
         } catch (Throwable t) {
             Log.debug(t);

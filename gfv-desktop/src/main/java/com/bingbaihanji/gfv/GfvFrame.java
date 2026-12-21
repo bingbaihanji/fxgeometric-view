@@ -30,6 +30,8 @@ public class GfvFrame {
         this.stage = stage;
         this.root = gui.getGfvLayout().getRoot();
         gui.setFrame(this);
+        // 复用 FXGeometricView 图标作为窗口图标
+        GfvInfo.applyIcon(stage);
         updateTitle();
     }
 
@@ -43,7 +45,7 @@ public class GfvFrame {
             scene.getStylesheets().add(css.toExternalForm());
         }
         stage.setScene(scene);
-        stage.setTitle("GeoFunVis");
+        stage.setTitle(GfvInfo.APP_NAME);
         updateTitle();
         app.getGfvKeyDispatcher().install(scene);
         stage.setOnCloseRequest(e -> {
@@ -78,6 +80,24 @@ public class GfvFrame {
 
     public void updateTitle() {
         File current = app.getCurrentFile();
-        stage.setTitle(current == null ? "GeoFunVis" : "GeoFunVis - " + current.getName());
+        stage.setTitle(current == null ? GfvInfo.APP_NAME : GfvInfo.APP_NAME + " - " + current.getName());
+    }
+
+    /**
+     * 打开一个新的 GeoFunVis 窗口 (对照 GeoGebra 的 File -> New Window).
+     *
+     * @return 新窗口对象
+     */
+    public GfvFrame openNewWindow() {
+        GfvApp newApp = new GfvApp();
+        newApp.setHostServices(app.getHostServices());
+        GfvPreferences.load(newApp);
+        String languageTag = app.getLocalization().getLanguageTag();
+        if (languageTag != null && !languageTag.isEmpty()) {
+            newApp.setLanguage(languageTag);
+        }
+        GfvFrame newFrame = new GfvFrame(newApp, new Stage());
+        newFrame.show();
+        return newFrame;
     }
 }
