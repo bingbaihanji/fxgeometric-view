@@ -15,6 +15,7 @@
     <modules>
         <module>geo-canvas-base</module>
         <module>geo-renderer-base</module>
+        <module>geo-renderer-javafx</module>
         <module>geo-keyboard-base</module>
         <module>geo-editor-base</module>
         <module>geo-common</module>

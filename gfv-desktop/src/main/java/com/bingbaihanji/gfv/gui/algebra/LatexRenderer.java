@@ -1,32 +1,31 @@
 package com.bingbaihanji.gfv.gui.algebra;
 
-import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 import com.bingbaihanji.geo.common.awt.AwtFactory;
 import com.bingbaihanji.geo.common.awt.GColor;
 import com.bingbaihanji.geo.common.awt.GFont;
-import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.util.debug.Log;
-import com.bingbaihanji.geo.desktop.awt.AwtFactoryD;
+import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
 import com.bingbaihanji.gfv.GfvApp;
-import com.himamis.retex.renderer.desktop.FactoryProviderDesktop;
-import com.himamis.retex.renderer.desktop.graphics.Graphics2DD;
+import com.bingbaihanji.gfv.euclidian.DrawEquationFx;
+import com.himamis.retex.renderer.javafx.FactoryProviderJavaFx;
+import com.himamis.retex.renderer.javafx.FxPlatform;
+import com.himamis.retex.renderer.javafx.IconHelperFx;
+import com.himamis.retex.renderer.javafx.graphics.ImageFx;
 import com.himamis.retex.renderer.share.TeXIcon;
 import com.himamis.retex.renderer.share.platform.FactoryProvider;
-import com.himamis.retex.renderer.share.platform.graphics.HasForegroundColor;
 
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.image.PixelFormat;
 import javafx.scene.image.WritableImage;
 
 /**
- * 代数区 LaTeX 文本渲染器（使用 retex 离屏渲染并缓存结果，沿用 FB-01 过渡方案）。
- * 渲染失败时降级为纯文本 Label。
+ * 代数区 LaTeX 文本渲染器 (使用 geo-renderer-javafx 渲染并缓存结果).
+ * 渲染失败时降级为纯文本 Label.
  */
 public final class LatexRenderer {
 
@@ -46,7 +45,7 @@ public final class LatexRenderer {
     }
 
     /**
-     * 将 LaTeX 字符串渲染为 JavaFX 节点。
+     * 将 LaTeX 字符串渲染为 JavaFX 节点.
      *
      * @param app      应用
      * @param latex    LaTeX 表达式
@@ -95,13 +94,13 @@ public final class LatexRenderer {
         }
         try {
             if (FactoryProvider.getInstance() == null) {
-                FactoryProvider.setInstance(new FactoryProviderDesktop());
+                FactoryProvider.setInstance(new FactoryProviderJavaFx());
             }
-            if (!(app.getDrawEquation() instanceof com.bingbaihanji.gfv.euclidian.DrawEquationFx)) {
+            AwtFactory.setPrototypeIfNull(new FxAwtFactory());
+            if (app == null || !(app.getDrawEquation() instanceof DrawEquationFx)) {
                 return null;
             }
-            com.bingbaihanji.gfv.euclidian.DrawEquationFx de =
-                    (com.bingbaihanji.gfv.euclidian.DrawEquationFx) app.getDrawEquation();
+            DrawEquationFx drawEquation = (DrawEquationFx) app.getDrawEquation();
             int fontStyle = GFont.PLAIN;
             if (bold) {
                 fontStyle |= GFont.BOLD;
@@ -110,31 +109,18 @@ public final class LatexRenderer {
                 fontStyle |= GFont.ITALIC;
             }
             GFont font = AwtFactory.getPrototype().newFont("SansSerif", fontStyle, fontSize);
-            int style = de.getLaTeXStyle(font, false);
-            TeXIcon icon = de.createIcon(latex, color, font, style, null, null);
-            int width = Math.max(1, icon.getIconWidth());
-            int height = Math.max(1, icon.getIconHeight());
-            BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            java.awt.Graphics2D awtGraphics = buffered.createGraphics();
-            awtGraphics.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING,
-                    java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
-            awtGraphics.setRenderingHint(java.awt.RenderingHints.KEY_TEXT_ANTIALIASING,
-                    java.awt.RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-            Graphics2DD retexGraphics = new Graphics2DD(awtGraphics);
-            HasForegroundColor foreground = () -> color;
-            // retex desktop Graphics2DD 需要 desktop G* 形状, 绘制期间切换 AwtFactory 原型
-            AwtFactory previous = AwtFactory.getPrototype();
-            try {
-                AwtFactory.setPrototype(new AwtFactoryD());
-                icon.paintIcon(foreground, retexGraphics, 0, 0);
-            } finally {
-                AwtFactory.setPrototype(previous);
+            int style = drawEquation.getLaTeXStyle(font, false);
+            WritableImage fxImage = FxPlatform.callOnFx(() -> {
+                TeXIcon icon = drawEquation.createIcon(latex, color, font, style, null, null);
+                int width = Math.max(1, icon.getIconWidth());
+                int height = Math.max(1, icon.getIconHeight());
+                ImageFx rendered = IconHelperFx.renderIcon(icon, color, width, height);
+                return rendered.getWritableImage();
+            }, null);
+            if (fxImage == null || fxImage.getWidth() <= 0 || fxImage.getHeight() <= 0) {
+                Log.debug("JavaFX 公式渲染不可用或超时");
+                return null;
             }
-            awtGraphics.dispose();
-            int[] pixels = buffered.getRGB(0, 0, width, height, null, 0, width);
-            WritableImage fxImage = new WritableImage(width, height);
-            fxImage.getPixelWriter().setPixels(0, 0, width, height,
-                    PixelFormat.getIntArgbInstance(), pixels, 0, width);
             synchronized (CACHE) {
                 CACHE.put(key, fxImage);
             }
@@ -153,7 +139,7 @@ public final class LatexRenderer {
     }
 
     /**
-     * 将常见 LaTeX 片段转为可读纯文本（用于降级显示）。
+     * 将常见 LaTeX 片段转为可读纯文本 (用于降级显示).
      */
     public static String toPlainText(String latex) {
         if (latex == null) {

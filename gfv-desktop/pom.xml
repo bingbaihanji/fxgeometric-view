@@ -33,7 +33,7 @@
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geo-renderer-desktop</artifactId>
+            <artifactId>geo-renderer-javafx</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
