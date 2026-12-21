@@ -6,7 +6,7 @@
 ## 1. 总体思路
 
 - **内核与界面分离**：数学内核、命令系统、代数/几何对象、XML 序列化直接复用 GeoGebra `shared/common`（改包名为 `com.bingbaihanji.geo.common.*`），界面与平台绘制集中在 `gfv-desktop` 与 `geo-canvas-javafx`。
-- **JavaFX 优先**：主窗口、菜单、工具栏、代数区、绘图区、扩展视图、对话框均为 JavaFX 原生控件；Swing/AWT 仅保留在 LaTeX 排版（retex desktop）与纯几何运算等登记兜底项中，详见 `swing-a2d-fallback.md`。
+- **JavaFX 优先**：主窗口、菜单、工具栏、代数区、绘图区、扩展视图、对话框均为 JavaFX 原生控件；M8 后生产模块已无 Swing/AWT/ImageIO 依赖（LaTeX 经 `geo-renderer-javafx`、几何运算经 `geo-ggbjdk` 纯 Java 实现），暂缓项与历史兜底记录见 `swing-a2d-fallback.md`。
 - **3D 渲染后端**：3D 绘图区通过 ZONEM（Kotlin + JavaFX `GLCanvas` + LWJGL OpenGL 3.3 Core）渲染，GFV 侧负责场景快照与覆盖层。
 - **序列化标准**：`.ggb`/`.ggt` 读写完全使用 GeoGebra XML/ZIP 格式，GFV 保存的文件可由 GeoGebra 打开，GeoGebra 文件也可由 GFV 打开还原。
 
@@ -17,10 +17,10 @@
 | `geo-common` | 平台无关数学内核：代数/几何对象、算法、命令、XML 模型、属性视图模型、抽象 `GuiManager`/`App` |
 | `geo-common-jre` | JRE 平台实现：本地化语言包、无界面 `AppCommon`、GgbAPI、CAS/脚本绑定、`MyXMLioJre` |
 | `geo-canvas-base` | GeoGebra `G*` 绘图抽象接口与 `AwtFactory` 契约 |
-| `geo-canvas-javafx` | JavaFX Canvas 绘制实现：`GGraphics2DFx`、`GTextLayoutFx`（JavaFX 文本度量）、`FxPngEncoder`（纯 Java PNG 编码） |
-| `geo-canvas-desktop` | 过渡期 AWT `G*` 实现，仅保留给 retex/无界面测试（FB-06） |
+| `geo-canvas-javafx` | JavaFX Canvas 绘制实现：`GGraphics2DFx`、`GTextLayoutFx`（JavaFX 文本度量）、`FxPngEncoder`/`FxJpegEncoder`（纯 Java PNG/JPEG 编码） |
+| `geo-ggbjdk` | 纯 Java 几何运算模块（移植 GeoGebra ggbjdk）：`AffineTransform`/`Area`/`GeneralPath`/`BasicStroke` 等及无头 `GgbjdkAwtFactory` |
 | `geo-renderer-base` | retex 公式排版共享层 |
-| `geo-renderer-desktop` | retex AWT 离屏 LaTeX 渲染（FB-01） |
+| `geo-renderer-javafx` | retex JavaFX 渲染实现：`FactoryProviderJavaFx`、`GraphicsFactoryJavaFx`、`Graphics2DInterfaceFx`、`FontFactoryJavaFx` 与内置 TTF 字体资源 |
 | `geo-editor-base` | 公式编辑器共享内核（MathField 控制器/语法/模板） |
 | `geo-keyboard-base` | 虚拟键盘布局定义 |
 | `geo-giac-jni` | Giac CAS JNI 绑定与原生库 |
@@ -46,7 +46,7 @@ Kernel / Construction / Algo*（GeoGebra 数学内核）
 │ 扩展视图   表格/CAS/构图协议/概率/数据分析（右侧 TabPane）  │
 │ 持久化     GfvXmlio → MyXMLioJre（.ggb / .ggt / 缩略图/图片）│
 └──────────────────────────────────────────────────────────┘
-LaTeX 公式：retex（geo-renderer-desktop）离屏渲染 → JavaFX Image（LatexRenderer 缓存）
+LaTeX 公式：retex（geo-renderer-javafx）JavaFX Canvas 渲染 → WritableImage（LatexRenderer 缓存）
 ```
 
 ## 4. 设计模式与职责划分
@@ -85,4 +85,4 @@ java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar --smokeTest=gfv-desktop/target/smoke/ci
 
 ## 7. 已知简化项
 
-LaTeX retex AWT 离线渲染（FB-01）、`java.awt.geom` 纯几何运算（FB-07）、MathField 纯文本编辑（FB-08）、3D 高级对象/完整风格栏与设定仍待后续批次补齐；SVG/PDF 已改为矢量导出（几何与文字为矢量，LaTeX 公式以图像内嵌），详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7-3d-and-migration-completion.md`。
+M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；LaTeX 公式矢量轮廓导出、第二 2D 视图/平面视图、3D 高级对象与线宽线型等作为高成本项暂缓；3D 完整风格栏与设定、Tools 对话框等可迁移桌面能力将在 M9 继续补齐，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7b-m10-full-completion.md`。

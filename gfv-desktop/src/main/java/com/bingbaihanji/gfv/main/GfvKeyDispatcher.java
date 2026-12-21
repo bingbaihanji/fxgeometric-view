@@ -12,10 +12,12 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
 import com.bingbaihanji.geo.common.util.CopyPaste;
+import com.bingbaihanji.geo.editor.share.util.JavaKeyCodes;
 import com.bingbaihanji.geo.editor.share.util.KeyCodes;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.gui.algebra.GfvMathField;
 
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -51,6 +53,13 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
 
     private boolean onKeyPressed(KeyEvent event) {
         Node focus = scene == null ? null : scene.getFocusOwner();
+        if (focus instanceof GfvMathField mathField) {
+            // 公式编辑器优先处理编辑快捷键, 其余按键交给 MathField 内部处理
+            if (handleMathFieldShortcut(event, mathField)) {
+                return true;
+            }
+            return false;
+        }
         if (focus instanceof TextInputControl textInput) {
             // 文本输入控件优先处理编辑快捷键, 阻止菜单 Accelerator 抢占 Ctrl+C/V/X/A/Z/Y/Delete
             if (handleTextInputShortcut(event, textInput)) {
@@ -87,6 +96,49 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
                 event.consume();
                 return true;
             }
+        }
+        return false;
+    }
+
+    // 处理 MathField 内的编辑快捷键, 避免菜单 Accelerator 抢占复制/剪切/粘贴/全选/删除
+    private boolean handleMathFieldShortcut(KeyEvent event, GfvMathField mathField) {
+        KeyCode code = event.getCode();
+        boolean ctrl = event.isControlDown() || event.isMetaDown();
+        boolean alt = event.isAltDown();
+        if (ctrl && !alt) {
+            switch (code) {
+                case C:
+                    mathField.copy();
+                    event.consume();
+                    return true;
+                case V:
+                    mathField.paste();
+                    event.consume();
+                    return true;
+                case A:
+                    mathField.selectAll();
+                    event.consume();
+                    return true;
+                case X:
+                    mathField.getInternal().onKeyPressed(
+                            new com.bingbaihanji.geo.editor.share.event.KeyEvent(
+                                    JavaKeyCodes.VK_X,
+                                    com.bingbaihanji.geo.editor.share.event.KeyEvent.CTRL_MASK,
+                                    '\0', com.bingbaihanji.geo.editor.share.event.KeyEvent
+                                            .KeyboardType.EXTERNAL));
+                    event.consume();
+                    return true;
+                default:
+                    break;
+            }
+        }
+        if (!ctrl && !alt && code == KeyCode.DELETE) {
+            mathField.getInternal().onKeyPressed(
+                    new com.bingbaihanji.geo.editor.share.event.KeyEvent(
+                            JavaKeyCodes.VK_DELETE, 0, '\0',
+                            com.bingbaihanji.geo.editor.share.event.KeyEvent.KeyboardType.EXTERNAL));
+            event.consume();
+            return true;
         }
         return false;
     }
@@ -157,7 +209,8 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
 
     private void onKeyTyped(KeyEvent event) {
         Node focus = scene == null ? null : scene.getFocusOwner();
-        if (focus instanceof TextInputControl || event.isControlDown() || event.isAltDown()
+        if (focus instanceof TextInputControl || focus instanceof GfvMathField
+                || event.isControlDown() || event.isAltDown()
                 || event.isMetaDown()) {
             return;
         }
@@ -255,7 +308,7 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
     @Override
     protected void handleCopyCut(boolean cut) {
         Node focus = scene == null ? null : scene.getFocusOwner();
-        if (focus instanceof TextInputControl) {
+        if (focus instanceof TextInputControl || focus instanceof GfvMathField) {
             return;
         }
         CopyPaste.handleCutCopy(app, cut);
@@ -264,7 +317,7 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
     @Override
     protected void handleCtrlV() {
         Node focus = scene == null ? null : scene.getFocusOwner();
-        if (focus instanceof TextInputControl) {
+        if (focus instanceof TextInputControl || focus instanceof GfvMathField) {
             return;
         }
         app.setWaitCursor();

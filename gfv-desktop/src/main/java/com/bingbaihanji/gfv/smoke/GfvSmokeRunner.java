@@ -250,6 +250,7 @@ public final class GfvSmokeRunner {
             boolean newWindowOk = false;
             boolean worksheetOk = false;
             boolean probXmlOk = false;
+            boolean mathFieldOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -264,6 +265,17 @@ public final class GfvSmokeRunner {
                 helpOk = gui.isInputHelpVisible()
                         && gui.getInputHelpPanel().getCategoryCount() > 0;
                 gui.setInputHelpVisible(false);
+                // 公式编辑器 MathField 解析与渲染
+                com.bingbaihanji.gfv.gui.algebra.GfvMathField mathField =
+                        new com.bingbaihanji.gfv.gui.algebra.GfvMathField(app);
+                mathField.parse("x^2+1");
+                String mathFieldText = mathField.getText();
+                mathFieldOk = mathFieldText != null && !mathFieldText.isEmpty()
+                        && mathField.getIcon() != null
+                        && mathField.getIcon().getIconWidth() > 0
+                        && mathField.getIcon().getIconHeight() > 0;
+                System.out.println("GFV_SMOKE_MATHFIELD ok=" + mathFieldOk
+                        + " text=" + mathFieldText);
 
                 // 多语言切换与偏好设置往返
                 app.setLanguage("zh-CN");
@@ -1006,6 +1018,7 @@ public final class GfvSmokeRunner {
                     + " newWindow=" + newWindowOk + " settings3d=" + settings3dOk
                     + " stl=" + stlOk + " tex=" + texOk
                     + " worksheet=" + worksheetOk + " probXml=" + probXmlOk
+                    + " mathField=" + mathFieldOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
@@ -1014,7 +1027,8 @@ public final class GfvSmokeRunner {
                     && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
                     && export2dCompatOk && export3dCompatOk && exportTextOk
                     && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
-                    && newWindowOk && settings3dOk && stlOk && texOk && worksheetOk && probXmlOk;
+                    && newWindowOk && settings3dOk && stlOk && texOk && worksheetOk && probXmlOk
+                    && mathFieldOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

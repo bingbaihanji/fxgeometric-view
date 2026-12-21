@@ -412,3 +412,13 @@
 - [x] Task 1.5 概率持久化收尾与统计渲染：`63ab2ea`（`GfvProbabilityCalculatorXml`、视图状态写回设置、行内标签渲染，2 + 9 个测试）。
 - [x] 主代理接线：启用 `DynamicWorksheetAsWebpage` 菜单与 `GfvGuiManager.showWebpageExport()`，`GfvApp` 覆写窗口宽高，冒烟增加 CAS 依赖/twin geo、构图协议 HTML/断点、概率 XML、网页导出校验；修复 JavaFX 测试工具包跨测试类复用问题。
 - 验证：全量测试 116 项通过；标准 smoke 全部标志 `true` 并输出 `GFV_SMOKE_OK`（`GFV_SMOKE_CAS_DEPS dep=2 rowRef=7 twin=true`、`GFV_SMOKE_CONSPROT_HTML ok=true`、`GFV_SMOKE_PROB_EXPORT ... xml=true`、`GFV_SMOKE_WORKSHEET ok=true`）。
+
+### 大块 2 完成记录（M8 AWT 兜底收敛）
+
+- [x] FB-07 `geo-ggbjdk`：`da71afc`（新增纯 Java 几何模块，移植 41 个上游文件并补充无头工厂；`geo-canvas-javafx` 全部去除 `java.awt`；`GgbRoundTripTest` 改用 `GgbjdkAwtFactory`；4 + 5 个测试）。
+- [x] FB-03 纯 Java JPEG：`4ab3eb2`（`FxJpegEncoder` 基线 JFIF 编码器，6 个测试；`GfvXmlio` 去除 `ImageIO`/`BufferedImage`）。
+- [x] FB-01 retex JavaFX：`b3b5f6d` + `d10b2f8`（新增 `geo-renderer-javafx` 模块与 46 个 retex TTF 字体，`DrawEquationFx`/`LatexRenderer` 迁移 JavaFX；修正 SVG/PDF 矩形裁剪环绕规则；6 个渲染测试 + 2 个公式测试；`GFV_SMOKE_EXPORT` 矢量校验保持通过）。
+- [x] FB-06 退役 AWT 模块：`fba215a`（删除 `geo-canvas-desktop`/`geo-renderer-desktop` 95 个文件并移除根 POM 模块）。
+- [x] retex 线程/导出加固：`fa1274c`（`FxPlatform`/`ImageFx`/`FontLoaderFx`/`DrawEquationFx`/`LatexRenderer`/`GfvExportService` 安全降级、缓存与并发加固；新增 10 + 5 个测试）。
+- [x] FB-08 JavaFX MathField：`8c916cb`（`GfvMathField`/`GfvMathFieldAdapters`，接入 `GfvAlgebraView` 行内编辑、`GfvSpreadsheetView` 单元格编辑与虚拟键盘插入，6 个测试；主代理完成 `GfvKeyDispatcher` 焦点快捷键适配、冒烟 `GFV_SMOKE_MATHFIELD` 与 i18n 架构说明更新）。
+- 验证：全量测试 160 项通过；标准 smoke `GFV_SMOKE_OK`（`GFV_SMOKE_MATHFIELD ok=true text=x^(2)+1`）；生产模块 `geo-*/src/main/java` 与 `gfv-desktop/src/main/java` 无 `java.awt`/`javax.swing`/`javax.imageio` 导入；`geo-canvas-desktop`/`geo-renderer-desktop` 已从仓库删除。
