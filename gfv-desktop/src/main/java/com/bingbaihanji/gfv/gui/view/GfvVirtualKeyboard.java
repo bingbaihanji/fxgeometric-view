@@ -17,6 +17,7 @@ import com.bingbaihanji.geo.keyboard.base.model.Row;
 import com.bingbaihanji.geo.keyboard.base.model.WeightedButton;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.gui.algebra.GfvMathField;
 import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
 
 import javafx.geometry.Insets;
@@ -339,6 +340,11 @@ public final class GfvVirtualKeyboard extends VBox {
             return;
         }
         Node focus = currentFocus();
+        if (focus instanceof GfvMathField mathField) {
+            mathField.insertString(text);
+            mathField.requestViewFocus();
+            return;
+        }
         if (focus instanceof TextInputControl input && input.isEditable()) {
             input.replaceSelection(text);
             input.requestFocus();
@@ -351,6 +357,11 @@ public final class GfvVirtualKeyboard extends VBox {
 
     private void deleteInFocus() {
         Node focus = currentFocus();
+        if (focus instanceof GfvMathField mathField) {
+            mathField.deleteBackward();
+            mathField.requestViewFocus();
+            return;
+        }
         if (focus instanceof TextInputControl input && input.isEditable()) {
             deleteBackward(input);
             input.requestFocus();
@@ -373,6 +384,11 @@ public final class GfvVirtualKeyboard extends VBox {
 
     private void clearFocusedInput() {
         Node focus = currentFocus();
+        if (focus instanceof GfvMathField mathField) {
+            mathField.clear();
+            mathField.requestViewFocus();
+            return;
+        }
         if (focus instanceof TextInputControl input && input.isEditable()) {
             if (input.getLength() > 0) {
                 input.deleteText(0, input.getLength());
@@ -388,6 +404,11 @@ public final class GfvVirtualKeyboard extends VBox {
 
     private void moveCaret(int delta) {
         Node focus = currentFocus();
+        if (focus instanceof GfvMathField mathField) {
+            mathField.moveCaret(delta);
+            mathField.requestViewFocus();
+            return;
+        }
         TextInputControl target = null;
         if (focus instanceof TextInputControl input && input.isEditable()) {
             target = input;
@@ -408,10 +429,14 @@ public final class GfvVirtualKeyboard extends VBox {
     }
 
     private void submitFocusedInput() {
+        Node focus = currentFocus();
+        if (focus instanceof GfvMathField mathField) {
+            mathField.submit();
+            return;
+        }
         if (algebraInput == null) {
             return;
         }
-        Node focus = currentFocus();
         if (focus == null || focus == algebraInput.getField() || focus == algebraInput) {
             algebraInput.submit();
         }

@@ -35,6 +35,7 @@ import com.bingbaihanji.geo.common.main.settings.SettingListener;
 import com.bingbaihanji.geo.common.scientific.LabelController;
 import com.bingbaihanji.geo.common.util.AsyncOperation;
 import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.geo.editor.share.event.MathFieldListener;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
@@ -51,11 +52,9 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Slider;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.KeyCode;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -89,7 +88,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     private GeoElement lastSelectedGeo;
     private RowNode editingRow;
     private GeoElement editingGeo;
-    private TextField editor;
+    private GfvMathField editor;
 
     private boolean rebuildScheduled;
 
@@ -497,29 +496,51 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         editActive = true;
         editingRow = row;
         editingGeo = geo;
-        editor = new TextField(text == null ? "" : text);
-        editor.getStyleClass().add("gfv-alg-editor");
-        editor.setPrefWidth(180);
-        editor.setOnAction(e -> commitEditing());
-        editor.setOnKeyPressed(e -> {
-            if (e.getCode() == KeyCode.ESCAPE) {
+        GfvMathField field = new GfvMathField(app);
+        field.getStyleClass().add("gfv-alg-editor");
+        field.setMinWidth(180);
+        field.setText(text == null ? "" : text);
+        field.getInternal().addMathFieldListener(new MathFieldListener() {
+            @Override
+            public void onEnter() {
+                commitEditing();
+            }
+
+            @Override
+            public void onKeyTyped(String key) {
+                // 尺寸随公式在渲染时自动更新
+            }
+
+            @Override
+            public boolean onArrowKeyPressed(int keyCode) {
+                return false;
+            }
+
+            @Override
+            public boolean onEscape() {
                 cancelEditing();
-                e.consume();
+                return true;
+            }
+
+            @Override
+            public boolean onTab(boolean shiftDown) {
+                return false;
             }
         });
-        editor.focusedProperty().addListener((obs, oldV, newV) -> {
-            if (!newV && editActive && editor != null && editor.isFocused() == false) {
-                // 失焦取消，避免无意重定义
+        field.focusedProperty().addListener((obs, oldV, newV) -> {
+            if (Boolean.FALSE.equals(newV) && editActive && field == editor && !field.isFocused()) {
+                // 失焦取消, 避免无意重定义
                 Platform.runLater(() -> {
-                    if (editActive && editor != null && !editor.isFocused()) {
+                    if (editActive && field == editor && !field.isFocused()) {
                         cancelEditing();
                     }
                 });
             }
         });
-        row.showEditor(editor);
-        editor.requestFocus();
-        editor.selectAll();
+        editor = field;
+        row.showEditor(field);
+        field.requestViewFocus();
+        field.selectAll();
     }
 
     private void commitEditing() {
@@ -1025,7 +1046,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             }
         }
 
-        void showEditor(TextField field) {
+        void showEditor(Node field) {
             editing = true;
             contentBox.getChildren().setAll(field);
             setVisible(true);

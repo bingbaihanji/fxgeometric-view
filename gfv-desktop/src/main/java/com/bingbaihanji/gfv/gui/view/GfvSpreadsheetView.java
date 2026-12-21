@@ -6,8 +6,10 @@ import com.bingbaihanji.geo.common.main.SpreadsheetTableModel;
 import com.bingbaihanji.geo.common.main.SpreadsheetTableModelSimple;
 import com.bingbaihanji.geo.common.spreadsheet.core.Spreadsheet;
 import com.bingbaihanji.geo.common.spreadsheet.kernel.DefaultSpreadsheetCellProcessor;
+import com.bingbaihanji.geo.editor.share.event.MathFieldListener;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.gui.algebra.GfvMathField;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
@@ -452,7 +454,7 @@ public final class GfvSpreadsheetView extends VBox {
     private final class EditableCell extends TableCell<SpreadsheetRow, GeoElement> {
 
         private final int columnIndex;
-        private TextField editor;
+        private GfvMathField editor;
         private boolean committing;
 
         private EditableCell(int columnIndex) {
@@ -484,9 +486,36 @@ public final class GfvSpreadsheetView extends VBox {
             }
             super.startEdit();
             if (editor == null) {
-                editor = new TextField();
+                editor = new GfvMathField(app);
                 editor.getStyleClass().add("gfv-spreadsheet-editor");
-                editor.setOnAction(e -> commitFromEditor());
+                editor.setMinWidth(72);
+                editor.getInternal().addMathFieldListener(new MathFieldListener() {
+                    @Override
+                    public void onEnter() {
+                        commitFromEditor();
+                    }
+
+                    @Override
+                    public void onKeyTyped(String key) {
+                        // 尺寸随公式在渲染时自动更新
+                    }
+
+                    @Override
+                    public boolean onArrowKeyPressed(int keyCode) {
+                        return false;
+                    }
+
+                    @Override
+                    public boolean onEscape() {
+                        cancelEdit();
+                        return true;
+                    }
+
+                    @Override
+                    public boolean onTab(boolean shiftDown) {
+                        return false;
+                    }
+                });
                 editor.focusedProperty().addListener((obs, was, now) -> {
                     if (was && !now && isEditing()) {
                         commitFromEditor();
@@ -496,8 +525,12 @@ public final class GfvSpreadsheetView extends VBox {
             editor.setText(inputForCell(getItem()));
             setText(null);
             setGraphic(editor);
-            editor.selectAll();
-            Platform.runLater(editor::requestFocus);
+            Platform.runLater(() -> {
+                if (editor != null && isEditing()) {
+                    editor.requestViewFocus();
+                    editor.selectAll();
+                }
+            });
         }
 
         @Override
