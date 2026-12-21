@@ -134,6 +134,7 @@ public class GfvMenuBar extends MenuBar {
                 item("DrawingPadAsPicture", null, "menu-file-export", gui::showGraphicExport),
                 item("DynamicWorksheetAsWebpage", null, "menu-file-export", gui::showWebpageExport),
                 item("Download.3DPrint", null, null, gui::show3DStlExport),
+                item("Download.ColladaDae", null, null, gui::show3DColladaExport),
                 new SeparatorMenuItem(),
                 item("DrawingPadAsPSTricks", null, null, gui::showPSTricksExport),
                 item("DrawingPadAsPGF", null, null, gui::showPGFExport));
@@ -371,9 +372,10 @@ public class GfvMenuBar extends MenuBar {
     private Menu buildToolsMenu() {
         Menu tools = menu("Tools");
         tools.getItems().addAll(
-                disabledWithIcon("Toolbar.Customize", null, "menu-tools-customize"),
-                disabledWithIcon("Tool.CreateNew", null, "menu-tools-new"),
-                disabledWithIcon("Tool.Manage", null, "menu-tools"));
+                item("Toolbar.Customize", null, "menu-tools-customize",
+                        gui::showToolbarConfigDialog),
+                item("Tool.CreateNew", null, "menu-tools-new", gui::showToolCreationDialog),
+                item("Tool.Manage", null, "menu-tools", gui::showToolManagerDialog));
         return tools;
     }
 

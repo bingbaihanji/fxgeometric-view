@@ -1692,6 +1692,74 @@ public class GfvGuiManager extends GuiManager {
         }
     }
 
+    /**
+     * 导出当前 3D 场景为 COLLADA (.dae) 文件.
+     */
+    public void show3DColladaExport() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::show3DColladaExport);
+            return;
+        }
+        GfvEuclidian3DView view3D = getGfvEuclidian3DView();
+        if (view3D == null) {
+            showError(I18nUtil.getString("error.exportFailed", "3D view"));
+            return;
+        }
+        view3D.rebuildNow();
+        Gfv3DSceneSnapshot snapshot = view3D.getCurrentSnapshot();
+        FileChooser chooser = new FileChooser();
+        chooser.setTitle(app.getLocalization().getMenu("Download.ColladaDae"));
+        chooser.getExtensionFilters().add(new FileChooser.ExtensionFilter("COLLADA (*.dae)", "*.dae"));
+        chooser.setInitialFileName("geogebra-export.dae");
+        if (lastDirectory != null && lastDirectory.isDirectory()) {
+            chooser.setInitialDirectory(lastDirectory);
+        }
+        Stage stage = getStage();
+        File file = stage == null ? chooser.showSaveDialog(null) : chooser.showSaveDialog(stage);
+        if (file == null) {
+            return;
+        }
+        if (!file.getName().toLowerCase(Locale.ROOT).endsWith(".dae")) {
+            file = new File(file.getParentFile(), file.getName() + ".dae");
+        }
+        try {
+            boolean ok = com.bingbaihanji.gfv.export.GfvColladaExporter.export(snapshot, file, 1.0);
+            if (ok) {
+                lastDirectory = file.getParentFile();
+                if (layout != null) {
+                    layout.setStatusMessage(app.getLocalization().getMenu("Export") + ": "
+                            + file.getAbsolutePath());
+                }
+            } else {
+                showError(I18nUtil.getString("error.exportFailed", file.getAbsolutePath()));
+            }
+        } catch (IOException | RuntimeException e) {
+            Log.debug(e);
+            showError(I18nUtil.getString("error.exportFailed", file.getAbsolutePath()));
+        }
+    }
+
+    /**
+     * 打开新建工具对话框.
+     */
+    public void showToolCreationDialog() {
+        com.bingbaihanji.gfv.gui.dialog.GfvToolCreationDialog.show(app, this);
+    }
+
+    /**
+     * 打开工具管理对话框.
+     */
+    public void showToolManagerDialog() {
+        com.bingbaihanji.gfv.gui.dialog.GfvToolManagerDialog.show(app, this);
+    }
+
+    /**
+     * 打开自定义工具栏对话框.
+     */
+    public void showToolbarConfigDialog() {
+        com.bingbaihanji.gfv.gui.dialog.GfvToolbarConfigDialog.show(app, this);
+    }
+
     @Override
     public void showPSTricksExport() {
         if (!Platform.isFxApplicationThread()) {

@@ -81,8 +81,8 @@ mvn -o -DskipTests package
 java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar --smokeTest=gfv-desktop/target/smoke/circles.ggb
 ```
 
-冒烟覆盖：2D 绘制/命令/撤销重做、所有面板与对话框、扩展视图（表格/CAS 单元格依赖与 twin geo/构图协议断点与 HTML 导出/概率计算器表格、统计检验与 XML 保留/数据分析/虚拟键盘完整布局）、脚本、导出（PNG 与矢量 SVG/PDF 内容校验、动态练习网页导出）、3D 渲染/拾取/往返、3D 设置页签与投影/颜色切换、3D STL 导出、网页 3D 导出兼容、关于对话框、打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
+冒烟覆盖：2D 绘制/命令/撤销重做、所有面板与对话框、扩展视图（表格/CAS 单元格依赖与 twin geo/构图协议断点与 HTML 导出/概率计算器表格、统计检验与 XML 保留/数据分析/虚拟键盘完整布局）、Tools 对话框与工具栏定义模型、样式栏点捕捉模式、脚本、导出（PNG 与矢量 SVG/PDF 内容校验、动态练习网页导出）、3D 渲染/拾取/往返、3D 设置页签与投影/颜色/裁剪盒/视角角度切换、3D 风格栏、3D STL 与 COLLADA 导出、网页 3D 导出兼容、关于对话框、打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
 
 ## 7. 已知简化项
 
-M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；LaTeX 公式矢量轮廓导出、第二 2D 视图/平面视图、3D 高级对象与线宽线型等作为高成本项暂缓；3D 完整风格栏与设定、Tools 对话框等可迁移桌面能力将在 M9 继续补齐，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7b-m10-full-completion.md`。
+M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；M9 已补齐 Tools 对话框、3D 风格栏与裁剪盒/视角预设/旋转动画设置、COLLADA 导出与样式栏点捕捉/文本/表格格式选项；LaTeX 公式矢量轮廓导出、第二 2D 视图/平面视图、3D 高级对象与线宽线型及少量样式栏高级菜单作为高成本项暂缓，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7b-m10-full-completion.md`。

@@ -422,3 +422,13 @@
 - [x] retex 线程/导出加固：`fa1274c`（`FxPlatform`/`ImageFx`/`FontLoaderFx`/`DrawEquationFx`/`LatexRenderer`/`GfvExportService` 安全降级、缓存与并发加固；新增 10 + 5 个测试）。
 - [x] FB-08 JavaFX MathField：`8c916cb`（`GfvMathField`/`GfvMathFieldAdapters`，接入 `GfvAlgebraView` 行内编辑、`GfvSpreadsheetView` 单元格编辑与虚拟键盘插入，6 个测试；主代理完成 `GfvKeyDispatcher` 焦点快捷键适配、冒烟 `GFV_SMOKE_MATHFIELD` 与 i18n 架构说明更新）。
 - 验证：全量测试 160 项通过；标准 smoke `GFV_SMOKE_OK`（`GFV_SMOKE_MATHFIELD ok=true text=x^(2)+1`）；生产模块 `geo-*/src/main/java` 与 `gfv-desktop/src/main/java` 无 `java.awt`/`javax.swing`/`javax.imageio` 导入；`geo-canvas-desktop`/`geo-renderer-desktop` 已从仓库删除。
+
+### 大块 3 完成记录（M9 可迁移桌面能力）
+
+- [x] Task 3.1 Tools 对话框：`cf5e49b`（`GfvToolCreationDialog`、`GfvToolManagerDialog`、`GfvToolbarConfigDialog`、`GfvToolbarConfigModel`，10 个测试；主代理启用 Tools 菜单三项并接入 `GfvGuiManager`）。
+- [x] Task 3.2 3D 风格栏与设置：`5201c21`（`GfvEuclidian3DStyleBar`、相机姿态轻量更新、裁剪盒属性与 3D 设置扩展，8 个测试；主代理补齐 14 个 `view3d.*` i18n key 与冒烟）。
+- [x] Task 3.3 COLLADA 导出：`c71120c`（`GfvColladaExporter`，5 个测试；主代理启用 `Download.ColladaDae` 菜单、`show3DColladaExport` 保存流程与烟测）。
+- [x] Task 3.4 样式栏高级选项：`acff285`（点捕捉模式、角度间隔、GeoText 水平对齐、表格文字格式，5 个测试；无新增 i18n）。
+- [x] 主代理接线：Tools/COLLADA 菜单与 `GfvGuiManager` 方法、`gfv*.properties` 新增 Tools/3D 风格栏文案、冒烟新增 `GFV_SMOKE_TOOLS_DIALOGS`/`GFV_SMOKE_STYLEBAR`/`GFV_SMOKE_COLLADA` 及 3D 裁剪盒/视角角度校验、修正 3D 风格栏注释标点。
+- 验证：全量测试 188 项通过；标准 smoke 全部标志 `true` 并输出 `GFV_SMOKE_OK`；生产模块仍无 AWT/Swing/ImageIO 导入。
+- 暂缓保留：LaTeX 公式矢量轮廓导出、第二 2D 视图、3D 平面视图、3D 高级对象与线宽线型、样式栏垂直对齐/文字背景色等（已登记 `swing-a2d-fallback.md`）。

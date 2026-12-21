@@ -251,6 +251,9 @@ public final class GfvSmokeRunner {
             boolean worksheetOk = false;
             boolean probXmlOk = false;
             boolean mathFieldOk = false;
+            boolean toolsOk = false;
+            boolean stylebarOk = false;
+            boolean colladaOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -276,6 +279,41 @@ public final class GfvSmokeRunner {
                         && mathField.getIcon().getIconHeight() > 0;
                 System.out.println("GFV_SMOKE_MATHFIELD ok=" + mathFieldOk
                         + " text=" + mathFieldText);
+                // Tools 菜单对话框构造与自定义工具栏模型
+                try {
+                    boolean defValid = com.bingbaihanji.gfv.gui.dialog.GfvToolbarConfigModel
+                            .isValidDefinition(gui.getToolbarDefinition(), app);
+                    com.bingbaihanji.gfv.gui.dialog.GfvToolCreationDialog tcd =
+                            new com.bingbaihanji.gfv.gui.dialog.GfvToolCreationDialog(app, gui);
+                    com.bingbaihanji.gfv.gui.dialog.GfvToolManagerDialog tmd =
+                            new com.bingbaihanji.gfv.gui.dialog.GfvToolManagerDialog(app, gui);
+                    com.bingbaihanji.gfv.gui.dialog.GfvToolbarConfigDialog tbcd =
+                            new com.bingbaihanji.gfv.gui.dialog.GfvToolbarConfigDialog(app, gui);
+                    toolsOk = defValid && tcd.getStage() != null && tmd.getStage() != null
+                            && tbcd.getStage() != null && tcd.getStage().isShowing()
+                            && tmd.getStage().isShowing() && tbcd.getStage().isShowing();
+                    gui.getGfvDialogManager().closeAll();
+                    System.out.println("GFV_SMOKE_TOOLS_DIALOGS ok=" + toolsOk);
+                } catch (Throwable toolsEx) {
+                    gui.getGfvDialogManager().closeAll();
+                    toolsEx.printStackTrace();
+                }
+                // 2D 样式栏点捕捉模式切换
+                try {
+                    int captureBefore = app.getSettings().getEuclidian(1).getPointCapturingMode();
+                    app.getEuclidianView1().setPointCapturing(
+                            com.bingbaihanji.geo.common.plugin.EuclidianStyleConstants
+                                    .POINT_CAPTURING_ON);
+                    boolean captureSet = app.getSettings().getEuclidian(1)
+                            .getPointCapturingMode()
+                            == com.bingbaihanji.geo.common.plugin.EuclidianStyleConstants
+                                    .POINT_CAPTURING_ON;
+                    app.getEuclidianView1().setPointCapturing(captureBefore);
+                    stylebarOk = captureSet && gui.getStyleBar() != null;
+                    System.out.println("GFV_SMOKE_STYLEBAR ok=" + stylebarOk);
+                } catch (Throwable styleEx) {
+                    styleEx.printStackTrace();
+                }
 
                 // 多语言切换与偏好设置往返
                 app.setLanguage("zh-CN");
@@ -871,9 +909,22 @@ public final class GfvSmokeRunner {
                             s3d.setHasColoredAxes(!coloredBefore);
                             boolean axesColorApplied = s3d.getHasColoredAxes() != coloredBefore;
                             s3d.setHasColoredAxes(coloredBefore);
+                            boolean clippingBefore = s3d.showClippingCube();
+                            s3d.setShowClippingCube(!clippingBefore);
+                            boolean clippingApplied = s3d.showClippingCube() != clippingBefore;
+                            s3d.setShowClippingCube(clippingBefore);
+                            boolean angleApplied = false;
+                            if (exportVp != null) {
+                                double aBefore = exportVp.getPoseAngleA();
+                                double bBefore = exportVp.getPoseAngleB();
+                                exportVp.setViewRotationAngles(30.0, 20.0);
+                                angleApplied = Math.abs(exportVp.getPoseAngleA() - 30.0) < 1e-6
+                                        && Math.abs(exportVp.getPoseAngleB() - 20.0) < 1e-6;
+                                exportVp.setViewRotationAngles(aBefore, bBefore);
+                            }
                             settings3dOk = settings3dOk && gridApplied && perspectiveApplied
                                     && orthographicApplied && backgroundApplied
-                                    && axesColorApplied
+                                    && axesColorApplied && clippingApplied && angleApplied
                                     && exportView.getSnapshotObjectCount() >= 4;
                         } else {
                             settings3dOk = false;
@@ -890,6 +941,23 @@ public final class GfvSmokeRunner {
                             stlOk = stlExported && stlText.startsWith("solid geogebra")
                                     && stlText.contains("facet normal")
                                     && stlText.endsWith("endsolid geogebra\n");
+                        } catch (Throwable t) {
+                            t.printStackTrace();
+                        }
+                        // 3D COLLADA 导出
+                        try {
+                            File daeFile = new File(input.getAbsolutePath() + ".3d.dae");
+                            boolean daeExported = com.bingbaihanji.gfv.export.GfvColladaExporter
+                                    .export(exportView.getCurrentSnapshot(), daeFile, 1.0);
+                            String daeText = Files.exists(daeFile.toPath())
+                                    ? Files.readString(daeFile.toPath(),
+                                            java.nio.charset.StandardCharsets.UTF_8)
+                                    : "";
+                            colladaOk = daeExported && daeText.contains("<COLLADA")
+                                    && daeText.contains("<library_geometries")
+                                    && daeText.contains("</COLLADA>");
+                            System.out.println("GFV_SMOKE_COLLADA ok=" + colladaOk
+                                    + " bytes=" + daeFile.length());
                         } catch (Throwable t) {
                             t.printStackTrace();
                         }
@@ -1018,7 +1086,8 @@ public final class GfvSmokeRunner {
                     + " newWindow=" + newWindowOk + " settings3d=" + settings3dOk
                     + " stl=" + stlOk + " tex=" + texOk
                     + " worksheet=" + worksheetOk + " probXml=" + probXmlOk
-                    + " mathField=" + mathFieldOk
+                    + " mathField=" + mathFieldOk + " tools=" + toolsOk
+                    + " stylebar=" + stylebarOk + " collada=" + colladaOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
@@ -1028,7 +1097,7 @@ public final class GfvSmokeRunner {
                     && export2dCompatOk && export3dCompatOk && exportTextOk
                     && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
                     && newWindowOk && settings3dOk && stlOk && texOk && worksheetOk && probXmlOk
-                    && mathFieldOk;
+                    && mathFieldOk && toolsOk && stylebarOk && colladaOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

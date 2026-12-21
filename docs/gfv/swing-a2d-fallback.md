@@ -126,3 +126,12 @@
 - LaTeX 公式在 SVG/PDF 中的矢量轮廓/数学字体输出：当前经 JavaFX retex 渲染为透明图像内嵌，无 AWT 依赖且清晰可缩放；完整字形路径桥接暂缓。
 - 第二 2D 视图（`VIEW_EUCLIDIAN2`）与 3D 平面视图（`EuclidianViewForPlane`）：需重构单 2D 视图架构及 web Classic 3D 兼容映射，成本高。
 - 3D 高级对象（隐式曲线/曲面、角度对象、三角网格曲面样式）与 3D 线宽/线型/虚线：受 ZONEM `RenderItem`/`RenderMeshData` 渲染契约限制，需扩展渲染管线。
+
+## M9 状态
+
+- Tools 菜单：新增 `GfvToolCreationDialog`（复用公共 `ToolCreationDialogModel`，输入/输出对象列表编辑、名称/命令/帮助/图标与 Macro 创建覆盖确认）、`GfvToolManagerDialog`（`ToolManagerDialogModel` 列出/多选删除 Macro 并刷新工具栏）、`GfvToolbarConfigDialog` 与 `GfvToolbarConfigModel`（工具栏定义校验/规范化/默认重置/应用）；Tools 菜单三项已启用并接入 `GfvGuiManager`。
+- 3D 风格栏与设置：新增 `GfvEuclidian3DStyleBar`（xOy 平面/裁剪盒/坐标轴/网格开关、视角方向预设菜单、旋转动画开关、正交/透视切换），`Gfv3DViewport` 支持相机姿态角度轻量设置而不重建场景，`GfvEuclidian3DView` 接入风格栏与旋转动画生命周期；`GfvPropertiesFactory` 新增裁剪盒显示/启用属性（`GfvShowClippingProperty`/`GfvUseClippingProperty`）。
+- 3D COLLADA 导出：新增 `GfvColladaExporter`（纯 Java 输出 COLLADA 1.5 `.dae`，支持三角网格/线段/点、法线、材质与透明度、坐标还原与缩放、XML 转义），File > Export 启用 `Download.ColladaDae` 并接入 `.dae` 保存流程。
+- 2D 样式栏高级选项：`GfvEuclidianStyleBar` 新增点捕捉模式菜单（自动/吸附网格/固定网格/关闭）、角度间隔菜单、GeoText 水平对齐菜单与表格文字格式控件（左右中、括号样式、竖线/横线），同步选区可见性与 `setLabels()`；未引入 Swing/AWT。
+- 测试与冒烟：新增 `GfvToolDialogTest`/`GfvToolbarConfigModelTest`（10）、`Gfv3DStyleSettingsTest`（8）、`GfvColladaExporterTest`（5）、`GfvStyleBarAdvancedTest`（5）；全量测试 188 项通过；标准 smoke 新增 `GFV_SMOKE_TOOLS_DIALOGS ok=true`、`GFV_SMOKE_STYLEBAR ok=true`、`GFV_SMOKE_COLLADA ok=true` 并输出 `GFV_SMOKE_OK`。
+- 简化项：样式栏文本垂直对齐与文字背景色菜单未加入；3D 风格栏未覆盖 desktop 的全部旋转/裁剪按钮细节；第二 2D 视图、3D 平面视图、3D 高级对象与线宽线型、LaTeX 公式矢量轮廓化仍按暂缓项清单保留。

@@ -21,7 +21,7 @@ import javafx.scene.layout.HBox;
 /**
  * GFV 3D 绘图区风格栏 (对照 GeoGebra desktop 的 EuclidianStyleBar3D).
  * <p>
- * 提供 xOy 平面/裁剪盒显隐、视角方向预设、旋转动画开关、正交/透视投影切换与
+ * 提供 xOy 平面/裁剪盒显隐, 视角方向预设, 旋转动画开关, 正交/透视投影切换与
  * 坐标轴/网格开关; 控件仅发出动作请求, 实际状态由 3D 视图和设置对象回写同步.
  */
 public final class GfvEuclidian3DStyleBar extends HBox {
