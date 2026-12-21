@@ -6,16 +6,14 @@ import java.util.Map;
 import com.bingbaihanji.geo.common.awt.AwtFactory;
 import com.bingbaihanji.geo.common.awt.GColor;
 import com.bingbaihanji.geo.common.awt.GFont;
+import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.util.debug.Log;
-import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.DrawEquationFx;
-import com.himamis.retex.renderer.javafx.FactoryProviderJavaFx;
 import com.himamis.retex.renderer.javafx.FxPlatform;
 import com.himamis.retex.renderer.javafx.IconHelperFx;
 import com.himamis.retex.renderer.javafx.graphics.ImageFx;
 import com.himamis.retex.renderer.share.TeXIcon;
-import com.himamis.retex.renderer.share.platform.FactoryProvider;
 
 import javafx.scene.Node;
 import javafx.scene.control.Label;
@@ -53,20 +51,27 @@ public final class LatexRenderer {
      * @param color    颜色
      * @param bold     是否加粗
      * @param italic   是否斜体
-     * @return ImageView 或纯文本 Label
+     * @return ImageView 或纯文本 Label, 无法创建节点时返回 null
      */
     public static Node render(GfvApp app, String latex, int fontSize, GColor color,
             boolean bold, boolean italic) {
         if (latex == null || latex.isEmpty()) {
-            return new Label("");
+            return fallback("", fontSize);
         }
         Image fxImage = renderImage(app, latex, fontSize, color, bold, italic);
         if (fxImage == null) {
             return fallback(latex, fontSize);
         }
-        ImageView view = new ImageView(fxImage);
-        view.setSmooth(true);
-        return view;
+        Node view = FxPlatform.callOnFx(() -> {
+            ImageView imageView = new ImageView(fxImage);
+            imageView.setSmooth(true);
+            return (Node) imageView;
+        }, null);
+        if (view != null) {
+            return view;
+        }
+        Log.debug("JavaFX 线程不可用, 无法创建公式图像节点, 降级为纯文本 Label");
+        return fallback(latex, fontSize);
     }
 
     /**
@@ -82,25 +87,25 @@ public final class LatexRenderer {
      */
     public static Image renderImage(GfvApp app, String latex, int fontSize, GColor color,
             boolean bold, boolean italic) {
-        if (latex == null || latex.isEmpty() || color == null) {
+        if (latex == null || latex.isEmpty() || color == null || app == null) {
             return null;
         }
-        String key = latex + "|" + fontSize + "|" + color.getARGB() + "|" + bold + "|" + italic;
-        synchronized (CACHE) {
-            Image cached = CACHE.get(key);
-            if (cached != null) {
-                return cached;
-            }
-        }
         try {
-            if (FactoryProvider.getInstance() == null) {
-                FactoryProvider.setInstance(new FactoryProviderJavaFx());
-            }
-            AwtFactory.setPrototypeIfNull(new FxAwtFactory());
-            if (app == null || !(app.getDrawEquation() instanceof DrawEquationFx)) {
+            DrawEquation equation = app.getDrawEquation();
+            if (!(equation instanceof DrawEquationFx)) {
                 return null;
             }
-            DrawEquationFx drawEquation = (DrawEquationFx) app.getDrawEquation();
+            DrawEquationFx drawEquation = (DrawEquationFx) equation;
+            drawEquation.checkFirstCall();
+            double pixelRatio = drawEquation.getPixelRatio();
+            String key = latex + "|" + fontSize + "|" + color.getARGB() + "|" + bold + "|" + italic
+                    + "|" + pixelRatio;
+            synchronized (CACHE) {
+                Image cached = CACHE.get(key);
+                if (cached != null) {
+                    return cached;
+                }
+            }
             int fontStyle = GFont.PLAIN;
             if (bold) {
                 fontStyle |= GFont.BOLD;
@@ -126,16 +131,34 @@ public final class LatexRenderer {
             }
             return fxImage;
         } catch (Throwable t) {
-            Log.debug(t);
+            logDebugError(t);
             return null;
         }
     }
 
     private static Node fallback(String latex, int fontSize) {
+        Node node = FxPlatform.callOnFx(() -> createFallbackLabel(latex, fontSize), null);
+        if (node != null) {
+            return node;
+        }
+        Log.debug("JavaFX 线程不可用, 无法创建降级 Label");
+        return null;
+    }
+
+    private static Node createFallbackLabel(String latex, int fontSize) {
         String plain = toPlainText(latex);
         Label label = new Label(plain);
         label.setStyle("-fx-font-size: " + fontSize + "px;");
         return label;
+    }
+
+    private static void logDebugError(Throwable error) {
+        // 避免把 RuntimeException 原样交给可能将其视为断言失败的日志实现
+        if (error instanceof RuntimeException) {
+            Log.debug("公式渲染异常: " + error);
+        } else {
+            Log.debug(error);
+        }
     }
 
     /**

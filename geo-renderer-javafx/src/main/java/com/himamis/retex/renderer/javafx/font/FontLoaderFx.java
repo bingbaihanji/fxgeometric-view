@@ -25,7 +25,7 @@ public class FontLoaderFx implements FontLoader {
     private final ConcurrentMap<String, FontFx> cache = new ConcurrentHashMap<>();
 
     @Override
-    public Font loadFont(String name) throws ResourceParseException {
+    public synchronized Font loadFont(String name) throws ResourceParseException {
         String key = name == null ? "" : name;
         FontFx cached = cache.get(key);
         if (cached != null) {
@@ -58,7 +58,7 @@ public class FontLoaderFx implements FontLoader {
         } catch (IOException error) {
             LOGGER.log(Level.FINE, "读取内置 retex 字体失败, 将使用系统字体降级: " + name, error);
             return null;
-        } catch (RuntimeException error) {
+        } catch (RuntimeException | LinkageError error) {
             LOGGER.log(Level.FINE, "加载内置 retex 字体失败, 将使用系统字体降级: " + name, error);
             return null;
         }

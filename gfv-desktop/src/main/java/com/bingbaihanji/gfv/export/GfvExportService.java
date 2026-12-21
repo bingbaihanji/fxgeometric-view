@@ -10,6 +10,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 import com.bingbaihanji.geo.common.main.App.ExportType;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 
@@ -28,6 +29,9 @@ import javafx.scene.transform.Transform;
  */
 public final class GfvExportService {
 
+    // JavaFX 线程同步等待上限, 避免工具包不可用或线程繁忙时无限阻塞导出
+    private static final long FX_TIMEOUT_MILLIS = 5000L;
+
     // 工具类禁止实例化
     private GfvExportService() {
     }
@@ -37,35 +41,51 @@ public final class GfvExportService {
      *
      * @param view 2D 绘图区
      * @param scale 缩放倍率
-     * @return 快照图像, 失败返回 null
+     * @return 快照图像, 失败或超时返回 null
      */
     public static WritableImage snapshot(EuclidianViewFx view, double scale) {
         if (view == null) {
             return null;
         }
         double s = scale <= 0 ? 1.0 : scale;
-        if (Platform.isFxApplicationThread()) {
-            return snapshotImpl(view, s);
+        if (isFxThread()) {
+            try {
+                return snapshotImpl(view, s);
+            } catch (Throwable error) {
+                logDebugError(error);
+                return null;
+            }
         }
         WritableImage[] out = new WritableImage[1];
         Throwable[] error = new Throwable[1];
         CountDownLatch latch = new CountDownLatch(1);
-        Platform.runLater(() -> {
-            try {
-                out[0] = snapshotImpl(view, s);
-            } catch (Throwable t) {
-                error[0] = t;
-            } finally {
-                latch.countDown();
-            }
-        });
         try {
-            latch.await(5, TimeUnit.SECONDS);
+            Platform.runLater(() -> {
+                try {
+                    out[0] = snapshotImpl(view, s);
+                } catch (Throwable t) {
+                    error[0] = t;
+                } finally {
+                    latch.countDown();
+                }
+            });
+        } catch (Throwable unavailable) {
+            logDebugError(unavailable);
+            return null;
+        }
+        try {
+            if (!latch.await(FX_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                Log.debug("等待 JavaFX 线程生成快照超时: " + FX_TIMEOUT_MILLIS + " ms");
+                return null;
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            logDebugError(e);
+            return null;
         }
         if (error[0] != null) {
-            throw new RuntimeException(error[0]);
+            logDebugError(error[0]);
+            return null;
         }
         return out[0];
     }
@@ -246,7 +266,7 @@ public final class GfvExportService {
      * @return 任务结果
      */
     private static <T> T callOnFxThread(FxTask<T> task) {
-        if (Platform.isFxApplicationThread()) {
+        if (isFxThread()) {
             try {
                 return task.run();
             } catch (RuntimeException e) {
@@ -258,22 +278,29 @@ public final class GfvExportService {
         Object[] result = new Object[1];
         Throwable[] error = new Throwable[1];
         CountDownLatch latch = new CountDownLatch(1);
-        Platform.runLater(() -> {
-            try {
-                result[0] = task.run();
-            } catch (Throwable t) {
-                error[0] = t;
-            } finally {
-                latch.countDown();
-            }
-        });
         try {
-            if (!latch.await(15, TimeUnit.SECONDS)) {
-                throw new IllegalStateException("Timed out waiting for JavaFX thread");
+            Platform.runLater(() -> {
+                try {
+                    result[0] = task.run();
+                } catch (Throwable t) {
+                    error[0] = t;
+                } finally {
+                    latch.countDown();
+                }
+            });
+        } catch (Throwable unavailable) {
+            logDebugError(unavailable);
+            return null;
+        }
+        try {
+            if (!latch.await(FX_TIMEOUT_MILLIS, TimeUnit.MILLISECONDS)) {
+                Log.debug("等待 JavaFX 线程导出任务超时: " + FX_TIMEOUT_MILLIS + " ms");
+                return null;
             }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            throw new IllegalStateException("Interrupted waiting for JavaFX thread", e);
+            logDebugError(e);
+            return null;
         }
         if (error[0] != null) {
             if (error[0] instanceof RuntimeException) {
@@ -284,6 +311,36 @@ public final class GfvExportService {
         @SuppressWarnings("unchecked")
         T value = (T) result[0];
         return value;
+    }
+
+    /**
+     * 判断当前线程是否为 JavaFX 应用线程, 工具包不可用时安全返回 false.
+     *
+     * @return 是 FX 线程返回 true
+     */
+    private static boolean isFxThread() {
+        try {
+            return Platform.isFxApplicationThread();
+        } catch (Throwable error) {
+            logDebugError(error);
+            return false;
+        }
+    }
+
+    /**
+     * 安全输出调试异常, 避免 RuntimeException 触发断言型日志实现.
+     *
+     * @param error 异常
+     */
+    private static void logDebugError(Throwable error) {
+        if (error == null) {
+            return;
+        }
+        if (error instanceof RuntimeException) {
+            Log.debug("导出异常: " + error);
+        } else {
+            Log.debug(error);
+        }
     }
 
     /**

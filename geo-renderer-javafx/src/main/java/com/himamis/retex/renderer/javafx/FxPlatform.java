@@ -2,6 +2,7 @@ package com.himamis.retex.renderer.javafx;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import java.util.logging.Level;
@@ -89,10 +90,16 @@ public final class FxPlatform {
             }
         }
         CountDownLatch latch = new CountDownLatch(1);
+        AtomicBoolean cancelled = new AtomicBoolean(false);
         AtomicReference<T> result = new AtomicReference<>(fallback);
         AtomicReference<Throwable> failure = new AtomicReference<>();
         try {
             Platform.runLater(() -> {
+                // 调用方已超时或中断时不再执行排队任务, 避免产生延迟副作用
+                if (cancelled.get()) {
+                    latch.countDown();
+                    return;
+                }
                 try {
                     result.set(task.get());
                 } catch (Throwable error) {
@@ -102,15 +109,18 @@ public final class FxPlatform {
                 }
             });
         } catch (Throwable error) {
+            cancelled.set(true);
             LOGGER.log(Level.FINE, "JavaFX 工具包未启动, 跳过 FX 线程调度", error);
             return fallback;
         }
         try {
             if (!latch.await(timeoutMillis, TimeUnit.MILLISECONDS)) {
+                cancelled.set(true);
                 LOGGER.warning("等待 JavaFX 线程任务超时: " + timeoutMillis + " ms");
                 return fallback;
             }
         } catch (InterruptedException error) {
+            cancelled.set(true);
             Thread.currentThread().interrupt();
             LOGGER.log(Level.FINE, "等待 JavaFX 线程任务时被中断", error);
             return fallback;
