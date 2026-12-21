@@ -12,6 +12,7 @@ import com.bingbaihanji.geo.common.io.layout.Perspective;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.App.InputPosition;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Orientation;
@@ -88,7 +89,7 @@ public class GfvLayout extends Layout {
         extraViewsPane.setPrefWidth(380);
         statusLabel.getStyleClass().add("gfv-status");
         statusLabel.setPadding(new Insets(2, 8, 2, 8));
-        statusLabel.setText("Ready");
+        statusLabel.setText(I18nUtil.getString("status.ready"));
 
         root.setTop(topBox);
         root.setCenter(centerSplit);
@@ -181,18 +182,18 @@ public class GfvLayout extends Layout {
      * 在扩展视图区域显示/更新一个视图页签（Spreadsheet/CAS/Construction Protocol/...）。
      */
     public void showExtraView(int viewId, String title, Node content) {
+        String tabTitle = title == null ? "" : title;
         Tab tab = extraViewTabs.get(viewId);
         if (tab == null) {
-            tab = new Tab();
+            tab = new Tab(tabTitle, content);
             tab.setClosable(false);
             tab.setUserData(viewId);
-            tab.setContent(content);
             extraViewTabs.put(viewId, tab);
             extraViewsPane.getTabs().add(tab);
         } else {
             tab.setContent(content);
+            tab.setText(tabTitle);
         }
-        tab.setText(title == null ? "" : title);
         extraViewsPane.getSelectionModel().select(tab);
         updateVisibility();
     }
@@ -219,6 +220,15 @@ public class GfvLayout extends Layout {
         if (tab != null) {
             tab.setText(title == null ? "" : title);
         }
+    }
+
+    /**
+     * @param viewId 视图编号
+     * @return 扩展视图页签标题, 未显示时返回 null
+     */
+    public String getExtraViewTitle(int viewId) {
+        Tab tab = extraViewTabs.get(viewId);
+        return tab == null ? null : tab.getText();
     }
 
     public void setHelpPanelVisible(boolean visible) {

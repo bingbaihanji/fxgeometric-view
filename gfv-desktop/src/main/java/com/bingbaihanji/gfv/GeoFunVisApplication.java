@@ -75,6 +75,8 @@ public class GeoFunVisApplication extends Application {
             boolean loaded = app.loadFile(input);
             GfvGuiManager gui = app.getGfvGuiManager();
             gui.updateGUIafterLoadFile(loaded, false);
+            boolean defaultZh = "文件".equals(app.getLocalization().getMenu("File"))
+                    && "就绪".equals(com.bingbaihanji.gfv.i18n.I18nUtil.getString("status.ready"));
 
             int objectCount = app.getKernel().getConstruction().getGeoSetLabelOrder() == null
                     ? 0
@@ -239,6 +241,8 @@ public class GeoFunVisApplication extends Application {
             boolean keyboardOk = false;
             boolean scriptOk = false;
             boolean exportOk = false;
+            boolean drawOk = false;
+            boolean viewLangOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -262,8 +266,9 @@ public class GeoFunVisApplication extends Application {
                 boolean prefsFilesExist = java.nio.file.Files.exists(GfvPreferences.getPreferencesXmlFile())
                         && java.nio.file.Files.exists(GfvPreferences.getPropertiesFile());
                 app.setLanguage("en");
-                boolean backEn = "File".equals(app.getLocalization().getMenu("File"));
-                languageOk = langToZh && backEn;
+                boolean backEn = "File".equals(app.getLocalization().getMenu("File"))
+                        && "Ready".equals(com.bingbaihanji.gfv.i18n.I18nUtil.getString("status.ready"));
+                languageOk = defaultZh && langToZh && backEn;
                 boolean prefsLoaded = GfvPreferences.load(app);
                 boolean langRestored = app.getLocalization().getLanguageTag().startsWith("zh");
                 prefsOk = prefsSaved && prefsFilesExist && prefsLoaded && langRestored;
@@ -425,6 +430,57 @@ public class GeoFunVisApplication extends Application {
                         && expPng.length() > 0 && expSvg.length() > 0 && expPdf.length() > 0;
                 System.out.println("GFV_SMOKE_EXPORT png=" + expPng.length() + " svg="
                         + expSvg.length() + " pdf=" + expPdf.length());
+
+                // 9) 鼠标绘制事件回归: 拖拽创建模式在按下时提前 release 事件, 不应再触发 NPE
+                try {
+                    ev.paintNow();
+                    app.getSelectionManager().clearSelectedGeos(false);
+                    app.setMode(com.bingbaihanji.geo.common.euclidian.EuclidianConstants.MODE_SEGMENT,
+                            com.bingbaihanji.geo.common.kernel.ModeSetter.TOOLBAR);
+                    int px = (int) Math.max(20, ev.getCanvas().getWidth() / 2);
+                    int py = (int) Math.max(20, ev.getCanvas().getHeight() / 2);
+                    javafx.scene.input.MouseEvent press = new javafx.scene.input.MouseEvent(
+                            javafx.scene.input.MouseEvent.MOUSE_PRESSED, px, py, px, py,
+                            javafx.scene.input.MouseButton.PRIMARY, 1,
+                            false, false, false, false, true, false, false, false, false, true, null);
+                    javafx.scene.input.MouseEvent release = new javafx.scene.input.MouseEvent(
+                            javafx.scene.input.MouseEvent.MOUSE_RELEASED, px, py, px, py,
+                            javafx.scene.input.MouseButton.PRIMARY, 1,
+                            false, false, false, false, false, false, false, false, false, true, null);
+                    com.bingbaihanji.gfv.euclidian.EuclidianControllerFx ec =
+                            (com.bingbaihanji.gfv.euclidian.EuclidianControllerFx) ev
+                                    .getEuclidianController();
+                    ec.mousePressed(press);
+                    ec.mouseReleased(release);
+                    drawOk = true;
+                } catch (Throwable t) {
+                    com.bingbaihanji.geo.common.util.debug.Log.debug(t);
+                    drawOk = false;
+                } finally {
+                    app.setMoveMode();
+                }
+
+                // 10) 扩展视图打开状态下切换语言, 校验页签标题刷新与文案更新不抛异常
+                gui.setShowView(true, GfvApp.VIEW_SPREADSHEET);
+                gui.setShowView(true, GfvApp.VIEW_CONSTRUCTION_PROTOCOL);
+                gui.setShowView(true, GfvApp.VIEW_CAS);
+                gui.setShowView(true, GfvApp.VIEW_PROBABILITY_CALCULATOR);
+                gui.setShowView(true, GfvApp.VIEW_DATA_ANALYSIS);
+                app.setLanguage("zh-CN");
+                frame.getRoot().applyCss();
+                frame.getRoot().layout();
+                viewLangOk = "数据区".equals(gui.getGfvLayout().getExtraViewTitle(GfvApp.VIEW_SPREADSHEET))
+                        && "作图过程".equals(gui.getGfvLayout()
+                                .getExtraViewTitle(GfvApp.VIEW_CONSTRUCTION_PROTOCOL))
+                        && "CAS 计算器".equals(gui.getGfvLayout().getExtraViewTitle(GfvApp.VIEW_CAS))
+                        && "概率计算器".equals(gui.getGfvLayout()
+                                .getExtraViewTitle(GfvApp.VIEW_PROBABILITY_CALCULATOR))
+                        && "数据分析".equals(gui.getGfvLayout().getExtraViewTitle(GfvApp.VIEW_DATA_ANALYSIS))
+                        && "就绪".equals(gui.getGfvLayout().getStatusLabel().getText());
+                File i18nPng = new File(input.getAbsolutePath() + ".i18n-window.png");
+                saveSceneSnapshot(frame.getScene(), i18nPng);
+                System.out.println("GFV_SMOKE_I18N_PNG " + i18nPng.getAbsolutePath());
+                app.setLanguage("en");
             } catch (Throwable t) {
                 t.printStackTrace();
             }
@@ -438,13 +494,14 @@ public class GeoFunVisApplication extends Application {
                     + " prefs=" + prefsOk
                     + " sheet=" + sheetOk + " consprot=" + consprotOk + " cas=" + casOk
                     + " prob=" + probOk + " stats=" + statsOk + " script=" + scriptOk
-                    + " keyboard=" + keyboardOk + " export=" + exportOk
-                    + " slider=" + sliderOk + " help=" + helpOk
+                    + " keyboard=" + keyboardOk + " export=" + exportOk + " draw=" + drawOk
+                    + " viewLang=" + viewLangOk + " slider=" + sliderOk + " help=" + helpOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
                     && languageOk && prefsOk && sheetOk && consprotOk && casOk && probOk
-                    && statsOk && scriptOk && keyboardOk && exportOk && sliderOk && helpOk;
+                    && statsOk && scriptOk && keyboardOk && exportOk && drawOk && viewLangOk
+                    && sliderOk && helpOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

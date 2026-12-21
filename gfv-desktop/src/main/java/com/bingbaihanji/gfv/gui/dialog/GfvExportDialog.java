@@ -8,6 +8,7 @@ import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.export.GfvExportService;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -35,7 +36,8 @@ public final class GfvExportDialog {
         scaleBox.getSelectionModel().selectFirst();
         Label error = GfvInputDialogs.createErrorLabel();
 
-        HBox formatRow = new HBox(8, new Label("Format:"), formatBox, new Label("Scale:"), scaleBox);
+        HBox formatRow = new HBox(8, new Label(I18nUtil.getString("export.format")), formatBox,
+                new Label(I18nUtil.getString("export.scale")), scaleBox);
         formatRow.setAlignment(Pos.CENTER_LEFT);
         Button cancel = new Button(loc.getMenu("Cancel"));
         cancel.setCancelButton(true);
@@ -73,7 +75,8 @@ public final class GfvExportDialog {
                     }
                     stage.close();
                 } else {
-                    GfvInputDialogs.setErrorLabel(error, "Export failed: " + file.getAbsolutePath());
+                    GfvInputDialogs.setErrorLabel(error,
+                            I18nUtil.getString("error.exportFailed", file.getAbsolutePath()));
                 }
             } catch (IOException | RuntimeException ex) {
                 GfvInputDialogs.setErrorLabel(error, ex.getMessage() == null

@@ -76,6 +76,7 @@ public class GfvInputHelpPanel extends VBox {
 
     public void updateLabels() {
         titleLabel.setText(loc.getMenu("InputHelp"));
+        filterField.setPromptText(loc.getMenu("InputLabel"));
         buildTree();
     }
 

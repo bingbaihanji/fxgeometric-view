@@ -4,6 +4,7 @@ import com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolNav
 import com.bingbaihanji.geo.common.kernel.ConstructionStepper;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -57,10 +58,10 @@ public final class GfvConstructionProtocolNavigation extends ConstructionProtoco
 
     @Override
     public void setLabels() {
-        setTooltip(firstButton, "Start");
-        setTooltip(prevButton, "Previous");
-        setTooltip(nextButton, "Next");
-        setTooltip(lastButton, "End");
+        firstButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.first")));
+        prevButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.previous")));
+        nextButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.next")));
+        lastButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.last")));
     }
 
     @Override
@@ -144,11 +145,5 @@ public final class GfvConstructionProtocolNavigation extends ConstructionProtoco
 
     public HBox getNode() {
         return node;
-    }
-
-    private void setTooltip(javafx.scene.control.Control control, String key) {
-        if (gfvApp != null && control != null) {
-            control.setTooltip(new Tooltip(gfvApp.getLocalization().getMenu(key)));
-        }
     }
 }

@@ -42,6 +42,7 @@ import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 import com.bingbaihanji.gfv.io.GFileHandler;
 import com.bingbaihanji.gfv.io.GfvXmlio;
 import com.bingbaihanji.gfv.main.GfvKeyDispatcher;
@@ -60,6 +61,9 @@ import javafx.application.Platform;
  */
 public class GfvApp extends AppCommon implements AppDI {
 
+    /** 默认界面语言: 简体中文. */
+    private static final Locale DEFAULT_LOCALE = Locale.SIMPLIFIED_CHINESE;
+
     private final Map<String, MyImage> externalImages = new HashMap<>();
     private DrawEquationFx drawEquation;
     private ImageManagerFx imageManager;
@@ -74,6 +78,10 @@ public class GfvApp extends AppCommon implements AppDI {
 
     public GfvApp() {
         super(createLocalization(), new FxAwtFactory(), new AppConfigDefault());
+        // 首次启动默认简体中文, 之后由偏好文件中的语言设置覆盖
+        setLocale(DEFAULT_LOCALE);
+        I18nUtil.switchLocale(DEFAULT_LOCALE);
+        syncLocaleState();
         setCASFactory(new GfvCASFactory());
         suiteScope = GlobalScope.registerNewSuiteScope();
         suiteScope.registerApp(this);
@@ -311,10 +319,40 @@ public class GfvApp extends AppCommon implements AppDI {
             return;
         }
         String currentTag = getLocalization().getLanguageTag();
-        if (currentTag != null && currentTag.equalsIgnoreCase(locale.toLanguageTag())) {
+        boolean geoChanged = !(currentTag != null
+                && currentTag.equalsIgnoreCase(locale.toLanguageTag()));
+        boolean i18nChanged = !locale.getLanguage()
+                .equalsIgnoreCase(I18nUtil.getCurrentLocale().getLanguage());
+        if (!geoChanged && !i18nChanged) {
             return;
         }
-        setLocale(locale);
+        // 先同步 GFV 自身文案语言, 再刷新界面文案
+        if (i18nChanged) {
+            I18nUtil.switchLocale(locale);
+        }
+        if (geoChanged) {
+            setLocale(locale);
+            syncLocaleState();
+            if (guiManager != null) {
+                guiManager.onLanguageChanged();
+            }
+            updateMenubar();
+            updateFontsFromSettings();
+            if (guiManager != null) {
+                guiManager.updateToolbar();
+                guiManager.updateStyleBar();
+            }
+            refreshViews();
+            getKernel().notifyRepaint();
+        } else if (guiManager != null) {
+            guiManager.onLanguageChanged();
+        }
+    }
+
+    /**
+     * 语言切换后同步解析器/命令字典/构造文案.
+     */
+    private void syncLocaleState() {
         try {
             getParserFunctions().updateLocale(getLocalization());
             getParserFunctions(true).updateLocale(getLocalization());
@@ -324,18 +362,6 @@ public class GfvApp extends AppCommon implements AppDI {
         resetCommandDict();
         updateCommandDictionary();
         getKernel().updateConstructionLanguage();
-        if (guiManager != null) {
-            guiManager.onLanguageChanged();
-        }
-        updateMenubar();
-        updateFontsFromSettings();
-        if (guiManager != null) {
-            guiManager.updateToolbar();
-            guiManager.updateStyleBar();
-        }
-        refreshViews();
-        getKernel().notifyRepaint();
-        setUnsaved();
     }
 
     @Override

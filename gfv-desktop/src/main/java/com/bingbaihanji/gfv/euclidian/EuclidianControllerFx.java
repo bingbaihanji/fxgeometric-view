@@ -26,13 +26,20 @@ public class EuclidianControllerFx extends EuclidianController {
      */
     public void mousePressed(MouseEvent e) {
         AbstractEvent event = MouseEventFx.wrapEvent(e);
-        closePopups(event.getX(), event.getY(), null);
-        wrapMousePressed(event);
-        if (!app.isRightClick(event)) {
-            prepareModeForFreehand();
+        try {
+            // 拖拽创建模式会在 wrapMousePressed 内部提前 release 事件, 因此先读取右键标记
+            int x = event.getX();
+            int y = event.getY();
+            boolean rightClick = app.isRightClick(event);
+            closePopups(x, y, null);
+            wrapMousePressed(event);
+            if (!rightClick) {
+                prepareModeForFreehand();
+            }
+            moveCounter = 0;
+        } finally {
+            event.release();
         }
-        moveCounter = 0;
-        event.release();
     }
 
     /**

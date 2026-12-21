@@ -16,6 +16,7 @@ import com.bingbaihanji.geo.common.util.CopyPaste;
 import com.bingbaihanji.geo.common.util.Util;
 import com.bingbaihanji.geo.common.util.lang.Language;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Menu;
@@ -31,7 +32,7 @@ import javafx.scene.input.KeyCombination;
 /**
  * GFV 菜单栏（对照 GeoGebra desktop 的 GeoGebraMenuBar 及其 File/Edit/View/Options/Tools/Window/Help 菜单移植）。
  * <p>
- * 文案全部走 {@link Localization#getMenu(String)}；M3/M4 才实现的功能保留菜单项并置灰。
+ * 文案全部走 {@link Localization#getMenu(String)}；GFV 自有提示走 {@link I18nUtil}。
  */
 public class GfvMenuBar extends MenuBar {
 
@@ -111,7 +112,7 @@ public class GfvMenuBar extends MenuBar {
     private Menu buildFileMenu() {
         Menu file = menu("File");
         MenuItem newWindow = item("NewWindow", "Shortcut+N", "menu-file-new", () ->
-                gui.showInfo(loc.getMenu("NewWindow"), "多窗口将在后续阶段提供。"));
+                gui.showInfo(loc.getMenu("NewWindow"), I18nUtil.getString("feature.newWindow")));
         newItem = item("New", null, "menu-file-new", gui::newFile);
         MenuItem open = item("Open", "Shortcut+O", "menu-file-open", gui::openFileDialog);
         Menu recent = menu("Recent");

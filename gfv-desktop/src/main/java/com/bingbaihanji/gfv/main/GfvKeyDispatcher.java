@@ -16,6 +16,7 @@ import com.bingbaihanji.geo.editor.share.util.KeyCodes;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -227,7 +228,7 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
     @Override
     protected void showPrintPreview(App app2) {
         gui.showInfo(app.getLocalization().getMenu("PrintPreview"),
-                "打印预览将在 M4 阶段提供。");
+                I18nUtil.getString("feature.printPreview"));
     }
 
     @Override
@@ -235,7 +236,7 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
         if (newWindowAllowed) {
             newWindowAllowed = false;
             gui.showInfo(app.getLocalization().getMenu("NewWindow"),
-                    "多窗口将在后续阶段提供。");
+                    I18nUtil.getString("feature.newWindow"));
         }
     }
 

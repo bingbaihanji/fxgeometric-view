@@ -22,6 +22,7 @@ import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.GfvFrame;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 import com.bingbaihanji.gfv.gui.algebra.GfvAlgebraView;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuChooseGeo;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuGeoElement;
@@ -679,7 +680,7 @@ public class GfvGuiManager extends GuiManager {
         if (file != null && file.exists()) {
             loadFile(file, false);
         } else if (file != null) {
-            app.showError(app.getLocalization().getPlain("FileNotFound", file.getAbsolutePath()));
+            app.showError(I18nUtil.getString("error.fileNotFound", file.getAbsolutePath()));
         }
     }
 
@@ -737,10 +738,10 @@ public class GfvGuiManager extends GuiManager {
                 frame.updateTitle();
             }
             if (layout != null) {
-                layout.setStatusMessage(app.getLocalization().getMenu("Saved") + ": " + file.getAbsolutePath());
+                layout.setStatusMessage(I18nUtil.getString("status.savedWithPath", file.getAbsolutePath()));
             }
         } else {
-            app.showError("保存失败: " + file.getAbsolutePath());
+            app.showError(I18nUtil.getString("error.saveFailed", file.getAbsolutePath()));
         }
         return ok;
     }
@@ -807,7 +808,7 @@ public class GfvGuiManager extends GuiManager {
         if (layout != null) {
             layout.updateVisibility();
             if (success) {
-                layout.setStatusMessage(app.getLocalization().getMenu("Ready"));
+                layout.setStatusMessage(I18nUtil.getString("status.ready"));
             }
         }
         app.getScriptManager().ggbOnInit();
@@ -850,11 +851,11 @@ public class GfvGuiManager extends GuiManager {
             return dialog;
         } catch (RuntimeException e) {
             Log.debug(e);
-            showError("无法打开属性对话框: " + e.getMessage());
+            showError(I18nUtil.getString("error.openProperties", e.getMessage()));
             return null;
         } catch (LinkageError e) {
             Log.debug(e);
-            showError("无法打开属性对话框: " + e.getMessage());
+            showError(I18nUtil.getString("error.openProperties", e.getMessage()));
             return null;
         }
     }
@@ -873,11 +874,11 @@ public class GfvGuiManager extends GuiManager {
             return dialog;
         } catch (RuntimeException e) {
             Log.debug(e);
-            showError("无法打开设置对话框: " + e.getMessage());
+            showError(I18nUtil.getString("error.openSettings", e.getMessage()));
             return null;
         } catch (LinkageError e) {
             Log.debug(e);
-            showError("无法打开设置对话框: " + e.getMessage());
+            showError(I18nUtil.getString("error.openSettings", e.getMessage()));
             return null;
         }
     }
@@ -914,7 +915,7 @@ public class GfvGuiManager extends GuiManager {
 
     public void showAbout() {
         showInfo(app.getLocalization().getMenu("About"),
-                "GeoFunVis (GFV) 1.0-SNAPSHOT\n基于 GeoGebra 桌面版移植的 JavaFX 几何函数可视化应用");
+                I18nUtil.getString("about.description"));
     }
 
     public void showInfo(String title, String message) {
@@ -1078,7 +1079,7 @@ public class GfvGuiManager extends GuiManager {
     @Override
     public void loadImage(com.bingbaihanji.geo.common.kernel.geos.GeoPoint loc, Object object,
             boolean fromClipboard, EuclidianView view) {
-        guiPlaceholder("插入图片");
+        guiPlaceholder("feature.insertImage");
     }
 
     @Override
@@ -1128,13 +1129,65 @@ public class GfvGuiManager extends GuiManager {
         if (styleBar != null) {
             styleBar.setLabels();
         }
+        updateExtraViewLabels();
         if (frame != null) {
             frame.updateTitle();
         }
         if (layout != null) {
             layout.updateVisibility();
-            layout.setStatusMessage(app.getLocalization().getMenu("Ready"));
+            layout.setStatusMessage(I18nUtil.getString("status.ready"));
         }
+    }
+
+    /**
+     * 刷新所有已打开扩展视图的文案与页签标题.
+     */
+    private void updateExtraViewLabels() {
+        if (spreadsheetView != null) {
+            spreadsheetView.setLabels();
+        }
+        if (casView != null) {
+            casView.setLabels();
+        }
+        if (constructionProtocolView != null) {
+            constructionProtocolView.setLabels();
+        }
+        if (probabilityView != null) {
+            probabilityView.setLabels();
+        }
+        if (dataAnalysisView != null) {
+            dataAnalysisView.setLabels();
+        }
+        if (virtualKeyboard != null) {
+            virtualKeyboard.setLabels();
+        }
+        if (layout != null) {
+            layout.setExtraViewTitle(GfvApp.VIEW_SPREADSHEET, extraViewTitle(GfvApp.VIEW_SPREADSHEET));
+            layout.setExtraViewTitle(GfvApp.VIEW_CAS, extraViewTitle(GfvApp.VIEW_CAS));
+            layout.setExtraViewTitle(GfvApp.VIEW_CONSTRUCTION_PROTOCOL,
+                    extraViewTitle(GfvApp.VIEW_CONSTRUCTION_PROTOCOL));
+            layout.setExtraViewTitle(GfvApp.VIEW_PROBABILITY_CALCULATOR,
+                    extraViewTitle(GfvApp.VIEW_PROBABILITY_CALCULATOR));
+            layout.setExtraViewTitle(GfvApp.VIEW_DATA_ANALYSIS,
+                    extraViewTitle(GfvApp.VIEW_DATA_ANALYSIS));
+        }
+    }
+
+    /**
+     * 获取扩展视图页签的本地化标题.
+     *
+     * @param viewId 视图编号
+     * @return 本地化标题
+     */
+    private String extraViewTitle(int viewId) {
+        return switch (viewId) {
+            case GfvApp.VIEW_SPREADSHEET -> app.getLocalization().getMenu("Spreadsheet");
+            case GfvApp.VIEW_CAS -> app.getLocalization().getMenu("CAS");
+            case GfvApp.VIEW_CONSTRUCTION_PROTOCOL -> app.getLocalization().getMenu("ConstructionProtocol");
+            case GfvApp.VIEW_PROBABILITY_CALCULATOR -> app.getLocalization().getMenu("ProbabilityCalculator");
+            case GfvApp.VIEW_DATA_ANALYSIS -> app.getLocalization().getMenu("DataAnalysis");
+            default -> "";
+        };
     }
 
     /**
@@ -1306,12 +1359,12 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void showPSTricksExport() {
-        guiPlaceholder("PSTricks 导出");
+        guiPlaceholder("feature.pstricksExport");
     }
 
     @Override
     public void showWebpageExport() {
-        guiPlaceholder("网页导出");
+        guiPlaceholder("feature.webpageExport");
     }
 
     @Override
@@ -1349,8 +1402,9 @@ public class GfvGuiManager extends GuiManager {
         // 属性视图在 M3 接入
     }
 
-    private void guiPlaceholder(String feature) {
-        showInfo(app.getLocalization().getMenu("Tools"), feature + "将在后续阶段提供。");
+    private void guiPlaceholder(String featureKey) {
+        showInfo(app.getLocalization().getMenu("Tools"),
+                I18nUtil.getString("feature.placeholder", I18nUtil.getString(featureKey)));
     }
 
     @Override
@@ -1358,7 +1412,7 @@ public class GfvGuiManager extends GuiManager {
         if (spreadsheetView == null) {
             spreadsheetView = new GfvSpreadsheetView(app, this);
         }
-        layout.showExtraView(GfvApp.VIEW_SPREADSHEET, app.getLocalization().getMenu("Spreadsheet"),
+        layout.showExtraView(GfvApp.VIEW_SPREADSHEET, extraViewTitle(GfvApp.VIEW_SPREADSHEET),
                 spreadsheetView);
         layout.updateVisibility();
     }
@@ -1387,7 +1441,7 @@ public class GfvGuiManager extends GuiManager {
         } else {
             dataAnalysisView.analyze();
         }
-        layout.showExtraView(GfvApp.VIEW_DATA_ANALYSIS, app.getLocalization().getMenu("DataAnalysis"),
+        layout.showExtraView(GfvApp.VIEW_DATA_ANALYSIS, extraViewTitle(GfvApp.VIEW_DATA_ANALYSIS),
                 dataAnalysisView);
         layout.updateVisibility();
     }
@@ -1404,7 +1458,7 @@ public class GfvGuiManager extends GuiManager {
         if (casView == null) {
             casView = new GfvCasView(app, this);
         }
-        layout.showExtraView(GfvApp.VIEW_CAS, app.getLocalization().getMenu("CAS"), casView);
+        layout.showExtraView(GfvApp.VIEW_CAS, extraViewTitle(GfvApp.VIEW_CAS), casView);
         layout.updateVisibility();
     }
 
@@ -1423,7 +1477,7 @@ public class GfvGuiManager extends GuiManager {
             constructionProtocolView.update();
         }
         layout.showExtraView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL,
-                app.getLocalization().getMenu("ConstructionProtocol"), constructionProtocolView.getNode());
+                extraViewTitle(GfvApp.VIEW_CONSTRUCTION_PROTOCOL), constructionProtocolView.getNode());
         layout.updateVisibility();
     }
 
@@ -1442,7 +1496,7 @@ public class GfvGuiManager extends GuiManager {
             probabilityView.redrawPlot();
         }
         layout.showExtraView(GfvApp.VIEW_PROBABILITY_CALCULATOR,
-                app.getLocalization().getMenu("ProbabilityCalculator"), probabilityView);
+                extraViewTitle(GfvApp.VIEW_PROBABILITY_CALCULATOR), probabilityView);
         layout.updateVisibility();
     }
 

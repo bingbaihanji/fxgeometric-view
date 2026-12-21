@@ -11,8 +11,8 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoNumberValue;
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
-import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.canvas.Canvas;
@@ -34,18 +34,30 @@ import javafx.scene.paint.Color;
  */
 public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.geo.common.kernel.View {
 
-    private static final String SOURCE_SELECTION = "Selection";
     private static final int MAX_COLUMN = 10;
+    private static final String[] STAT_KEYS = {
+        "stats.n", "stats.mean", "stats.median", "stats.min", "stats.max",
+        "stats.q1", "stats.q3", "stats.stdDev", "stats.sum"
+    };
+
+    /** 数据源选项, column 为 -1 时表示当前选中对象. */
+    private record DataSource(String label, int column) {
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
 
     private final GfvApp app;
     private final GfvGuiManager gui;
     private final Localization loc;
-    private final ComboBox<String> sourceCombo = new ComboBox<>();
+    private final ComboBox<DataSource> sourceCombo = new ComboBox<>();
     private final Button refreshButton = new Button();
     private final Label errorLabel = new Label();
     private final Canvas histogram = new Canvas(380, 200);
-    private final Label[] statLabels = new Label[9];
-    private final Label[] statValues = new Label[9];
+    private final Label[] statLabels = new Label[STAT_KEYS.length];
+    private final Label[] statValues = new Label[STAT_KEYS.length];
+    private boolean updatingSources;
 
     private List<Double> values = new ArrayList<>();
     private double mean;
@@ -65,11 +77,13 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         setPadding(new Insets(6));
         setSpacing(5);
 
-        sourceCombo.setItems(FXCollections.observableArrayList(buildSources()));
-        sourceCombo.getSelectionModel().selectFirst();
         sourceCombo.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(sourceCombo, Priority.ALWAYS);
-        sourceCombo.setOnAction(e -> analyze());
+        sourceCombo.setOnAction(e -> {
+            if (!updatingSources) {
+                analyze();
+            }
+        });
         refreshButton.setOnAction(e -> analyze());
         HBox sourceRow = new HBox(4, sourceCombo, refreshButton);
         sourceRow.setAlignment(Pos.CENTER_LEFT);
@@ -77,9 +91,8 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         GridPane grid = new GridPane();
         grid.setHgap(10);
         grid.setVgap(3);
-        String[] names = {"N", "Mean", "Median", "Min", "Max", "Q1", "Q3", "StdDev", "Sum"};
-        for (int i = 0; i < names.length; i++) {
-            statLabels[i] = new Label(names[i]);
+        for (int i = 0; i < STAT_KEYS.length; i++) {
+            statLabels[i] = new Label();
             statLabels[i].getStyleClass().add("gfv-stats-name");
             statValues[i] = new Label("-");
             statValues[i].getStyleClass().add("gfv-stats-value");
@@ -107,42 +120,117 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         analyze();
     }
 
-    private List<String> buildSources() {
-        List<String> list = new ArrayList<>();
-        list.add(SOURCE_SELECTION);
+    private List<DataSource> buildSources() {
+        List<DataSource> list = new ArrayList<>();
+        list.add(new DataSource(I18nUtil.getString("stats.source.selection"), -1));
         for (int c = 0; c < MAX_COLUMN; c++) {
-            list.add("Spreadsheet: " + (char) ('A' + c));
+            String columnName = String.valueOf((char) ('A' + c));
+            list.add(new DataSource(I18nUtil.getString("stats.source.spreadsheet", columnName), c));
         }
         return list;
+    }
+
+    private static DataSource findSource(List<DataSource> sources, int column) {
+        if (sources == null) {
+            return null;
+        }
+        for (DataSource source : sources) {
+            if (source.column() == column) {
+                return source;
+            }
+        }
+        return null;
+    }
+
+    private void rebuildSources() {
+        DataSource previous = sourceCombo.getValue();
+        int previousColumn = previous == null ? -1 : previous.column();
+        updatingSources = true;
+        try {
+            List<DataSource> sources = buildSources();
+            sourceCombo.getItems().setAll(sources);
+            DataSource target = findSource(sources, previousColumn);
+            sourceCombo.setValue(target == null ? sources.get(0) : target);
+        } finally {
+            updatingSources = false;
+        }
     }
 
     public void setLabels() {
         refreshButton.setText("\u21BB");
         refreshButton.setTooltip(new javafx.scene.control.Tooltip(loc.getMenu("Refresh")));
+        for (int i = 0; i < STAT_KEYS.length; i++) {
+            statLabels[i].setText(I18nUtil.getString(STAT_KEYS[i]));
+        }
+        rebuildSources();
+        if (values.isEmpty() && errorLabel.isVisible()) {
+            setError(I18nUtil.getString("stats.noData"));
+        }
+        drawHistogram();
     }
 
     private int selectedColumn() {
-        String source = sourceCombo.getValue();
-        if (source == null || source.equals(SOURCE_SELECTION) || !source.startsWith("Spreadsheet: ")) {
-            return -1;
-        }
-        String name = source.substring("Spreadsheet: ".length()).trim();
-        return name.isEmpty() ? -1 : name.charAt(0) - 'A';
+        DataSource source = sourceCombo.getValue();
+        return source == null ? -1 : source.column();
     }
 
     /**
-     * 指定数据源并重新分析："Selection" 或 "Spreadsheet: A" 等。
+     * 指定数据源并重新分析: "Selection"(或本地化文本) 或 "Spreadsheet: A" 等.
      */
     public boolean analyzeSource(String source) {
-        sourceCombo.setValue(source);
+        if (source == null) {
+            return false;
+        }
+        int column = parseSourceColumn(source);
+        DataSource target = findSource(sourceCombo.getItems(), column);
+        if (target == null) {
+            return false;
+        }
+        updatingSources = true;
+        try {
+            sourceCombo.setValue(target);
+        } finally {
+            updatingSources = false;
+        }
         return analyze();
+    }
+
+    /**
+     * 将数据源名称解析为列索引.
+     *
+     * @param source 数据源名称
+     * @return 列索引, 当前选中对象为 -1, 无法识别为 -2
+     */
+    private static int parseSourceColumn(String source) {
+        String trimmed = source == null ? "" : source.trim();
+        if (trimmed.isEmpty() || "Selection".equalsIgnoreCase(trimmed)
+                || trimmed.equals(I18nUtil.getString("stats.source.selection"))) {
+            return -1;
+        }
+        int colon = trimmed.lastIndexOf(':');
+        String name = (colon >= 0 ? trimmed.substring(colon + 1) : trimmed).trim();
+        if (name.isEmpty()) {
+            return -2;
+        }
+        char first = Character.toUpperCase(name.charAt(0));
+        return first >= 'A' && first < 'A' + MAX_COLUMN ? first - 'A' : -2;
     }
 
     public boolean analyzeColumn(int column) {
         if (column < 0 || column >= MAX_COLUMN) {
             return false;
         }
-        return analyzeSource("Spreadsheet: " + (char) ('A' + column));
+        DataSource target = findSource(sourceCombo.getItems(), column);
+        if (target == null) {
+            return false;
+        }
+        updatingSources = true;
+        try {
+            sourceCombo.setValue(target);
+        } finally {
+            updatingSources = false;
+        }
+        return analyze();
     }
 
     public boolean analyze() {
@@ -174,7 +262,7 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         updateStatLabels();
         drawHistogram();
         if (data.isEmpty()) {
-            setError(loc.getMenu("NoData"));
+            setError(I18nUtil.getString("stats.noData"));
             return false;
         }
         setError(null);
@@ -281,7 +369,7 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         if (values.isEmpty()) {
             gc.setFill(Color.web("#808080"));
             gc.setFont(javafx.scene.text.Font.font(12));
-            gc.fillText("No data", 12, 24);
+            gc.fillText(I18nUtil.getString("stats.noData"), 12, 24);
             return;
         }
         double left = 30;

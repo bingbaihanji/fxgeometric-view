@@ -6,6 +6,7 @@ import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
@@ -254,10 +255,10 @@ public final class GfvConstructionProtocolView extends ConstructionProtocolView 
 
     @Override
     public void setLabels() {
-        firstButton.setTooltip(new Tooltip(loc.getMenu("Start") + " (Home)"));
-        prevButton.setTooltip(new Tooltip(loc.getMenu("Previous") + " (↑)"));
-        nextButton.setTooltip(new Tooltip(loc.getMenu("Next") + " (↓)"));
-        lastButton.setTooltip(new Tooltip(loc.getMenu("End")));
+        firstButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.first") + " (Home)"));
+        prevButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.previous") + " (↑)"));
+        nextButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.next") + " (↓)"));
+        lastButton.setTooltip(new Tooltip(I18nUtil.getString("consprot.last")));
         if (table.getColumns().size() >= 4) {
             table.getColumns().get(1).setText(loc.getMenu("Name"));
             table.getColumns().get(2).setText(loc.getMenu("Definition"));

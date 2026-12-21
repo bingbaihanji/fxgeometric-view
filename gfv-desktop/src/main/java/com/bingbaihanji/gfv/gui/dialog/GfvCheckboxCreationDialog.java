@@ -10,6 +10,7 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.collections.FXCollections;
 import javafx.collections.ObservableList;
@@ -72,7 +73,7 @@ public final class GfvCheckboxCreationDialog {
             }
         };
         addCombo.setConverter(converter);
-        addCombo.setPromptText(loc.getMenu("Add") + " ...");
+        addCombo.setPromptText(I18nUtil.getString("dialog.add") + " ...");
         addCombo.setMaxWidth(Double.MAX_VALUE);
         TreeSet<GeoElement> sorted = app.getKernel().getConstruction().getGeoSetNameDescriptionOrder();
         ObservableList<GeoElement> candidates = FXCollections.observableArrayList();
@@ -142,9 +143,7 @@ public final class GfvCheckboxCreationDialog {
                 stage.close();
             } catch (CircularDefinitionException ex) {
                 GfvInputDialogs.setErrorLabel(errorLabel,
-                        app.getLocalization().getError("CircularDefinition") == null
-                                ? loc.getMenu("CircularDefinition")
-                                : app.getLocalization().getError("CircularDefinition"));
+                        I18nUtil.getString("error.circularDefinition"));
             } catch (RuntimeException ex) {
                 GfvInputDialogs.setErrorLabel(errorLabel, ex.getMessage() == null
                         ? ex.toString() : ex.getMessage());

@@ -55,6 +55,10 @@ public final class MouseEventFx extends AbstractEvent {
 
     @Override
     public void release() {
+        // 公共控制器可能在事件处理中途调用 release, 这里保证重复释放不会重复入池
+        if (event == null) {
+            return;
+        }
         event = null;
         pool.add(this);
     }

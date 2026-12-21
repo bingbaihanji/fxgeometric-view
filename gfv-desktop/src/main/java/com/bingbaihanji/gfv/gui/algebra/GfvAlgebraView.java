@@ -38,6 +38,7 @@ import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -669,7 +670,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             case AddLabel:
             case CreateTableValues:
             default:
-                gui.showInfo(loc.getMenu("Settings"), "该功能将在后续阶段提供 (M4)。");
+                gui.showInfo(loc.getMenu("Settings"), I18nUtil.getString("feature.unavailable"));
                 break;
         }
     }

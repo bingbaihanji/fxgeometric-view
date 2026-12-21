@@ -15,6 +15,7 @@ import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -249,7 +250,7 @@ public class GfvAlgebraInput extends HBox {
                 field.requestFocus();
                 gui.updateMenubar();
                 gui.updateStyleBar();
-                gui.setStatusMessage(loc.getMenu("Ready"));
+                gui.setStatusMessage(I18nUtil.getString("status.ready"));
             }
         }
     }

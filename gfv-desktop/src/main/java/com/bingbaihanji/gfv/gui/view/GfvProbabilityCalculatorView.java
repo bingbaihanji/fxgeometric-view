@@ -11,6 +11,7 @@ import com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings.D
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
@@ -44,6 +45,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
     private final GfvGuiManager gui;
     private final Localization loc;
     private final ProbabilityManager manager;
+    private final StringConverter<Dist> distConverter;
     private final ComboBox<Dist> distCombo = new ComboBox<>();
     private final Label distLabel = new Label();
     private final Label[] paramLabels = new Label[ProbabilityCalculatorView.maxParameterCount];
@@ -85,7 +87,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         setSpacing(5);
 
         distLabel.getStyleClass().add("gfv-prob-label");
-        distCombo.setConverter(new StringConverter<>() {
+        this.distConverter = new StringConverter<>() {
             @Override
             public String toString(Dist object) {
                 return object == null ? "" : distributionName(object);
@@ -95,7 +97,8 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
             public Dist fromString(String string) {
                 return null;
             }
-        });
+        };
+        distCombo.setConverter(distConverter);
         distCombo.setItems(FXCollections.observableArrayList(Dist.values()));
         distCombo.getSelectionModel().select(Dist.NORMAL);
         distCombo.setOnAction(e -> {
@@ -189,6 +192,19 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         intervalButton.setText(loc.getMenu("Interval"));
         rightButton.setText(loc.getMenu("RightProb"));
         twoTailedButton.setText(loc.getMenu("TwoTailedProb"));
+        updating = true;
+        try {
+            // 重新设置转换器以刷新分布下拉框当前项的显示文案
+            Dist current = distCombo.getValue();
+            distCombo.setConverter(distConverter);
+            distCombo.setValue(null);
+            distCombo.setValue(current);
+        } finally {
+            updating = false;
+        }
+        if (params != null && selectedDist != null) {
+            updateParameterControls();
+        }
     }
 
     private String distributionName(Dist dist) {
@@ -370,7 +386,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
             return lastProbability;
         }
         if ((probMode == PROB_INTERVAL || probMode == PROB_TWO_TAILED) && low > high) {
-            setError(loc.getMenu("InvalidInterval"));
+            setError(I18nUtil.getString("prob.invalidInterval"));
             lastProbability = Double.NaN;
             resultLabel.setText("—");
             return lastProbability;

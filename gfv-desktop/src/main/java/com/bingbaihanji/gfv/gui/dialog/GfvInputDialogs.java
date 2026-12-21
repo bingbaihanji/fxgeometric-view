@@ -11,6 +11,7 @@ import com.bingbaihanji.geo.common.main.error.ErrorHandler;
 import com.bingbaihanji.geo.common.util.AsyncOperation;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -215,7 +216,7 @@ public final class GfvInputDialogs {
                 app.getKernel().getAlgebraProcessor(), callback, app);
         String signLabel = checkBoxText;
         if (signLabel == null || signLabel.isEmpty()) {
-            signLabel = app.getLocalization().languageIs("zh") ? "改变符号" : "Change sign";
+            signLabel = I18nUtil.getString("input.changeSign");
         }
         return showInputDialog(app, gui, manager, title, message, initText, true,
                 signLabel,

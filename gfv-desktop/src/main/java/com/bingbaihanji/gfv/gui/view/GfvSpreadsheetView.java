@@ -8,6 +8,7 @@ import com.bingbaihanji.geo.common.spreadsheet.core.Spreadsheet;
 import com.bingbaihanji.geo.common.spreadsheet.kernel.DefaultSpreadsheetCellProcessor;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
 import javafx.beans.property.ReadOnlyObjectWrapper;
@@ -60,7 +61,6 @@ public final class GfvSpreadsheetView extends VBox {
         setPadding(new Insets(4));
 
         hintLabel.getStyleClass().add("gfv-spreadsheet-hint");
-        hintLabel.setText("A1 = 123   |   =A1+2   |   \"text\"");
         HBox.setHgrow(formulaField, Priority.ALWAYS);
         cellNameLabel.setMinWidth(52);
         cellNameLabel.setAlignment(Pos.CENTER);
@@ -76,9 +76,7 @@ public final class GfvSpreadsheetView extends VBox {
         getChildren().addAll(formulaBar, table);
         wireModelListener();
         updateFormulaBar();
-        if (gui != null) {
-            gui.updateMenubar();
-        }
+        setLabels();
     }
 
     private void buildTable() {
@@ -297,9 +295,7 @@ public final class GfvSpreadsheetView extends VBox {
     }
 
     public void setLabels() {
-        if (gui != null) {
-            gui.updateMenubar();
-        }
+        hintLabel.setText(I18nUtil.getString("spreadsheet.hint"));
     }
 
     public TableView<SpreadsheetRow> getTable() {

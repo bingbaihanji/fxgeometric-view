@@ -4,6 +4,7 @@ import com.bingbaihanji.geo.common.kernel.StringTemplate;
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
@@ -46,7 +47,6 @@ public final class GfvCasView extends VBox implements com.bingbaihanji.geo.commo
         setSpacing(4);
 
         inputField.getStyleClass().add("gfv-cas-input");
-        inputField.setPromptText("e.g. Factor[x^2-1], Solve[x^2-4=0, x], 2+3");
         HBox.setHgrow(inputField, Priority.ALWAYS);
         evaluateButton.setOnAction(e -> submit());
         clearButton.setOnAction(e -> clear());
@@ -67,9 +67,10 @@ public final class GfvCasView extends VBox implements com.bingbaihanji.geo.commo
     }
 
     public void setLabels() {
+        inputField.setPromptText(I18nUtil.getString("cas.prompt"));
         evaluateButton.setText(loc.getMenu("Evaluate"));
         clearButton.setText(loc.getMenu("Clear"));
-        statusLabel.setText("CAS: " + app.getLocalization().getMenu("CAS"));
+        statusLabel.setText(loc.getMenu("CAS"));
     }
 
     private void submit() {
@@ -136,7 +137,7 @@ public final class GfvCasView extends VBox implements com.bingbaihanji.geo.commo
         rowsBox.getChildren().clear();
         rowCount = 0;
         lastOutput = "";
-        statusLabel.setText("CAS: " + loc.getMenu("CAS"));
+        statusLabel.setText(loc.getMenu("CAS"));
     }
 
     public int getRowCount() {
