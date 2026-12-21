@@ -751,7 +751,7 @@ public final class GfvPdfGraphics2D implements GGraphics2D {
 
     @Override
     public void setClip(double x, double y, double width, double height, boolean saveContext) {
-        GGeneralPathFx path = new GGeneralPathFx();
+        GGeneralPathFx path = new GGeneralPathFx(GPathIterator.WIND_NON_ZERO);
         path.moveTo(x, y);
         path.lineTo(x + width, y);
         path.lineTo(x + width, y + height);

@@ -16,7 +16,7 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoNumeric;
 import com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings;
 import com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings.Dist;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
-import com.bingbaihanji.geo.desktop.awt.AwtFactoryD;
+import com.bingbaihanji.geo.ggbjdk.factories.GgbjdkAwtFactory;
 
 /**
  * 概率计算器设置 XML 写出工具单元测试.
@@ -97,6 +97,6 @@ class GfvProbabilitySettingsXmlTest {
     private static AppCommon newApp() {
         LocalizationCommon localization = new LocalizationCommon(2);
         localization.setResourceBundleControl(new Utf8Control());
-        return new AppCommon(localization, new AwtFactoryD(), new AppConfigDefault());
+        return new AppCommon(localization, new GgbjdkAwtFactory(), new AppConfigDefault());
     }
 }

@@ -17,7 +17,7 @@ import com.bingbaihanji.geo.common.kernel.StringTemplate;
 import com.bingbaihanji.geo.common.kernel.geos.GeoCasCell;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
-import com.bingbaihanji.geo.desktop.awt.AwtFactoryD;
+import com.bingbaihanji.geo.ggbjdk.factories.GgbjdkAwtFactory;
 import com.bingbaihanji.gfv.cas.GfvCASFactory;
 
 /**
@@ -29,7 +29,7 @@ class GfvCasCellTest {
     private static AppCommon newApp() {
         LocalizationCommon localization = new LocalizationCommon(2);
         localization.setResourceBundleControl(new Utf8Control());
-        AppCommon app = new AppCommon(localization, new AwtFactoryD(), new AppConfigDefault());
+        AppCommon app = new AppCommon(localization, new GgbjdkAwtFactory(), new AppConfigDefault());
         app.setCASFactory(new GfvCASFactory());
         return app;
     }
