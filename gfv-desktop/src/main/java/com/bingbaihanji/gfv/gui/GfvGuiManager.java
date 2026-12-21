@@ -27,6 +27,7 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoImage;
 import com.bingbaihanji.geo.common.kernel.geos.GeoPoint;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.OptionType;
+import com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian3d.Gfv3DSceneSnapshot;
@@ -52,6 +53,7 @@ import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolNavigation;
 import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolView;
 import com.bingbaihanji.gfv.gui.view.GfvDataAnalysisView;
 import com.bingbaihanji.gfv.gui.view.GfvProbabilityCalculatorView;
+import com.bingbaihanji.gfv.gui.view.GfvProbabilityCalculatorXml;
 import com.bingbaihanji.gfv.gui.view.GfvSpreadsheetView;
 import com.bingbaihanji.gfv.gui.view.GfvVirtualKeyboard;
 
@@ -1568,6 +1570,11 @@ public class GfvGuiManager extends GuiManager {
     public void getProbabilityCalculatorXML(XMLStringBuilder sb) {
         if (probabilityView != null) {
             probabilityView.getXML(sb);
+            return;
+        }
+        ProbabilityCalculatorSettings settings = app.getSettings().getProbCalcSettings();
+        if (settings != null && settings.isIntervalSet()) {
+            GfvProbabilityCalculatorXml.write(sb, settings);
         }
     }
 

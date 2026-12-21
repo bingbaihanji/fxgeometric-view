@@ -8,6 +8,7 @@ import java.util.Locale;
 import com.bingbaihanji.geo.common.euclidian.EuclidianView;
 import com.bingbaihanji.geo.common.gui.view.probcalculator.ProbabilityCalculatorView;
 import com.bingbaihanji.geo.common.gui.view.probcalculator.ProbabilityManager;
+import com.bingbaihanji.geo.common.gui.view.probcalculator.StatisticsCollection;
 import com.bingbaihanji.geo.common.io.XMLStringBuilder;
 import com.bingbaihanji.geo.common.kernel.Construction;
 import com.bingbaihanji.geo.common.kernel.StringTemplate;
@@ -107,6 +108,8 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
     private int probMode = 0; // PROB_INTERVAL
     private boolean cumulative = false;
     private boolean updating;
+    // 是否正在把设置对象同步到视图, 避免回写设置形成递归
+    private boolean syncing;
     private double lastProbability = Double.NaN;
     private double plotXMin = -4;
     private double plotXMax = 4;
@@ -174,6 +177,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
                 cumulative = cumulativeBox.isSelected();
                 tableDirty = true;
                 drawPlot();
+                syncSettingsFromView();
             }
         });
 
@@ -279,6 +283,12 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         statisticsTab.setContent(statisticsCalculator.getNode());
         tabPane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabPane.getTabs().addAll(distributionTab, statisticsTab);
+        tabPane.getSelectionModel().selectedItemProperty().addListener(
+                (obs, oldTab, newTab) -> {
+                    if (!updating && !syncing) {
+                        syncSettingsFromView();
+                    }
+                });
         getChildren().add(tabPane);
         VBox.setVgrow(tabPane, Priority.ALWAYS);
 
@@ -294,48 +304,59 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
      * 从应用设置同步概率计算器状态 (用于加载含 probabilityCalculator 的文件后).
      */
     public void syncFromSettings() {
+        if (syncing) {
+            return;
+        }
         ProbabilityCalculatorSettings settings = app.getSettings().getProbCalcSettings();
         if (!settings.isIntervalSet()) {
             return;
         }
-        updating = true;
+        syncing = true;
         try {
-            Dist dist = settings.getDistributionType() == null
-                    ? Dist.NORMAL : settings.getDistributionType();
-            selectedDist = dist;
-            distCombo.getSelectionModel().select(dist);
-            cumulative = settings.isCumulative();
-            cumulativeBox.setSelected(cumulative);
-            probMode = settings.getProbMode();
-            leftButton.setSelected(probMode == PROB_LEFT);
-            intervalButton.setSelected(probMode == PROB_INTERVAL);
-            rightButton.setSelected(probMode == PROB_RIGHT);
-            twoTailedButton.setSelected(probMode == PROB_TWO_TAILED);
-            GeoNumberValue[] loadedParams = settings.getParameters();
-            if (loadedParams != null && loadedParams.length > 0) {
-                params = loadedParams;
-            } else {
-                params = ProbabilityManager.getDefaultParameters(dist,
-                        app.getKernel().getConstruction());
+            updating = true;
+            try {
+                Dist dist = settings.getDistributionType() == null
+                        ? Dist.NORMAL : settings.getDistributionType();
+                selectedDist = dist;
+                distCombo.getSelectionModel().select(dist);
+                cumulative = settings.isCumulative();
+                cumulativeBox.setSelected(cumulative);
+                probMode = settings.getProbMode();
+                leftButton.setSelected(probMode == PROB_LEFT);
+                intervalButton.setSelected(probMode == PROB_INTERVAL);
+                rightButton.setSelected(probMode == PROB_RIGHT);
+                twoTailedButton.setSelected(probMode == PROB_TWO_TAILED);
+                GeoNumberValue[] loadedParams = settings.getParameters();
+                if (loadedParams != null && loadedParams.length > 0) {
+                    params = loadedParams;
+                } else {
+                    params = ProbabilityManager.getDefaultParameters(dist,
+                            app.getKernel().getConstruction());
+                }
+                updateParameterControls();
+                setDefaultBounds();
+                GeoNumberValue low = settings.getLow();
+                GeoNumberValue high = settings.getHigh();
+                if (low != null && Double.isFinite(low.getDouble())) {
+                    lowField.setText(formatNumber(low.getDouble()));
+                }
+                if (high != null && Double.isFinite(high.getDouble())) {
+                    highField.setText(formatNumber(high.getDouble()));
+                }
+                tableDirty = true;
+            } finally {
+                updating = false;
             }
-            updateParameterControls();
-            setDefaultBounds();
-            GeoNumberValue low = settings.getLow();
-            GeoNumberValue high = settings.getHigh();
-            if (low != null && Double.isFinite(low.getDouble())) {
-                lowField.setText(formatNumber(low.getDouble()));
+            recomputeFromFields();
+            drawPlot();
+            if (statisticsCalculator != null) {
+                StatisticsCollection collection = settings.getCollection();
+                tabPane.getSelectionModel().select(
+                        collection.isActive() ? statisticsTab : distributionTab);
+                statisticsCalculator.syncFromCollection();
             }
-            if (high != null && Double.isFinite(high.getDouble())) {
-                highField.setText(formatNumber(high.getDouble()));
-            }
-            tableDirty = true;
         } finally {
-            updating = false;
-        }
-        recomputeFromFields();
-        drawPlot();
-        if (statisticsCalculator != null) {
-            statisticsCalculator.syncFromCollection();
+            syncing = false;
         }
     }
 
@@ -348,32 +369,66 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         if (selectedDist == null) {
             return;
         }
-        sb.startOpeningTag("probabilityCalculator", 0).endTag();
-        StringBuilder paramString = new StringBuilder();
-        if (params != null) {
-            for (int i = 0; i < params.length; i++) {
-                if (i > 0) {
-                    paramString.append(',');
-                }
-                paramString.append(Double.toString(params[i].getDouble()));
+        syncSettingsFromView();
+        boolean statsActive = statisticsCalculator != null
+                && tabPane.getSelectionModel().getSelectedItem() == statisticsTab;
+        GfvProbabilityCalculatorXml.write(sb, app.getSettings().getProbCalcSettings(),
+                statsActive);
+    }
+
+    /**
+     * 把视图当前状态写回应用概率计算器设置, 避免保存 XML 与设置对象不一致.
+     */
+    private void syncSettingsFromView() {
+        if (updating || syncing) {
+            return;
+        }
+        ProbabilityCalculatorSettings settings = app.getSettings().getProbCalcSettings();
+        syncing = true;
+        boolean wasUpdating = updating;
+        updating = true;
+        try {
+            if (selectedDist != null) {
+                settings.setDistributionType(selectedDist);
+            }
+            if (params != null) {
+                settings.setParameters(numericParameters(params));
+            }
+            settings.setCumulative(cumulative);
+            Construction cons = app.getKernel().getConstruction();
+            GeoNumberValue low = new GeoNumeric(cons, fieldValue(lowField, plotXMin));
+            GeoNumberValue high = new GeoNumeric(cons, fieldValue(highField, plotXMax));
+            settings.setProbInterval(probMode, low, high);
+            if (statisticsCalculator != null) {
+                StatisticsCollection collection = statisticsCalculator.getStatisticsCollection();
+                settings.setCollection(collection);
+                collection.setActive(tabPane.getSelectionModel().getSelectedItem()
+                        == statisticsTab);
+            }
+        } finally {
+            updating = wasUpdating;
+            syncing = false;
+        }
+    }
+
+    // 把视图参数数组转换为设置对象要求的 GeoNumeric 数组
+    private GeoNumeric[] numericParameters(GeoNumberValue[] source) {
+        if (source == null) {
+            return new GeoNumeric[0];
+        }
+        GeoNumeric[] result = new GeoNumeric[source.length];
+        Construction cons = app.getKernel().getConstruction();
+        for (int i = 0; i < source.length; i++) {
+            GeoNumberValue value = source[i];
+            if (value instanceof GeoNumeric numeric) {
+                result[i] = numeric;
+            } else if (value != null) {
+                result[i] = new GeoNumeric(cons, value.getDouble());
+            } else {
+                result[i] = new GeoNumeric(cons, Double.NaN);
             }
         }
-        sb.startTag("distribution")
-                .attr("type", selectedDist.ordinal())
-                .attr("isCumulative", cumulative)
-                .attr("isOverlayActive", false)
-                .attr("parameters", paramString.toString())
-                .endTag();
-        sb.startTag("interval")
-                .attr("mode", probMode)
-                .attr("low", fieldValue(lowField, plotXMin))
-                .attr("high", fieldValue(highField, plotXMax))
-                .endTag();
-        if (statisticsCalculator != null) {
-            boolean statsActive = tabPane.getSelectionModel().getSelectedItem() == statisticsTab;
-            statisticsCalculator.getXML(sb, statsActive);
-        }
-        sb.closeTag("probabilityCalculator");
+        return result;
     }
 
     public void setLabels() {
@@ -450,6 +505,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         if (gui != null) {
             gui.updateStyleBar();
         }
+        syncSettingsFromView();
     }
 
     private void updateParameterControls() {
@@ -519,6 +575,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         probMode = mode;
         recomputeFromFields();
         drawPlot();
+        syncSettingsFromView();
     }
 
     private void onParametersChanged() {
@@ -540,6 +597,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         setError(null);
         recomputeFromFields();
         drawPlot();
+        syncSettingsFromView();
     }
 
     private Double parseNumber(String text) {
@@ -617,6 +675,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
             setError(null);
             lastProbability = probability;
             resultLabel.setText(buildResultText(low, high, probability));
+            syncSettingsFromView();
             return probability;
         } catch (Throwable t) {
             Log.debug(t);
@@ -1585,6 +1644,7 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         updating = false;
         recomputeFromFields();
         drawPlot();
+        syncSettingsFromView();
     }
 
     public void setBoundsForTest(double low, double high) {
