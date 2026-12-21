@@ -1,13 +1,10 @@
 package com.bingbaihanji.gfv.io;
 
-import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.util.zip.ZipInputStream;
-
-import javax.imageio.ImageIO;
 
 import com.bingbaihanji.geo.common.awt.MyImage;
 import com.bingbaihanji.geo.common.jre.headless.AppDI;
@@ -16,10 +13,10 @@ import com.bingbaihanji.geo.common.kernel.Construction;
 import com.bingbaihanji.geo.common.kernel.Kernel;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.MyImageFx;
+import com.bingbaihanji.geo.javafx.image.FxJpegEncoder;
 import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 
 import javafx.scene.image.Image;
-import javafx.scene.image.PixelReader;
 
 /**
  * GFV 的 .ggb 读写实现（对照 GeoGebra desktop 的 MyXMLioD 移植）。
@@ -92,21 +89,12 @@ public class GfvXmlio extends MyXMLioJre {
             return;
         }
         boolean jpeg = "jpg".equalsIgnoreCase(ext) || "jpeg".equalsIgnoreCase(ext);
-        if (!jpeg) {
-            // PNG 由纯 Java 编码器写出, 不依赖 AWT/ImageIO
-            FxPngEncoder.write(image, os);
+        if (jpeg) {
+            // JPEG 由纯 Java 编码器写出, 不依赖 AWT/ImageIO
+            FxJpegEncoder.write(image, os);
             return;
         }
-        // JPEG 仍使用 ImageIO 编码 (登记 FB-03 JPEG 残留)
-        BufferedImage buffered = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        PixelReader reader = image.getPixelReader();
-        int[] pixels = new int[width * height];
-        for (int y = 0; y < height; y++) {
-            for (int x = 0; x < width; x++) {
-                pixels[y * width + x] = reader.getArgb(x, y);
-            }
-        }
-        buffered.setRGB(0, 0, width, height, pixels, 0, width);
-        ImageIO.write(buffered, "jpg", os);
+        // PNG 由纯 Java 编码器写出, 不依赖 AWT/ImageIO
+        FxPngEncoder.write(image, os);
     }
 }
