@@ -18,6 +18,11 @@
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
+            <artifactId>geo-keyboard-base</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.bingbaihanji</groupId>
             <artifactId>geo-common-jre</artifactId>
             <version>${project.version}</version>
         </dependency>
