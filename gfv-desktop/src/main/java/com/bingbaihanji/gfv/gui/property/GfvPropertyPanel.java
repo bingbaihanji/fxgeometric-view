@@ -8,6 +8,7 @@ import java.util.Objects;
 import com.bingbaihanji.geo.common.awt.GColor;
 import com.bingbaihanji.geo.common.properties.PropertyResource;
 import com.bingbaihanji.geo.common.properties.PropertyView;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.MyImageFx;
 import com.bingbaihanji.gfv.GfvApp;
 
@@ -39,10 +40,10 @@ import javafx.stage.FileChooser;
 import javafx.stage.Window;
 
 /**
- * 把 geo-common 的 UI 无关属性树（{@link PropertyView}）渲染为 JavaFX 控件。
+ * 把 geo-common 的 UI 无关属性树 ({@link PropertyView})渲染为 JavaFX 控件.
  * <p>
- * 每个属性视图都绑定配置刷新委托与可见性委托；写回模型时通过 guard 标志避免
- * 控件事件与模型刷新互相递归。
+ * 每个属性视图都绑定配置刷新委托与可见性委托; 写回模型时通过 guard 标志避免
+ * 控件事件与模型刷新互相递归.
  */
 public final class GfvPropertyPanel {
 
@@ -858,8 +859,9 @@ public final class GfvPropertyPanel {
             if (value != view.getValue()) {
                 try {
                     view.setValue(value);
-                } catch (RuntimeException ignored) {
-                    // 超出范围时忽略，滑块自身已被 min/max 约束
+                } catch (RuntimeException e) {
+                    // 超出范围时忽略, 滑块自身已被 min/max 约束
+                    Log.debug(e);
                 }
             }
         });

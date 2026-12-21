@@ -6,6 +6,7 @@ import com.bingbaihanji.geo.common.main.SpreadsheetTableModel;
 import com.bingbaihanji.geo.common.main.SpreadsheetTableModelSimple;
 import com.bingbaihanji.geo.common.spreadsheet.core.Spreadsheet;
 import com.bingbaihanji.geo.common.spreadsheet.kernel.DefaultSpreadsheetCellProcessor;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.editor.share.event.MathFieldListener;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
@@ -34,17 +35,17 @@ import javafx.scene.layout.VBox;
 import javafx.util.Callback;
 
 /**
- * GFV 表格视图（Spreadsheet）：JavaFX TableView + 公式栏，复用 GeoGebra 的
- * {@link SpreadsheetTableModel} 与 {@link DefaultSpreadsheetCellProcessor}。
+ * GFV 表格视图 (Spreadsheet): JavaFX TableView + 公式栏, 复用 GeoGebra 的
+ * {@link SpreadsheetTableModel} 与 {@link DefaultSpreadsheetCellProcessor}.
  * <p>
- * 单元格编辑通过 AlgebraProcessor 创建/更新对象（例如 A1 = 1、=A1+2），
- * 单元格内容与绘图区/代数区双向同步。
+ * 单元格编辑通过 AlgebraProcessor 创建/更新对象 (例如 A1 = 1, =A1+2),
+ * 单元格内容与绘图区/代数区双向同步.
  */
 public final class GfvSpreadsheetView extends VBox {
 
     private static final int ROW_COUNT = 100;
 
-    /** 表格行包装（固定行号）。 */
+    /** 表格行包装 (固定行号). */
     public record SpreadsheetRow(int index) {
     }
 
@@ -216,7 +217,7 @@ public final class GfvSpreadsheetView extends VBox {
     }
 
     /**
-     * 提交单元格输入（供公式栏、单元格编辑器与冒烟测试调用）。
+     * 提交单元格输入 (供公式栏, 单元格编辑器与冒烟测试调用).
      */
     public void setCellInput(int row, int column, String input) {
         if (row < 0 || column < 0) {
@@ -381,8 +382,9 @@ public final class GfvSpreadsheetView extends VBox {
             if (s != null) {
                 return s;
             }
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException e) {
             // 回退到定义字符串
+            Log.debug(e);
         }
         try {
             String def = geo.getDefinition(StringTemplate.defaultTemplate);

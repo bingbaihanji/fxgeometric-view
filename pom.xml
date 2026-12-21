@@ -24,7 +24,6 @@
         <module>geo-ggbjdk</module>
         <module>geo-canvas-javafx</module>
         <module>gfv-desktop</module>
-        <module>fxgeometric-legacy</module>
     </modules>
 
     <properties>

@@ -16,7 +16,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.MenuItem;
 
 /**
- * 重叠对象选择菜单（对照 GeoGebra desktop 的 ContextMenuChooseGeoD 简化移植）。
+ * 重叠对象选择菜单 (对照 GeoGebra desktop 的 ContextMenuChooseGeoD 简化移植).
  */
 public class GfvContextMenuChooseGeo {
 

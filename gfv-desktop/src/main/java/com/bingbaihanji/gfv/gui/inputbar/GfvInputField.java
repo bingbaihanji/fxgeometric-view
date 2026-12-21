@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.geo.common.util.LowerCaseDictionary;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.common.gui.util.TableSymbols;
 import com.bingbaihanji.gfv.GfvApp;
 
@@ -16,7 +17,7 @@ import javafx.scene.input.KeyCode;
 import javafx.stage.Popup;
 
 /**
- * 输入栏文本框：命令补全弹窗、输入历史上下键切换（对照 GeoGebra desktop 的 AutoCompleteTextFieldD 简化实现）。
+ * 输入栏文本框: 命令补全弹窗, 输入历史上下键切换 (对照 GeoGebra desktop 的 AutoCompleteTextFieldD 简化实现).
  */
 public class GfvInputField extends TextField {
 
@@ -86,13 +87,14 @@ public class GfvInputField extends TextField {
                 }
             }
         } catch (RuntimeException e) {
-            // 字典未初始化时忽略
+            // 字典未初始化时忽略并记录调试日志
+            Log.debug(e);
         }
         return new ArrayList<>(names);
     }
 
     /**
-     * 重新加载命令字典（文件加载宏后命令可能变化）。
+     * 重新加载命令字典 (文件加载宏后命令可能变化).
      */
     public void reloadCommands() {
         commandNames.clear();
@@ -276,7 +278,7 @@ public class GfvInputField extends TextField {
     }
 
     /**
-     * 添加一条输入历史。
+     * 添加一条输入历史.
      */
     public void addToHistory(String input) {
         if (input == null || input.trim().isEmpty()) {
@@ -291,7 +293,7 @@ public class GfvInputField extends TextField {
     }
 
     /**
-     * 将文本插入光标处并定位光标。
+     * 将文本插入光标处并定位光标.
      */
     public void insertText(String text) {
         if (text == null) {
@@ -309,7 +311,7 @@ public class GfvInputField extends TextField {
     }
 
     /**
-     * 按当前输入解析命令名（若有），用于错误处理/帮助定位。
+     * 按当前输入解析命令名 (若有), 用于错误处理/帮助定位.
      */
     public String getCurrentCommandName() {
         String text = getText();
@@ -328,7 +330,7 @@ public class GfvInputField extends TextField {
     }
 
     /**
-     * 用于校验弹出位置。
+     * 用于校验弹出位置.
      */
     public Point2D screenAnchor() {
         return localToScreen(0, getHeight());

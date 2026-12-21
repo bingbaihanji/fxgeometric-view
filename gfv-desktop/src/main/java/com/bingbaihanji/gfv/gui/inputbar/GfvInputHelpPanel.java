@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.bingbaihanji.geo.common.gui.inputbar.InputBarHelpPanel;
 import com.bingbaihanji.geo.common.main.Localization;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 
@@ -21,10 +22,10 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
 /**
- * GFV 输入帮助面板（对照 GeoGebra desktop 的 InputBarHelpPanelD 移植）。
+ * GFV 输入帮助面板 (对照 GeoGebra desktop 的 InputBarHelpPanelD 移植).
  * <p>
- * 基于公共 {@link InputBarHelpPanel} 的命令分类数据，以 JavaFX TreeView 展示；
- * 双击或回车插入命令到输入栏，支持按命令名定位。
+ * 基于公共 {@link InputBarHelpPanel} 的命令分类数据, 以 JavaFX TreeView 展示;
+ * 双击或回车插入命令到输入栏, 支持按命令名定位.
  */
 public class GfvInputHelpPanel extends VBox {
 
@@ -100,7 +101,8 @@ public class GfvInputHelpPanel extends VBox {
                 }
             }
         } catch (RuntimeException e) {
-            // 命令字典不可用时显示空树
+            // 命令字典不可用时显示空树并记录调试日志
+            Log.debug(e);
         }
         root.setExpanded(true);
         tree.setRoot(root);
@@ -152,7 +154,7 @@ public class GfvInputHelpPanel extends VBox {
     }
 
     /**
-     * @return 顶层分类数量（用于诊断/冒烟测试）
+     * @return 顶层分类数量 (用于诊断/冒烟测试)
      */
     public int getCategoryCount() {
         TreeItem<String> root = tree.getRoot();
@@ -160,7 +162,7 @@ public class GfvInputHelpPanel extends VBox {
     }
 
     /**
-     * 展开并选中指定命令（用于错误定位）。
+     * 展开并选中指定命令 (用于错误定位).
      */
     public void focusCommand(String commandName) {
         if (commandName == null) {

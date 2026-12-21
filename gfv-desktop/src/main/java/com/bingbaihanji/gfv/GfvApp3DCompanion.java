@@ -11,15 +11,15 @@ import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.util.debug.Log;
 
 /**
- * GFV 的 3D 应用伴侣对象（对照 GeoGebra desktop 的 App3DCompanionD 简化）。
+ * GFV 的 3D 应用伴侣对象 (对照 GeoGebra desktop 的 App3DCompanionD 简化).
  * <p>
- * 负责创建 Kernel3D / GeoFactory3D，并在 XML 中追加 {@code <euclidianView3D>} 设置；
- * 视图对应平面（EuclidianViewForPlane）暂未移植。
+ * 负责创建 Kernel3D / GeoFactory3D, 并在 XML 中追加 {@code <euclidianView3D>} 设置;
+ * 视图对应平面 (EuclidianViewForPlane) 功能暂缓迁移, 相关方法沿用上游约定返回 null.
  */
 public class GfvApp3DCompanion extends App3DCompanion {
 
     /**
-     * 构造 3D 应用伴侣。
+     * 构造 3D 应用伴侣.
      *
      * @param app 应用对象
      */
@@ -27,23 +27,23 @@ public class GfvApp3DCompanion extends App3DCompanion {
         super(app);
     }
 
-    // 创建视图对应平面 (暂未移植, 返回 null)
+    // 创建视图对应平面 (视图对应平面功能暂缓迁移, 返回 null)
     @Override
     public EuclidianViewForPlaneCompanion createEuclidianViewForPlane(ViewCreator plane,
             boolean panelSettings) {
-        // 3D 视图对应平面暂未移植, 返回 null 并记录日志; 调用方需自行判空
+        // 视图对应平面 (EuclidianViewForPlane) 暂缓迁移, 返回 null 并记录日志; 调用方需自行判空
         Log.warn("GFV 3D 平面视图暂未实现");
         return null;
     }
 
-    // 创建视图对应平面 (暂未移植, 返回 null)
+    // 创建视图对应平面设置 (视图对应平面功能暂缓迁移, 沿用上游返回 null 约定)
     @Override
     protected EuclidianViewForPlaneCompanion createEuclidianViewForPlane(ViewCreator plane,
             EuclidianSettings evSettings, boolean panelSettings) {
         return null;
     }
 
-    // 获取视图对应平面停靠面板 (暂未移植)
+    // 获取视图对应平面停靠面板 (视图对应平面功能暂缓迁移, 返回 null)
     @Override
     public DockPanel getPanelForPlane() {
         return null;

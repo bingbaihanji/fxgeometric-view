@@ -137,7 +137,7 @@ public final class Gfv3DSceneSnapshot {
         data.add(linearizeColor(g));
         data.add(linearizeColor(b));
         data.add(1.0f);
-        // 切线 (正交基占位, 避免着色器归一化零向量)
+        // 切线 (默认正交基向量, 避免着色器归一化零向量)
         data.add(1.0f);
         data.add(0.0f);
         data.add(0.0f);

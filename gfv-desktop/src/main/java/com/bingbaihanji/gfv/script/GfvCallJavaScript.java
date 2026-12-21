@@ -2,6 +2,7 @@ package com.bingbaihanji.gfv.script;
 
 import com.bingbaihanji.geo.common.jre.plugin.ScriptUtil;
 import com.bingbaihanji.geo.common.main.Localization;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 
 import org.mozilla.javascript.BaseFunction;
@@ -10,7 +11,7 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.Scriptable;
 
 /**
- * Rhino JavaScript 执行工具（移植并精简自 desktop CallJavaScript）。
+ * Rhino JavaScript 执行工具 (移植并精简自 desktop CallJavaScript).
  */
 public final class GfvCallJavaScript {
 
@@ -31,8 +32,9 @@ public final class GfvCallJavaScript {
             try {
                 cx.evaluateString(scope, app.getKernel().getLibraryJavaScript(),
                         app.getLocalization().getMenu("ErrorAtLine"), 1, null);
-            } catch (Throwable ignored) {
-                // 全局脚本错误由具体脚本执行时报告
+            } catch (Throwable e) {
+                // 全局脚本错误由具体脚本执行时报告, 此处仅记录调试日志
+                Log.debug(e);
             }
             return scope;
         }
@@ -70,7 +72,7 @@ public final class GfvCallJavaScript {
     }
 
     /**
-     * 仅允许白名单 Java 类（复用 common-jre 的 ScriptUtil 与 GgbAPIHeadless）。
+     * 仅允许白名单 Java 类 (复用 common-jre 的 ScriptUtil 与 GgbAPIHeadless).
      */
     public static final class SandboxClassShutter implements ClassShutter {
         @Override

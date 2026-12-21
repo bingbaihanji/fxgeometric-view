@@ -63,10 +63,10 @@ import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 
 /**
- * GFV 代数区（对照 GeoGebra desktop 的 AlgebraViewD / AlgebraTree 移植）。
+ * GFV 代数区 (对照 GeoGebra desktop 的 AlgebraViewD / AlgebraTree 移植).
  * <p>
- * 数据层复用公共 {@link AlgebraViewUIAdapter} 与 {@link AlgebraViewItems}；本类负责 JavaFX
- * 渲染（LaTeX 行、显隐大理石、滑块、分组标题）、行内编辑、选择同步与右键菜单。
+ * 数据层复用公共 {@link AlgebraViewUIAdapter} 与 {@link AlgebraViewItems}; 本类负责 JavaFX
+ * 渲染 (LaTeX 行, 显隐大理石, 滑块, 分组标题), 行内编辑, 选择同步与右键菜单.
  */
 public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDelegate,
         AlgebraViewItems.Listener, SettingListener<AlgebraSettings> {
@@ -129,12 +129,12 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     public void setShowingVisible(boolean visible) {
         this.showingVisible = visible;
         if (!visible) {
-            // 保持 adapter 可见以继续维护 items；仅在 UI 状态上反映隐藏
+            // 保持 adapter 可见以继续维护 items; 仅在 UI 状态上反映隐藏
         }
     }
 
     /**
-     * 重新同步全部对象（辅助对象开关、文件加载、设置变化后调用）。
+     * 重新同步全部对象 (辅助对象开关, 文件加载, 设置变化后调用).
      */
     public void reloadItems() {
         runOnFx(() -> {
@@ -158,7 +158,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     }
 
     /**
-     * @return 当前显示的对象行数（用于冒烟测试/诊断）
+     * @return 当前显示的对象行数 (用于冒烟测试/诊断)
      */
     public int getRowCount() {
         return rowsById.size();
@@ -214,7 +214,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
 
     @Override
     public void updatePreviewFromInputBar(GeoElement[] geos, GeoElement original) {
-        // 预览行由输入栏处理；代数区刷新现有对象
+        // 预览行由输入栏处理; 代数区刷新现有对象
         scheduleRebuild();
     }
 
@@ -227,7 +227,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         runOnFx(() -> {
             boolean showAux = app.showAuxiliaryObjects();
             if (settings.getShowAuxiliaryObjects() != showAux) {
-                // 设置变化（例如文件加载）时同步到 app 标记
+                // 设置变化 (例如文件加载)时同步到 app 标记
                 app.setShowAuxiliaryObjects(settings.getShowAuxiliaryObjects());
             }
             adapter.reload();
@@ -379,8 +379,9 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         if (idx >= 0) {
             try {
                 return Integer.parseInt(key.substring(idx + 1).trim());
-            } catch (NumberFormatException ignored) {
-                // fall through
+            } catch (NumberFormatException e) {
+                // 无法解析图层编号时回退为 0
+                Log.debug(e);
             }
         }
         return 0;
@@ -439,7 +440,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     }
 
     private void euclidianViewClicked(GeoElement geo, RowNode row) {
-        // M2 仅选择同步；模式点击在后续阶段补全
+        // M2 仅选择同步; 模式点击在后续阶段补全
     }
 
     private ArrayList<GeoElement> geosBetween(GeoElement a, GeoElement b) {
@@ -477,7 +478,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         }
         RowNode row = findRow(geo);
         if (row == null) {
-            // 可能被分组过滤，重新定位
+            // 可能被分组过滤, 重新定位
             rebuildRowsNow();
             row = findRow(geo);
         }
@@ -617,7 +618,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     }
 
     public void showContextMenuForGeometry(GeoElement geo) {
-        // 兼容命名：供外部调用
+        // 兼容命名: 供外部调用
         showContextMenuFor(geo);
     }
 
@@ -744,10 +745,10 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
 
     @Override
     public void doRemove(GeoElement geo) {
-        // 由 adapter 内部处理；此处保持兼容
+        // 由 adapter 内部处理; 此处保持兼容
     }
 
-    // View 接口（wrapper 不直接注册到 kernel，转发/空实现）
+    // View 接口 (wrapper 不直接注册到 kernel, 转发/空实现)
 
     @Override
     public void add(GeoElement geo) {
@@ -1071,7 +1072,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     }
 
     /**
-     * 输出行辅助：输出格式符号与切换按钮。
+     * 输出行辅助: 输出格式符号与切换按钮.
      */
     private final class AlgebraOutputFormat_next {
         private final AlgebraViewItem.OutputRowState state;

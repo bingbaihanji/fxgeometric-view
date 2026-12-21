@@ -190,7 +190,7 @@ public class GfvCopyPaste extends CopyPaste {
 						geo.getKernel().renameLabelInScripts(label, labelPrefix + label);
 					}
 
-					// TODO: check possible realLabel issues
+					// 移植说明: 暂缓核对 realLabel 与 labelPrefix 的同步问题, 相关上游逻辑保留为注释
 					// reallabel = ((GeoElement)geo).getRealLabel();
 					// if (!reallabel.equals( ((GeoElement)geo).getLabelSimple()
 					// )) {

@@ -39,13 +39,14 @@ import com.bingbaihanji.geo.common.kernel.matrix.Coords;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.zonem.api.structure.PrimitiveTopology;
 
 /**
  * 将 GeoGebra 3D 构造转换为 ZONEM 渲染快照.
  * <p>
- * 支持点、线段/直线/射线/向量/折线、多边形与多面体表面、平面、二次曲面(球/椭球/锥/柱)、
- * 圆/椭圆，以及坐标轴、xOy 网格与平面底板装饰.
+ * 支持点, 线段/直线/射线/向量/折线, 多边形与多面体表面, 平面, 二次曲面(球/椭球/锥/柱),
+ * 圆/椭圆, 以及坐标轴, xOy 网格与平面底板装饰.
  */
 public final class Gfv3DSceneBuilder {
 
@@ -120,7 +121,7 @@ public final class Gfv3DSceneBuilder {
     }
 
     /**
-     * 生成装饰对象(坐标轴、xOy 网格、xOy 平面底板).
+     * 生成装饰对象(坐标轴, xOy 网格, xOy 平面底板).
      *
      * @param builder 快照构建器
      * @param settings 3D 视图设置
@@ -1125,6 +1126,7 @@ public final class Gfv3DSceneBuilder {
             }
         } catch (RuntimeException e) {
             // 部分类型没有中点, 使用原点
+            Log.debug(e);
         }
         return new double[] {0, 0, 0};
     }
@@ -1171,6 +1173,7 @@ public final class Gfv3DSceneBuilder {
             }
         } catch (RuntimeException e) {
             // 维度不足 4 的坐标直接使用 x/y/z
+            Log.debug(e);
         }
         return new double[] {x, y, z};
     }

@@ -610,8 +610,9 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
             if (value != null && !Double.isNaN(value.getDouble())) {
                 return value.getDouble();
             }
-        } catch (RuntimeException ignored) {
-            // fallback below
+        } catch (RuntimeException e) {
+            // 无法通过代数处理器解析时回退到 Double.parseDouble
+            Log.debug(e);
         }
         try {
             double d = Double.parseDouble(text.trim());
@@ -737,8 +738,9 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
             if (parsedHigh != null) {
                 high = parsedHigh;
             }
-        } catch (RuntimeException ignored) {
+        } catch (RuntimeException e) {
             // 使用默认范围
+            Log.debug(e);
         }
 
         // 坐标轴

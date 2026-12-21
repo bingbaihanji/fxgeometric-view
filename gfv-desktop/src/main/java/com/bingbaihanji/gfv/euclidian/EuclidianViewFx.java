@@ -25,10 +25,10 @@ import javafx.scene.canvas.GraphicsContext;
 import javafx.scene.layout.Pane;
 
 /**
- * 基于 JavaFX Canvas 的 2D 绘图区（对照 GeoGebra desktop 的 EuclidianViewD 移植）。
+ * 基于 JavaFX Canvas 的 2D 绘图区 (对照 GeoGebra desktop 的 EuclidianViewD 移植).
  * <p>
- * 绘制委托公共类 {@link EuclidianView#paint(GGraphics2D)}，图形上下文为 {@link GGraphics2DFx}。
- * 背景不做离屏缓存（bgImage 为 null），每次直接绘制背景与对象。
+ * 绘制委托公共类 {@link EuclidianView#paint(GGraphics2D)}, 图形上下文为 {@link GGraphics2DFx}.
+ * 背景不做离屏缓存 (bgImage 为 null), 每次直接绘制背景与对象.
  */
 public class EuclidianViewFx extends EuclidianView {
 
@@ -83,7 +83,7 @@ public class EuclidianViewFx extends EuclidianView {
     }
 
     /**
-     * @return 承载绘图 Canvas 的 JavaFX 容器节点，放入主窗口布局
+     * @return 承载绘图 Canvas 的 JavaFX 容器节点, 放入主窗口布局
      */
     public Pane getContainer() {
         return container;
@@ -164,7 +164,7 @@ public class EuclidianViewFx extends EuclidianView {
     }
 
     /**
-     * 立即在 JavaFX 画布上重绘（需在 JavaFX 应用线程调用）。
+     * 立即在 JavaFX 画布上重绘 (需在 JavaFX 应用线程调用).
      */
     public void paintNow() {
         int w = getWidth();
@@ -187,7 +187,7 @@ public class EuclidianViewFx extends EuclidianView {
 
     @Override
     public void paintBackground(GGraphics2D g2) {
-        // 不使用离屏背景缓存：直接绘制背景图片列表 + 背景（网格/坐标轴）
+        // 不使用离屏背景缓存: 直接绘制背景图片列表 + 背景 (网格/坐标轴)
         drawBackgroundWithImages(g2, false);
     }
 
@@ -340,7 +340,7 @@ public class EuclidianViewFx extends EuclidianView {
     }
 
     // ------------------------------------------------------------------
-    // 空实现 / 占位（样式栏、下拉、提示、动画按钮等由后续阶段实现）
+    // 空实现: 样式栏, 下拉, 提示, 动画按钮等由后续阶段按需扩展
     // ------------------------------------------------------------------
 
     @Override
@@ -430,7 +430,7 @@ public class EuclidianViewFx extends EuclidianView {
     }
 
     /**
-     * 画布容器：负责把 Canvas 尺寸同步为容器布局尺寸。
+     * 画布容器: 负责把 Canvas 尺寸同步为容器布局尺寸.
      */
     private static final class CanvasPane extends Pane {
         private final Canvas canvas;

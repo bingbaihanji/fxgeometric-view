@@ -21,7 +21,7 @@ public final class GfvExportGraphicsFactory implements ExportGraphicsFactory {
     }
 
     /**
-     * 仅覆盖 fill 的导出图形上下文, 其他绘制方法由占位 JavaFX 画布吸收.
+     * 仅覆盖 fill 的导出图形上下文, 其他绘制方法由辅助 JavaFX 画布吸收.
      */
     private static final class GfvExportGraphics extends GGraphics2DFx {
 
