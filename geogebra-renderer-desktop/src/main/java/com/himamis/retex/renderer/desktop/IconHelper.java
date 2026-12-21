@@ -48,7 +48,7 @@ import java.awt.Component;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 import com.himamis.retex.renderer.desktop.graphics.Graphics2DD;
 import com.himamis.retex.renderer.share.Colors;

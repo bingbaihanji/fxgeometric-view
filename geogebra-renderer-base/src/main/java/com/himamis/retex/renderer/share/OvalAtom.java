@@ -45,7 +45,7 @@
 
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 /**
  * An atom representing a boxed base atom.

@@ -51,7 +51,7 @@ import java.net.URL;
 
 import javax.imageio.ImageIO;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 import com.himamis.retex.renderer.share.platform.FactoryProvider;
 import com.himamis.retex.renderer.share.platform.graphics.GraphicsFactory;

@@ -50,7 +50,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ListIterator;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 import com.himamis.retex.renderer.share.platform.graphics.Graphics2DInterface;
 

@@ -43,8 +43,8 @@
  */
 package com.himamis.retex.renderer.desktop.font;
 
-import org.geogebra.common.awt.GRectangle2D;
-import org.geogebra.desktop.awt.GGenericRectangle2DD;
+import com.bingbaihanji.geo.common.awt.GRectangle2D;
+import com.bingbaihanji.geo.desktop.awt.GGenericRectangle2DD;
 
 import com.himamis.retex.renderer.desktop.graphics.Graphics2DD;
 import com.himamis.retex.renderer.share.platform.font.TextLayout;

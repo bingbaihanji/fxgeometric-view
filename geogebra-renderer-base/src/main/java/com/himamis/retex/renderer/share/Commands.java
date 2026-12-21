@@ -49,7 +49,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 import com.himamis.retex.renderer.share.commands.Command;
 import com.himamis.retex.renderer.share.commands.Command0A;

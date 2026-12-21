@@ -43,8 +43,8 @@
  */
 package com.himamis.retex.renderer.share.platform;
 
-import org.geogebra.common.awt.AwtFactory;
-import org.geogebra.common.awt.GBasicStroke;
+import com.bingbaihanji.geo.common.awt.AwtFactory;
+import com.bingbaihanji.geo.common.awt.GBasicStroke;
 
 import com.himamis.retex.renderer.share.platform.graphics.GraphicsFactory;
 import com.himamis.retex.renderer.share.platform.graphics.Image;

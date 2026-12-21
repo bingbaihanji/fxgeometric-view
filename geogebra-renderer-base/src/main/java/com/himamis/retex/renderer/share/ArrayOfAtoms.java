@@ -48,7 +48,7 @@ package com.himamis.retex.renderer.share;
 import java.util.ArrayList;
 import java.util.HashMap;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 public class ArrayOfAtoms implements AtomConsumer {
 

@@ -1,6 +1,6 @@
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 public class CursorAtom extends Atom {
 

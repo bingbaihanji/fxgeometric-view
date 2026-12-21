@@ -43,9 +43,9 @@
  */
 package com.himamis.retex.renderer.share.platform;
 
-import org.geogebra.common.awt.AwtFactory;
-import org.geogebra.common.awt.GLine2D;
-import org.geogebra.common.awt.GRectangle2D;
+import com.bingbaihanji.geo.common.awt.AwtFactory;
+import com.bingbaihanji.geo.common.awt.GLine2D;
+import com.bingbaihanji.geo.common.awt.GRectangle2D;
 
 public class Geom {
 

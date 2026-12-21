@@ -48,7 +48,7 @@ package com.himamis.retex.renderer.share;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.geogebra.common.awt.GRectangle2D;
+import com.bingbaihanji.geo.common.awt.GRectangle2D;
 
 import com.himamis.retex.renderer.share.platform.FontAdapter;
 import com.himamis.retex.renderer.share.platform.Graphics;

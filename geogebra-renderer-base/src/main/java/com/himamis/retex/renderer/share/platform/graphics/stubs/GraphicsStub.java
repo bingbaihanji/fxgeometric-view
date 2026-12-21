@@ -3,11 +3,11 @@ package com.himamis.retex.renderer.share.platform.graphics.stubs;
 import java.util.ArrayList;
 import java.util.List;
 
-import org.geogebra.common.awt.AwtFactory;
-import org.geogebra.common.awt.GAffineTransform;
-import org.geogebra.common.awt.GBasicStroke;
-import org.geogebra.common.awt.GColor;
-import org.geogebra.common.awt.GShape;
+import com.bingbaihanji.geo.common.awt.AwtFactory;
+import com.bingbaihanji.geo.common.awt.GAffineTransform;
+import com.bingbaihanji.geo.common.awt.GBasicStroke;
+import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GShape;
 
 import com.himamis.retex.renderer.share.platform.font.Font;
 import com.himamis.retex.renderer.share.platform.font.FontRenderContext;

@@ -44,7 +44,7 @@
 
 package com.himamis.retex.renderer.share.platform.font;
 
-import org.geogebra.common.awt.GRectangle2D;
+import com.bingbaihanji.geo.common.awt.GRectangle2D;
 
 import com.himamis.retex.renderer.share.platform.graphics.Graphics2DInterface;
 

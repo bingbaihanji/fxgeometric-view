@@ -48,8 +48,8 @@
 
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.GBasicStroke;
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GBasicStroke;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 import com.himamis.retex.renderer.share.platform.Geom;
 import com.himamis.retex.renderer.share.platform.Graphics;

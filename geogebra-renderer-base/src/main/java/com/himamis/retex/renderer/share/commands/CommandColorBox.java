@@ -1,6 +1,6 @@
 package com.himamis.retex.renderer.share.commands;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 import com.himamis.retex.renderer.share.Atom;
 import com.himamis.retex.renderer.share.FBoxAtom;

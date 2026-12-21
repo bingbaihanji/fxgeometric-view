@@ -46,7 +46,7 @@
 
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 /**
  * An atom representing the foreground and background color of an other atom.

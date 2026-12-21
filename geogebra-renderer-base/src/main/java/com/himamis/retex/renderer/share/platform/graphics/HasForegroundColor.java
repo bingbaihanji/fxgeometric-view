@@ -43,7 +43,7 @@
  */
 package com.himamis.retex.renderer.share.platform.graphics;
 
-import org.geogebra.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GColor;
 
 public interface HasForegroundColor {
 

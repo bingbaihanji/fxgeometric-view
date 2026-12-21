@@ -50,14 +50,14 @@ import java.awt.RenderingHints.Key;
 import java.awt.geom.AffineTransform;
 import java.util.LinkedList;
 
-import org.geogebra.common.awt.GAffineTransform;
-import org.geogebra.common.awt.GBasicStroke;
-import org.geogebra.common.awt.GColor;
-import org.geogebra.common.awt.GShape;
-import org.geogebra.common.awt.RenderingHints;
-import org.geogebra.desktop.awt.GAffineTransformD;
-import org.geogebra.desktop.awt.GBasicStrokeD;
-import org.geogebra.desktop.awt.GShapeD;
+import com.bingbaihanji.geo.common.awt.GAffineTransform;
+import com.bingbaihanji.geo.common.awt.GBasicStroke;
+import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GShape;
+import com.bingbaihanji.geo.common.awt.RenderingHints;
+import com.bingbaihanji.geo.desktop.awt.GAffineTransformD;
+import com.bingbaihanji.geo.desktop.awt.GBasicStrokeD;
+import com.bingbaihanji.geo.desktop.awt.GShapeD;
 
 import com.himamis.retex.renderer.desktop.font.FontD;
 import com.himamis.retex.renderer.desktop.font.FontRenderContextD;

@@ -45,9 +45,9 @@
 
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.GAffineTransform;
-import org.geogebra.common.awt.GBasicStroke;
-import org.geogebra.common.awt.GLine2D;
+import com.bingbaihanji.geo.common.awt.GAffineTransform;
+import com.bingbaihanji.geo.common.awt.GBasicStroke;
+import com.bingbaihanji.geo.common.awt.GLine2D;
 
 import com.himamis.retex.renderer.share.platform.graphics.BasicStroke;
 import com.himamis.retex.renderer.share.platform.graphics.Graphics2DInterface;

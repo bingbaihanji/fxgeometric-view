@@ -48,9 +48,9 @@
 
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.GColor;
-import org.geogebra.common.awt.GRectangle2D;
-import org.geogebra.common.awt.RenderingHints;
+import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.awt.GRectangle2D;
+import com.bingbaihanji.geo.common.awt.RenderingHints;
 
 import com.himamis.retex.renderer.share.TeXConstants.Align;
 import com.himamis.retex.renderer.share.platform.FactoryProvider;

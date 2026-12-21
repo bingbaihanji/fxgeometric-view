@@ -45,7 +45,7 @@
 
 package com.himamis.retex.renderer.share;
 
-import org.geogebra.common.awt.RenderingHints;
+import com.bingbaihanji.geo.common.awt.RenderingHints;
 
 import com.himamis.retex.renderer.share.platform.graphics.Graphics2DInterface;
 import com.himamis.retex.renderer.share.platform.graphics.Image;

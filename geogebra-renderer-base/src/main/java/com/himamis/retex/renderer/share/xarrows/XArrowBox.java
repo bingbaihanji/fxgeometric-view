@@ -1,7 +1,7 @@
 package com.himamis.retex.renderer.share.xarrows;
 
-import org.geogebra.common.awt.AwtFactory;
-import org.geogebra.common.awt.GGeneralPath;
+import com.bingbaihanji.geo.common.awt.AwtFactory;
+import com.bingbaihanji.geo.common.awt.GGeneralPath;
 
 import com.himamis.retex.renderer.share.Box;
 import com.himamis.retex.renderer.share.FontInfo;
