@@ -8,21 +8,16 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-renderer-base</artifactId>
-    <description>retex LaTeX 公式排版共享层，与平台无关（移植自 GeoGebra shared/renderer-base）</description>
+    <artifactId>geo-canvas-base</artifactId>
+    <description>GeoGebra 图形绘制抽象层：G* 绘图接口与 AwtFactory，与平台无关（移植自 GeoGebra shared/canvas-base）</description>
     <dependencies>
-        <dependency>
-            <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-canvas-base</artifactId>
-            <version>${project.version}</version>
-        </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
         </dependency>
         <dependency>
-            <groupId>com.google.j2objc</groupId>
-            <artifactId>j2objc-annotations</artifactId>
+            <groupId>com.github.spotbugs</groupId>
+            <artifactId>spotbugs-annotations</artifactId>
         </dependency>
     </dependencies>
 </project>

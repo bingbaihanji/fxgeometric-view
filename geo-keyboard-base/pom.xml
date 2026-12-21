@@ -8,6 +8,6 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-keyboard-base</artifactId>
+    <artifactId>geo-keyboard-base</artifactId>
     <description>虚拟键盘与键盘布局的共享定义（移植自 GeoGebra shared/keyboard-base）</description>
 </project>

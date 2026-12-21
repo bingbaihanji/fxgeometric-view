@@ -66,16 +66,16 @@ GFV（GeoFunVis，几何函数可视化）以 **FXGeometricView 为工程父本*
 
 | 模块目录 | 来源 | 作用（对应 pom `<description>`） |
 |---|---|---|
-| `geogebra-canvas-base` | `shared/canvas-base` | GeoGebra 图形绘制抽象层（G* 接口与 AwtFactory），平台无关 |
-| `geogebra-renderer-base` | `shared/renderer-base` | retex LaTeX 公式排版共享层，平台无关 |
-| `geogebra-keyboard-base` | `shared/keyboard-base` | 虚拟键盘/键盘布局共享定义 |
-| `geogebra-editor-base` | `shared/editor-base`（含 generated javacc） | 数学公式编辑器共享内核（MathField、模板、LaTeX 解析） |
-| `geogebra-common` | `shared/common`（含 generated javacc 与 resources） | GeoGebra 平台无关数学内核：代数、几何对象、算法、命令、XML 序列化、抽象 GUI 模型 |
-| `geogebra-common-jre` | `shared/common-jre`（含 398 个语言 properties） | GeoGebra 的 JRE 平台实现：XML IO、本地化、Rhino 脚本、Giac CAS 绑定、无界面 App 基类 |
-| `geogebra-giac-jni` | `shared/giac-jni` | Giac CAS 的 JNI 绑定 |
-| `geogebra-canvas-desktop` | `desktop/canvas-desktop` | 过渡期 AWT 版 G*/AwtFactory 实现（`renderer-desktop` 与无界面测试依赖；登记兜底） |
-| `geogebra-renderer-desktop` | `desktop/renderer-desktop`（含字体资源） | 过渡期 AWT 离屏 LaTeX 渲染实现（登记兜底，后续替换为 JavaFX 实现） |
-| `geogebra-canvas-javafx` | 新建 | 基于 JavaFX Canvas 的 `com.bingbaihanji.geo.common.awt`（G*）与 `AwtFactory` 实现 |
+| `geo-canvas-base` | `shared/canvas-base` | GeoGebra 图形绘制抽象层（G* 接口与 AwtFactory），平台无关 |
+| `geo-renderer-base` | `shared/renderer-base` | retex LaTeX 公式排版共享层，平台无关 |
+| `geo-keyboard-base` | `shared/keyboard-base` | 虚拟键盘/键盘布局共享定义 |
+| `geo-editor-base` | `shared/editor-base`（含 generated javacc） | 数学公式编辑器共享内核（MathField、模板、LaTeX 解析） |
+| `geo-common` | `shared/common`（含 generated javacc 与 resources） | GeoGebra 平台无关数学内核：代数、几何对象、算法、命令、XML 序列化、抽象 GUI 模型 |
+| `geo-common-jre` | `shared/common-jre`（含 398 个语言 properties） | GeoGebra 的 JRE 平台实现：XML IO、本地化、Rhino 脚本、Giac CAS 绑定、无界面 App 基类 |
+| `geo-giac-jni` | `shared/giac-jni` | Giac CAS 的 JNI 绑定 |
+| `geo-canvas-desktop` | `desktop/canvas-desktop` | 过渡期 AWT 版 G*/AwtFactory 实现（`renderer-desktop` 与无界面测试依赖；登记兜底） |
+| `geo-renderer-desktop` | `desktop/renderer-desktop`（含字体资源） | 过渡期 AWT 离屏 LaTeX 渲染实现（登记兜底，后续替换为 JavaFX 实现） |
+| `geo-canvas-javafx` | 新建 | 基于 JavaFX Canvas 的 `com.bingbaihanji.geo.common.awt`（G*）与 `AwtFactory` 实现 |
 | `gfv-desktop` | 新建（移植 `desktop/desktop`） | GFV 桌面版 JavaFX 应用壳：AppFx、主窗口、2D 绘图区、代数区、输入栏、工具栏、菜单、对话框、布局、启动入口 |
 | `fxgeometric-legacy` | 现有 `src/`（迁入） | 旧 FXGeometricView 代码的过渡模块（已删除自有序列化），功能被新壳逐项替代后删除 |
 
@@ -83,13 +83,13 @@ GFV（GeoFunVis，几何函数可视化）以 **FXGeometricView 为工程父本*
 
 ```
 fxgeometric-legacy （过渡，仅依赖自身；io 已删除）
-gfv-desktop → geogebra-canvas-javafx + geogebra-common-jre + geogebra-common + geogebra-common-jre → geogebra-giac-jni
-geogebra-common-jre → geogebra-common
-geogebra-common → geogebra-editor-base + geogebra-renderer-base + geogebra-canvas-base + geogebra-keyboard-base
-geogebra-editor-base → geogebra-renderer-base
-geogebra-renderer-base → geogebra-canvas-base
-geogebra-renderer-desktop → geogebra-renderer-base + geogebra-canvas-desktop
-geogebra-canvas-desktop → geogebra-canvas-base
+gfv-desktop → geo-canvas-javafx + geo-common-jre + geo-common + geo-common-jre → geo-giac-jni
+geo-common-jre → geo-common
+geo-common → geo-editor-base + geo-renderer-base + geo-canvas-base + geo-keyboard-base
+geo-editor-base → geo-renderer-base
+geo-renderer-base → geo-canvas-base
+geo-renderer-desktop → geo-renderer-base + geo-canvas-desktop
+geo-canvas-desktop → geo-canvas-base
 ```
 
 ### 4.2 第三方依赖（本地仓库已有，Maven 离线可用）
@@ -106,7 +106,7 @@ geogebra-canvas-desktop → geogebra-canvas-base
 
 | GeoGebra 抽象/接口 | desktop 实现 | GFV 实现 |
 |---|---|---|
-| `AwtFactory`（`XxxFactory` 原型） | `AwtFactoryD` | `AwtFactoryFx`（`geogebra-canvas-javafx`） |
+| `AwtFactory`（`XxxFactory` 原型） | `AwtFactoryD` | `AwtFactoryFx`（`geo-canvas-javafx`） |
 | `GGraphics2D` | `GGraphics2DD`（包装 `java.awt.Graphics2D`） | `GGraphics2DFx`（包装 JavaFX `GraphicsContext`，支持变换/裁剪/描边/填充/渐变/图片/文字） |
 | `GGeneralPath`/`GShape`/`GAffineTransform`/`GBasicStroke`/`GColor`/`GGradientPaint`/`GAlphaComposite` 等 | `canvas-desktop` 包装 AWT | `canvas-javafx` 包装 JavaFX 对应类型 |
 | `GBufferedImage`/`MyImage` | `GBufferedImageD`/`MyImageD` | JavaFX `WritableImage`/`PixelWriter` 实现 |
@@ -202,7 +202,7 @@ geogebra-canvas-desktop → geogebra-canvas-base
 
 - **性能**：常规构造（< 500 对象）平移/缩放流畅；打开 `.ggb` 与启动时间与 GeoGebra 同量级。
 - **兼容性**：`.ggb` 双向兼容；命令行语法、错误信息一致；`XML` 结构保持 GeoGebra 标准。
-- **可维护性**：模块边界单向；GeoGebra 原文件改动最小化，适配集中在 `geogebra-canvas-javafx`、`gfv-desktop`；兜底项有登记。
+- **可维护性**：模块边界单向；GeoGebra 原文件改动最小化，适配集中在 `geo-canvas-javafx`、`gfv-desktop`；兜底项有登记。
 - **可构建性**：`mvn test` 通过；Maven 构建可离线运行（依赖均在本地仓库或标准中央仓库坐标）。
 - **平台**：Windows/macOS/Linux，JDK 17+，JavaFX 17.0.6。
 - **测试**：每个里程碑补齐核心回归测试（JUnit 5）；`.ggb` 往返、命令解析、渲染快照。

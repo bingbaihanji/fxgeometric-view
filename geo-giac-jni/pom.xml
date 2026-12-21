@@ -8,6 +8,6 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-giac-jni</artifactId>
+    <artifactId>geo-giac-jni</artifactId>
     <description>Giac 计算机代数系统的 JNI Java 绑定（移植自 GeoGebra shared/giac-jni）</description>
 </project>

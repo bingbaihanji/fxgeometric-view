@@ -6,13 +6,13 @@
 
 | 编号 | 组件/能力 | 过渡实现 | 原因 | 所在模块/类 | 退出计划 | 阶段 | 状态 |
 |---|---|---|---|---|---|---|---|
-| FB-01 | LaTeX/公式排版渲染（retex） | 复用 `geogebra-renderer-desktop`，在 AWT `BufferedImage` 上离屏渲染后转为 JavaFX `Image` 贴到 Canvas | retex 的图形工厂目前只有 desktop(AWT) 与 web 实现；移植到 JavaFX 工具体量大 | `geogebra-renderer-desktop`（过渡模块） | 新建 `renderer-javafx`，按 `com.himamis.retex.renderer.share` 契约实现 JavaFX `GraphicsFactory`/`FontFactory`，替换离屏路径 | M1 起过渡；M4 前替换 | 已登记 |
-| FB-02 | 文字度量与排版（`GFont`/`GFontRenderContext`/`GTextLayout`） | 首期 `GTextLayoutFx` 借助 AWT `FontMetrics`/`TextLayout` 获取度量与基线 | JavaFX `Text` 的字体度量与 AWT 存在差异，直接切换会导致标签/刻度排版偏移，影响与 GeoGebra 的一致性 | `geogebra-canvas-javafx` | 在 `canvas-javafx` 内建立 JavaFX 度量实现并用对照测试验证后切换 | M1 起过渡；M3 前替换 | 已登记 |
-| FB-03 | 图片编解码（PNG/JPG 等）与剪贴板图片 | 首期用 `javax.imageio.ImageIO` 读写后在 AWT `BufferedImage` 与 JavaFX `WritableImage` 间转换 | 兼容 `.ggb` 内嵌图片与缩略图读写；JavaFX `Image` 编解码能力有限 | `geogebra-common-jre` / `gfv-desktop` 的 `GfvXmlio`、图片服务 | 评估 JavaFX `Image` 原生能力后替换仅限打开/保存图片的部分；导出编码保留 AWT 并持续登记 | M0-M1 | 已登记 |
+| FB-01 | LaTeX/公式排版渲染（retex） | 复用 `geo-renderer-desktop`，在 AWT `BufferedImage` 上离屏渲染后转为 JavaFX `Image` 贴到 Canvas | retex 的图形工厂目前只有 desktop(AWT) 与 web 实现；移植到 JavaFX 工具体量大 | `geo-renderer-desktop`（过渡模块） | 新建 `renderer-javafx`，按 `com.himamis.retex.renderer.share` 契约实现 JavaFX `GraphicsFactory`/`FontFactory`，替换离屏路径 | M1 起过渡；M4 前替换 | 已登记 |
+| FB-02 | 文字度量与排版（`GFont`/`GFontRenderContext`/`GTextLayout`） | 首期 `GTextLayoutFx` 借助 AWT `FontMetrics`/`TextLayout` 获取度量与基线 | JavaFX `Text` 的字体度量与 AWT 存在差异，直接切换会导致标签/刻度排版偏移，影响与 GeoGebra 的一致性 | `geo-canvas-javafx` | 在 `canvas-javafx` 内建立 JavaFX 度量实现并用对照测试验证后切换 | M1 起过渡；M3 前替换 | 已登记 |
+| FB-03 | 图片编解码（PNG/JPG 等）与剪贴板图片 | 首期用 `javax.imageio.ImageIO` 读写后在 AWT `BufferedImage` 与 JavaFX `WritableImage` 间转换 | 兼容 `.ggb` 内嵌图片与缩略图读写；JavaFX `Image` 编解码能力有限 | `geo-common-jre` / `gfv-desktop` 的 `GfvXmlio`、图片服务 | 评估 JavaFX `Image` 原生能力后替换仅限打开/保存图片的部分；导出编码保留 AWT 并持续登记 | M0-M1 | 已登记 |
 | FB-04 | 导出（PDF/EMF/EPS/GIF 等） | 后续阶段按需复用 freehep/AWT 或动画 GIF 编码实现 | GeoGebra desktop 的导出实现基于 AWT/Graphics2D | 待定（导出阶段） | 优先 PNG/SVG 走 JavaFX 原生；其余保留 AWT 并登记 | M4 | 预留 |
 | FB-05 | 打印 | 后续阶段通过 AWT `Printable`/JavaFX `PrinterJob` 实现 | JavaFX 17 无内置打印 API | 待定 | 引入 `javafx.print.PrinterJob`，必要时用 AWT 兜底 | M4 | 预留 |
-| FB-06 | AWT 版 `G*`/`AwtFactory` 实现 | 复制 `desktop/canvas-desktop` 为 `geogebra-canvas-desktop`，供过渡期 `geogebra-renderer-desktop` 与无界面测试（`.ggb` 往返）使用 | `renderer-desktop` 依赖其 AWT 类；无界面冒烟测试需要可用的 `AwtFactory` | `geogebra-canvas-desktop` | 新 UI 全部走 `geogebra-canvas-javafx`；retex 迁移后不再作为运行时依赖，仅测试保留 | M0 起过渡 | 已登记 |
-| FB-07 | 几何布尔/轮廓运算 | `geogebra-canvas-javafx` 中 `GGeneralPathFx`/`GAreaFx`/`GBasicStrokeFx`/各 `GRectangle2DFx` 等用 `java.awt.geom`（`Path2D`/`Area`/`BasicStroke`/`Line2D` 等）做纯数学几何运算（contains/intersects/布尔加减/描边轮廓/边界计算），不涉及 AWT 绘制或 Swing 组件 | JavaFX `GraphicsContext` 只提供绘制，无路径包含判断、区域布尔运算、描边轮廓 API | `geogebra-canvas-javafx/.../awt/*Fx` | 如需彻底去除 AWT，可在后续用纯 Java 几何实现替换（性能敏感处已按需缓存）；当前不作为渲染路径 | M1 | 已登记 |
+| FB-06 | AWT 版 `G*`/`AwtFactory` 实现 | 复制 `desktop/canvas-desktop` 为 `geo-canvas-desktop`，供过渡期 `geo-renderer-desktop` 与无界面测试（`.ggb` 往返）使用 | `renderer-desktop` 依赖其 AWT 类；无界面冒烟测试需要可用的 `AwtFactory` | `geo-canvas-desktop` | 新 UI 全部走 `geo-canvas-javafx`；retex 迁移后不再作为运行时依赖，仅测试保留 | M0 起过渡 | 已登记 |
+| FB-07 | 几何布尔/轮廓运算 | `geo-canvas-javafx` 中 `GGeneralPathFx`/`GAreaFx`/`GBasicStrokeFx`/各 `GRectangle2DFx` 等用 `java.awt.geom`（`Path2D`/`Area`/`BasicStroke`/`Line2D` 等）做纯数学几何运算（contains/intersects/布尔加减/描边轮廓/边界计算），不涉及 AWT 绘制或 Swing 组件 | JavaFX `GraphicsContext` 只提供绘制，无路径包含判断、区域布尔运算、描边轮廓 API | `geo-canvas-javafx/.../awt/*Fx` | 如需彻底去除 AWT，可在后续用纯 Java 几何实现替换（性能敏感处已按需缓存）；当前不作为渲染路径 | M1 | 已登记 |
 
 ## 说明
 

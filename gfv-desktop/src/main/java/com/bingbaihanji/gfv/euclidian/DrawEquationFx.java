@@ -26,7 +26,7 @@ import javafx.scene.image.WritableImage;
 /**
  * JavaFX 平台的公式渲染实现（对照 GeoGebra desktop 的 DrawEquationD 移植）。
  * <p>
- * 过渡方案（登记 FB-01）：复用 geogebra-renderer-desktop 的 AWT 离屏渲染，将结果转为 JavaFX 图像后绘制到
+ * 过渡方案（登记 FB-01）：复用 geo-renderer-desktop 的 AWT 离屏渲染，将结果转为 JavaFX 图像后绘制到
  * {@link com.bingbaihanji.geo.javafx.awt.GGraphics2DFx}；后续替换为原生 JavaFX retex 工厂。
  */
 public class DrawEquationFx extends DrawEquation {

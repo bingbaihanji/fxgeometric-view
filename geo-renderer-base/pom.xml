@@ -8,12 +8,12 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-editor-base</artifactId>
-    <description>数学公式编辑器共享内核：MathField、公式模板与 LaTeX 解析（移植自 GeoGebra shared/editor-base）</description>
+    <artifactId>geo-renderer-base</artifactId>
+    <description>retex LaTeX 公式排版共享层，与平台无关（移植自 GeoGebra shared/renderer-base）</description>
     <dependencies>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-renderer-base</artifactId>
+            <artifactId>geo-canvas-base</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

@@ -8,13 +8,21 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-canvas-desktop</artifactId>
-    <description>过渡期 AWT 版 G* 与 AwtFactory 实现，供 renderer-desktop 与无界面测试使用（移植自 GeoGebra desktop/canvas-desktop，已登记 Swing/AWT 兜底清单）</description>
+    <artifactId>geo-editor-base</artifactId>
+    <description>数学公式编辑器共享内核：MathField、公式模板与 LaTeX 解析（移植自 GeoGebra shared/editor-base）</description>
     <dependencies>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-canvas-base</artifactId>
+            <artifactId>geo-renderer-base</artifactId>
             <version>${project.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.jspecify</groupId>
+            <artifactId>jspecify</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.google.j2objc</groupId>
+            <artifactId>j2objc-annotations</artifactId>
         </dependency>
     </dependencies>
 </project>

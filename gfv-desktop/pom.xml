@@ -13,22 +13,22 @@
     <dependencies>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-common</artifactId>
+            <artifactId>geo-common</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-common-jre</artifactId>
+            <artifactId>geo-common-jre</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-canvas-javafx</artifactId>
+            <artifactId>geo-canvas-javafx</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-renderer-desktop</artifactId>
+            <artifactId>geo-renderer-desktop</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>

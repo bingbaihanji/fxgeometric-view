@@ -8,16 +8,13 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-canvas-base</artifactId>
-    <description>GeoGebra 图形绘制抽象层：G* 绘图接口与 AwtFactory，与平台无关（移植自 GeoGebra shared/canvas-base）</description>
+    <artifactId>geo-canvas-desktop</artifactId>
+    <description>过渡期 AWT 版 G* 与 AwtFactory 实现，供 renderer-desktop 与无界面测试使用（移植自 GeoGebra desktop/canvas-desktop，已登记 Swing/AWT 兜底清单）</description>
     <dependencies>
         <dependency>
-            <groupId>org.jspecify</groupId>
-            <artifactId>jspecify</artifactId>
-        </dependency>
-        <dependency>
-            <groupId>com.github.spotbugs</groupId>
-            <artifactId>spotbugs-annotations</artifactId>
+            <groupId>com.bingbaihanji</groupId>
+            <artifactId>geo-canvas-base</artifactId>
+            <version>${project.version}</version>
         </dependency>
     </dependencies>
 </project>

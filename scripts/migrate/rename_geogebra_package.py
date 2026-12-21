@@ -17,15 +17,15 @@ import sys
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 MODULES = [
-    "geogebra-canvas-base",
-    "geogebra-renderer-base",
-    "geogebra-keyboard-base",
-    "geogebra-editor-base",
-    "geogebra-common",
-    "geogebra-common-jre",
-    "geogebra-giac-jni",
-    "geogebra-canvas-desktop",
-    "geogebra-renderer-desktop",
+    "geo-canvas-base",
+    "geo-renderer-base",
+    "geo-keyboard-base",
+    "geo-editor-base",
+    "geo-common",
+    "geo-common-jre",
+    "geo-giac-jni",
+    "geo-canvas-desktop",
+    "geo-renderer-desktop",
 ]
 
 TEXT_SUFFIXES = {".java", ".properties", ".xml", ".css", ".fxml", ".txt", ".json"}

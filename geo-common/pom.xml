@@ -8,52 +8,44 @@
         <artifactId>GeoFunVis</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
-    <artifactId>geogebra-common-jre</artifactId>
-    <description>GeoGebra 的 JRE 平台实现：XML 读写、本地化语言包、Rhino 脚本、Giac CAS 绑定与无界面 App 基类（移植自 GeoGebra shared/common-jre）</description>
+    <artifactId>geo-common</artifactId>
+    <description>GeoGebra 平台无关数学内核：代数、几何对象、算法、命令、XML 序列化与抽象 GUI 模型（移植自 GeoGebra shared/common）</description>
     <dependencies>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-common</artifactId>
+            <artifactId>geo-keyboard-base</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-editor-base</artifactId>
+            <artifactId>geo-editor-base</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-renderer-base</artifactId>
+            <artifactId>geo-renderer-base</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-giac-jni</artifactId>
+            <artifactId>geo-canvas-base</artifactId>
             <version>${project.version}</version>
         </dependency>
         <dependency>
-            <groupId>org.mozilla</groupId>
-            <artifactId>rhino</artifactId>
+            <groupId>org.apache</groupId>
+            <artifactId>math-cross-platform</artifactId>
         </dependency>
         <dependency>
             <groupId>org.jspecify</groupId>
             <artifactId>jspecify</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-api</artifactId>
-            <scope>test</scope>
+            <groupId>com.google.j2objc</groupId>
+            <artifactId>j2objc-annotations</artifactId>
         </dependency>
         <dependency>
-            <groupId>org.junit.jupiter</groupId>
-            <artifactId>junit-jupiter-engine</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.bingbaihanji</groupId>
-            <artifactId>geogebra-canvas-desktop</artifactId>
-            <version>${project.version}</version>
-            <scope>test</scope>
+            <groupId>com.github.spotbugs</groupId>
+            <artifactId>spotbugs-annotations</artifactId>
         </dependency>
     </dependencies>
 </project>

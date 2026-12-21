@@ -13,16 +13,16 @@
     <description>GeoFunVis（GFV）：基于 JavaFX 的 GeoGebra 桌面版复刻，工程父本为 FXGeometricView</description>
 
     <modules>
-        <module>geogebra-canvas-base</module>
-        <module>geogebra-renderer-base</module>
-        <module>geogebra-keyboard-base</module>
-        <module>geogebra-editor-base</module>
-        <module>geogebra-common</module>
-        <module>geogebra-giac-jni</module>
-        <module>geogebra-common-jre</module>
-        <module>geogebra-canvas-desktop</module>
-        <module>geogebra-renderer-desktop</module>
-        <module>geogebra-canvas-javafx</module>
+        <module>geo-canvas-base</module>
+        <module>geo-renderer-base</module>
+        <module>geo-keyboard-base</module>
+        <module>geo-editor-base</module>
+        <module>geo-common</module>
+        <module>geo-giac-jni</module>
+        <module>geo-common-jre</module>
+        <module>geo-canvas-desktop</module>
+        <module>geo-renderer-desktop</module>
+        <module>geo-canvas-javafx</module>
         <module>gfv-desktop</module>
         <module>fxgeometric-legacy</module>
     </modules>
