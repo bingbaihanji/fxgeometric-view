@@ -81,8 +81,8 @@ mvn -o -DskipTests package
 java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar --smokeTest=gfv-desktop/target/smoke/circles.ggb
 ```
 
-冒烟覆盖：2D 绘制/命令/撤销重做、所有面板与对话框、扩展视图（表格/CAS/构图协议/概率/数据分析）、脚本、导出、3D 渲染/拾取/往返、3D 设置页签与投影/颜色切换、3D STL 导出、网页 3D 导出兼容、关于对话框、打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
+冒烟覆盖：2D 绘制/命令/撤销重做、所有面板与对话框、扩展视图（表格/CAS/构图协议/概率/数据分析）、脚本、导出（PNG 与矢量 SVG/PDF 内容校验）、3D 渲染/拾取/往返、3D 设置页签与投影/颜色切换、3D STL 导出、网页 3D 导出兼容、关于对话框、打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
 
 ## 7. 已知简化项
 
-LaTeX retex AWT 离线渲染（FB-01）、`java.awt.geom` 纯几何运算（FB-07）、MathField 纯文本编辑（FB-08）、SVG/PDF 位图包装导出、3D 高级对象/完整风格栏与设定仍待后续批次补齐，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7-3d-and-migration-completion.md`。
+LaTeX retex AWT 离线渲染（FB-01）、`java.awt.geom` 纯几何运算（FB-07）、MathField 纯文本编辑（FB-08）、3D 高级对象/完整风格栏与设定仍待后续批次补齐；SVG/PDF 已改为矢量导出（几何与文字为矢量，LaTeX 公式以图像内嵌），详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7-3d-and-migration-completion.md`。

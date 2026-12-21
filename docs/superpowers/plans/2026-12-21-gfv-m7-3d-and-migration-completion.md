@@ -411,4 +411,13 @@ git commit -m "清理窗口菜单占位并同步 M7 文档"
 - [x] 表格增加剪贴板复制/粘贴/删除快捷键与多单元格制表符粘贴。
 - [x] 冒烟回归新增 `GFV_SMOKE_TEX` 与 TeX 导出单元测试。
 
-M7-B 后续待办：矢量 SVG/PDF 导出（替换位图包装）、概率表格与统计子页、CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出、虚拟键盘完整布局、动态练习网页导出。
+M7-B 后续待办：概率表格与统计子页、CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出、虚拟键盘完整布局、动态练习网页导出。
+
+## M7-B 第二批完成记录
+
+- [x] 矢量 SVG 导出：新增 `GfvSvgGraphics2D` 与 `GfvVectorPath`，复用 `EuclidianView.exportPaint` 输出 `<path>`/`<text>` 矢量元素，图像与 LaTeX 标签以 base64 内嵌；`GfvExportService.exportSvg`/`toSvg` 替换原 PNG 位图包装。
+- [x] 矢量 PDF 导出：新增 `GfvPdfGraphics2D`（iText 5 底层 `PdfContentByte`），输出矢量路径、Base-14 字体文字与 PNG 图像，支持裁剪、透明度、线型与变换；非 WinAnsi 文本在 JavaFX 线程上栅格化回退；`GfvExportService.exportPdf`/`toPdfBytes` 替换原位图包装。
+- [x] 单元测试：`GfvSvgGraphics2DTest`（5 项）与 `GfvPdfGraphics2DTest`（4 项）。
+- [x] 冒烟回归：`GFV_SMOKE_EXPORT` 增加 `svgVector`/`pdfVector` 校验；文档 `swing-a2d-fallback.md` FB-04 更新为已迁移并记录 M7-B 第二批状态。
+
+下一批建议：概率计算器概率表格/统计子页/导出到绘图区，随后进入 M8（FB-01 retex JavaFX 工厂、FB-07 纯 Java 几何、FB-08 MathField）。

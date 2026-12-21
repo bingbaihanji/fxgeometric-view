@@ -1,7 +1,7 @@
 package com.bingbaihanji.gfv.export;
 
+import java.io.ByteArrayOutputStream;
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -9,6 +9,7 @@ import java.util.Base64;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import com.bingbaihanji.geo.common.main.App.ExportType;
 import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 
@@ -20,9 +21,10 @@ import javafx.scene.image.WritableImage;
 import javafx.scene.transform.Transform;
 
 /**
- * GFV 图形导出服务: PNG 使用 JavaFX Canvas 快照 + 纯 Java PNG 编码 (无 AWT/ImageIO), SVG 内嵌 PNG 快照, PDF 通过 iText 5 嵌入图像.
+ * GFV 图形导出服务: PNG 使用 JavaFX Canvas 快照 + 纯 Java PNG 编码 (无 AWT/ImageIO), SVG/PDF 使用矢量图形上下文直接输出矢量路径与文字.
  * <p>
- * 首期 SVG/PDF 为位图包装 (非矢量/非可选中文字), 已在兜底清单登记, 后续替换为矢量导出.
+ * SVG 通过 {@link GfvSvgGraphics2D}、PDF 通过 {@link GfvPdfGraphics2D} 复用绘图区 {@code exportPaint} 渲染管线;
+ * LaTeX 公式标签与嵌入图片以 PNG/SVG 图像内嵌.
  */
 public final class GfvExportService {
 
@@ -118,7 +120,36 @@ public final class GfvExportService {
     }
 
     /**
-     * 导出 SVG: 首期以 PNG 位图嵌入合法 SVG 文档 (登记简化).
+     * 生成当前 2D 绘图区的矢量 SVG 文档文本.
+     *
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @return SVG 文档, 视图无效返回 null
+     */
+    public static String toSvg(EuclidianViewFx view, double scale) {
+        if (view == null) {
+            return null;
+        }
+        double s = scale <= 0 ? 1.0 : scale;
+        return callOnFxThread(() -> {
+            if (view.getApplication() == null) {
+                return null;
+            }
+            int w = view.getExportWidth();
+            int h = view.getExportHeight();
+            if (w <= 0 || h <= 0) {
+                return null;
+            }
+            int outW = (int) Math.ceil(w * s);
+            int outH = (int) Math.ceil(h * s);
+            GfvSvgGraphics2D graphics = new GfvSvgGraphics2D(outW, outH);
+            view.exportPaint(graphics, s, false, ExportType.SVG);
+            return graphics.toSvg();
+        });
+    }
+
+    /**
+     * 导出矢量 SVG 文件.
      *
      * @param file 目标文件
      * @param view 2D 绘图区
@@ -127,27 +158,58 @@ public final class GfvExportService {
      * @throws IOException 写文件失败
      */
     public static boolean exportSvg(File file, EuclidianViewFx view, double scale) throws IOException {
-        WritableImage image = snapshot(view, scale);
-        byte[] png = toPngBytes(image);
-        if (png.length == 0) {
+        String svg = toSvg(view, scale);
+        if (svg == null || svg.isEmpty()) {
             return false;
         }
-        int w = (int) Math.round(image.getWidth());
-        int h = (int) Math.round(image.getHeight());
-        String base64 = Base64.getEncoder().encodeToString(png);
-        String svg = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                + "<svg xmlns=\"http://www.w3.org/2000/svg\" "
-                + "xmlns:xlink=\"http://www.w3.org/1999/xlink\" "
-                + "width=\"" + w + "\" height=\"" + h + "\" viewBox=\"0 0 " + w + " " + h + "\">\n"
-                + "<image x=\"0\" y=\"0\" width=\"" + w + "\" height=\"" + h + "\" "
-                + "xlink:href=\"data:image/png;base64," + base64 + "\"/>\n"
-                + "</svg>\n";
         Files.writeString(file.toPath(), svg, StandardCharsets.UTF_8);
         return true;
     }
 
     /**
-     * 导出 PDF: 使用 iText 5 将 PNG 快照嵌入单页 PDF (登记为位图包装简化).
+     * 生成当前 2D 绘图区的矢量 PDF 字节.
+     *
+     * @param view 2D 绘图区
+     * @param scale 缩放倍率
+     * @return PDF 字节数组, 视图无效返回 null
+     * @throws IOException PDF 文档创建或写出失败
+     */
+    public static byte[] toPdfBytes(EuclidianViewFx view, double scale) throws IOException {
+        if (view == null) {
+            return null;
+        }
+        double s = scale <= 0 ? 1.0 : scale;
+        try {
+            return callOnFxThread(() -> {
+                if (view.getApplication() == null) {
+                    return null;
+                }
+                int w = view.getExportWidth();
+                int h = view.getExportHeight();
+                if (w <= 0 || h <= 0) {
+                    return null;
+                }
+                int outW = (int) Math.ceil(w * s);
+                int outH = (int) Math.ceil(h * s);
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                GfvPdfGraphics2D graphics = new GfvPdfGraphics2D(outW, outH, out);
+                try {
+                    view.exportPaint(graphics, s, false, ExportType.PDF_EMBEDFONTS);
+                } finally {
+                    graphics.finish();
+                }
+                return out.toByteArray();
+            });
+        } catch (RuntimeException ex) {
+            if (ex.getCause() instanceof IOException) {
+                throw (IOException) ex.getCause();
+            }
+            throw ex;
+        }
+    }
+
+    /**
+     * 导出矢量 PDF 文件.
      *
      * @param file 目标文件
      * @param view 2D 绘图区
@@ -156,26 +218,72 @@ public final class GfvExportService {
      * @throws IOException 写文件失败
      */
     public static boolean exportPdf(File file, EuclidianViewFx view, double scale) throws IOException {
-        WritableImage image = snapshot(view, scale);
-        byte[] png = toPngBytes(image);
-        if (png.length == 0) {
+        byte[] bytes = toPdfBytes(view, scale);
+        if (bytes == null || bytes.length == 0) {
             return false;
         }
-        float w = (float) image.getWidth();
-        float h = (float) image.getHeight();
-        com.itextpdf.text.Document document = new com.itextpdf.text.Document(
-                new com.itextpdf.text.Rectangle(w, h));
-        try (FileOutputStream out = new FileOutputStream(file)) {
-            com.itextpdf.text.pdf.PdfWriter.getInstance(document, out);
-            document.open();
-            com.itextpdf.text.Image pdfImage = com.itextpdf.text.Image.getInstance(png);
-            pdfImage.scaleAbsolute(w, h);
-            document.add(pdfImage);
-            document.close();
-        } catch (com.itextpdf.text.DocumentException e) {
-            throw new IOException(e);
-        }
+        Files.write(file.toPath(), bytes);
         return true;
+    }
+
+    /**
+     * JavaFX 线程任务.
+     *
+     * @param <T> 返回类型
+     */
+    @FunctionalInterface
+    private interface FxTask<T> {
+
+        // 在 JavaFX 应用线程执行并返回结果
+        T run() throws Exception;
+    }
+
+    /**
+     * 在 JavaFX 应用线程同步执行任务并返回结果.
+     *
+     * @param task 待执行任务
+     * @param <T> 返回类型
+     * @return 任务结果
+     */
+    private static <T> T callOnFxThread(FxTask<T> task) {
+        if (Platform.isFxApplicationThread()) {
+            try {
+                return task.run();
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new RuntimeException(e);
+            }
+        }
+        Object[] result = new Object[1];
+        Throwable[] error = new Throwable[1];
+        CountDownLatch latch = new CountDownLatch(1);
+        Platform.runLater(() -> {
+            try {
+                result[0] = task.run();
+            } catch (Throwable t) {
+                error[0] = t;
+            } finally {
+                latch.countDown();
+            }
+        });
+        try {
+            if (!latch.await(15, TimeUnit.SECONDS)) {
+                throw new IllegalStateException("Timed out waiting for JavaFX thread");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted waiting for JavaFX thread", e);
+        }
+        if (error[0] != null) {
+            if (error[0] instanceof RuntimeException) {
+                throw (RuntimeException) error[0];
+            }
+            throw new RuntimeException(error[0]);
+        }
+        @SuppressWarnings("unchecked")
+        T value = (T) result[0];
+        return value;
     }
 
     /**

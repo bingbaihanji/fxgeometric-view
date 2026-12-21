@@ -445,10 +445,42 @@ public final class GfvSmokeRunner {
                         .exportSvg(expSvg, ev, 1.0);
                 boolean pdfExported = com.bingbaihanji.gfv.export.GfvExportService
                         .exportPdf(expPdf, ev, 1.0);
+                boolean svgVector = false;
+                boolean pdfVector = false;
+                try {
+                    String svgText = Files.readString(expSvg.toPath(),
+                            java.nio.charset.StandardCharsets.UTF_8);
+                    svgVector = svgText.contains("<svg") && svgText.contains("<path");
+                    byte[] pdfBytes = Files.readAllBytes(expPdf.toPath());
+                    com.itextpdf.text.pdf.PdfReader pdfReader =
+                            new com.itextpdf.text.pdf.PdfReader(pdfBytes);
+                    try {
+                        String stream = new String(pdfReader.getPageContent(1),
+                                java.nio.charset.StandardCharsets.ISO_8859_1);
+                        boolean hasPathOp = false;
+                        boolean hasPaintOp = false;
+                        for (String token : stream.split("\\s+")) {
+                            if ("m".equals(token) || "l".equals(token) || "c".equals(token)) {
+                                hasPathOp = true;
+                            }
+                            if ("S".equals(token) || "f".equals(token) || "f*".equals(token)
+                                    || "B".equals(token)) {
+                                hasPaintOp = true;
+                            }
+                        }
+                        pdfVector = hasPathOp && hasPaintOp;
+                    } finally {
+                        pdfReader.close();
+                    }
+                } catch (Exception ex) {
+                    System.out.println("GFV_SMOKE_EXPORT_CHECK_ERROR " + ex);
+                }
                 exportOk = pngExported && svgExported && pdfExported
-                        && expPng.length() > 0 && expSvg.length() > 0 && expPdf.length() > 0;
+                        && expPng.length() > 0 && expSvg.length() > 0 && expPdf.length() > 0
+                        && svgVector && pdfVector;
                 System.out.println("GFV_SMOKE_EXPORT png=" + expPng.length() + " svg="
-                        + expSvg.length() + " pdf=" + expPdf.length());
+                        + expSvg.length() + " pdf=" + expPdf.length() + " svgVector=" + svgVector
+                        + " pdfVector=" + pdfVector);
 
                 // 9) 鼠标绘制事件回归: 拖拽创建模式在按下时提前 release 事件, 不应再触发 NPE
                 try {
