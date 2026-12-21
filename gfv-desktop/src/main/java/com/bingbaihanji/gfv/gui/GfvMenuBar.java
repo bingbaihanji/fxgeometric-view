@@ -135,8 +135,8 @@ public class GfvMenuBar extends MenuBar {
                 disabled("DynamicWorksheetAsWebpage"),
                 item("Download.3DPrint", null, null, gui::show3DStlExport),
                 new SeparatorMenuItem(),
-                disabled("DrawingPadAsPSTricks"),
-                disabled("DrawingPadAsPGF"));
+                item("DrawingPadAsPSTricks", null, null, gui::showPSTricksExport),
+                item("DrawingPadAsPGF", null, null, gui::showPGFExport));
         MenuItem printPreview = item("PrintPreview", "Shortcut+P", null, gui::showPrintPreview);
         MenuItem close = item("Exit", null, null, gui::exitApplication);
 

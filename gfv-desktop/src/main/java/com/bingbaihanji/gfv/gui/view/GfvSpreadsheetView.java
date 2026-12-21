@@ -22,6 +22,10 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableView;
 import javafx.scene.control.TextField;
+import javafx.scene.input.Clipboard;
+import javafx.scene.input.ClipboardContent;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -155,6 +159,22 @@ public final class GfvSpreadsheetView extends VBox {
             updateFormulaBar();
             syncSelectionToCell();
         });
+        // 非编辑状态下处理表格级剪贴板快捷键
+        table.addEventFilter(KeyEvent.KEY_PRESSED, event -> {
+            if (table.getEditingCell() != null) {
+                return;
+            }
+            if (event.isShortcutDown() && event.getCode() == KeyCode.C) {
+                copySelectedCellToClipboard();
+                event.consume();
+            } else if (event.isShortcutDown() && event.getCode() == KeyCode.V) {
+                pasteClipboardToSelectedCell();
+                event.consume();
+            } else if (event.getCode() == KeyCode.DELETE || event.getCode() == KeyCode.BACK_SPACE) {
+                clearSelectedCell();
+                event.consume();
+            }
+        });
     }
 
     private record TablePositionHolder(int column) {
@@ -204,6 +224,91 @@ public final class GfvSpreadsheetView extends VBox {
                 .process(input == null ? "" : input, row, column);
         table.refresh();
         updateFormulaBar();
+    }
+
+    /**
+     * 获取指定单元格的可复制文本 (公式栏输入形式).
+     *
+     * @param row 行索引
+     * @param column 列索引
+     * @return 单元格输入文本, 空单元格返回空串
+     */
+    public String getCellCopyText(int row, int column) {
+        GeoElement geo = getGeoAt(row, column);
+        return geo == null ? "" : inputForCell(geo);
+    }
+
+    /**
+     * 复制当前选中单元格到系统剪贴板.
+     *
+     * @return 是否复制了非空内容
+     */
+    public boolean copySelectedCellToClipboard() {
+        String text = getCellCopyText(selectedRow, selectedColumn);
+        ClipboardContent content = new ClipboardContent();
+        content.putString(text);
+        Clipboard.getSystemClipboard().setContent(content);
+        return !text.isEmpty();
+    }
+
+    /**
+     * 从系统剪贴板粘贴文本到当前选中单元格 (支持多行多列制表符).
+     *
+     * @return 是否粘贴成功
+     */
+    public boolean pasteClipboardToSelectedCell() {
+        Clipboard clipboard = Clipboard.getSystemClipboard();
+        if (!clipboard.hasString()) {
+            return false;
+        }
+        return pasteTextAt(selectedRow, selectedColumn, clipboard.getString()) > 0;
+    }
+
+    /**
+     * 把文本粘贴到从指定单元格开始的区域, 支持换行和制表符分列.
+     *
+     * @param startRow 起始行
+     * @param startColumn 起始列
+     * @param text 待粘贴文本
+     * @return 成功写入的单元格数量
+     */
+    public int pasteTextAt(int startRow, int startColumn, String text) {
+        if (startRow < 0 || startColumn < 0 || text == null || text.isEmpty()
+                || startRow >= rows.size()) {
+            return 0;
+        }
+        String[] lines = text.split("\\r?\\n");
+        int maxColumn = table.getColumns().size() - 1;
+        int written = 0;
+        for (int r = 0; r < lines.length; r++) {
+            int row = startRow + r;
+            if (row >= rows.size()) {
+                break;
+            }
+            String[] cells = lines[r].split("\\t", -1);
+            for (int c = 0; c < cells.length; c++) {
+                int column = startColumn + c;
+                if (column >= maxColumn) {
+                    break;
+                }
+                String input = cells[c];
+                if (input == null || input.isEmpty()) {
+                    continue;
+                }
+                setCellInput(row, column, input);
+                written++;
+            }
+        }
+        table.refresh();
+        updateFormulaBar();
+        return written;
+    }
+
+    /**
+     * 清空当前选中单元格.
+     */
+    public void clearSelectedCell() {
+        setCellInput(selectedRow, selectedColumn, "");
     }
 
     private void commitFormulaBar() {

@@ -37,7 +37,8 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
     private static final int MAX_COLUMN = 10;
     private static final String[] STAT_KEYS = {
         "stats.n", "stats.mean", "stats.median", "stats.min", "stats.max",
-        "stats.q1", "stats.q3", "stats.stdDev", "stats.sum"
+        "stats.q1", "stats.q3", "stats.stdDev", "stats.variance", "stats.range",
+        "stats.iqr", "stats.sum"
     };
 
     /** 数据源选项, column 为 -1 时表示当前选中对象. */
@@ -67,6 +68,9 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
     private double q1;
     private double q3;
     private double stdDev;
+    private double variance;
+    private double range;
+    private double iqr;
     private double sum;
 
     public GfvDataAnalysisView(GfvApp app, GfvGuiManager gui) {
@@ -290,7 +294,8 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
     private void computeStats(List<Double> data) {
         int n = data.size();
         if (n == 0) {
-            mean = median = min = max = q1 = q3 = stdDev = sum = Double.NaN;
+            mean = median = min = max = q1 = q3 = stdDev = variance = range = iqr = sum
+                    = Double.NaN;
             return;
         }
         List<Double> sorted = new ArrayList<>(data);
@@ -305,14 +310,18 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         median = percentile(sorted, 0.5);
         q1 = percentile(sorted, 0.25);
         q3 = percentile(sorted, 0.75);
+        range = max - min;
+        iqr = q3 - q1;
         if (n > 1) {
             double var = 0;
             for (double d : data) {
                 var += (d - mean) * (d - mean);
             }
             var /= (n - 1);
+            variance = var;
             stdDev = Math.sqrt(var);
         } else {
+            variance = 0;
             stdDev = 0;
         }
     }
@@ -347,7 +356,10 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
         statValues[5].setText(format(q1));
         statValues[6].setText(format(q3));
         statValues[7].setText(format(stdDev));
-        statValues[8].setText(format(sum));
+        statValues[8].setText(format(variance));
+        statValues[9].setText(format(range));
+        statValues[10].setText(format(iqr));
+        statValues[11].setText(format(sum));
     }
 
     private static String format(double v) {
@@ -429,6 +441,18 @@ public final class GfvDataAnalysisView extends VBox implements com.bingbaihanji.
 
     public double getStatsStdDev() {
         return stdDev;
+    }
+
+    public double getStatsVariance() {
+        return variance;
+    }
+
+    public double getStatsRange() {
+        return range;
+    }
+
+    public double getStatsIqr() {
+        return iqr;
     }
 
     public List<Double> getValues() {

@@ -36,8 +36,8 @@ import javafx.util.StringConverter;
  * GFV 概率计算器视图（对照 desktop 的 ProbabilityCalculatorViewD 的 JavaFX 简化实现）。
  * <p>
  * 复用公共 {@link ProbabilityManager} 的分布参数与概率算法；支持连续/离散分布选择、参数输入、
- * 左尾/区间/右尾/双尾概率、累计开关以及 Canvas 密度/CDF 图。与完整 desktop 版相比，
- * 未移植概率表格、统计分析子页与可拖拽绘图区（登记简化）。
+ * 左尾/区间/右尾/双尾概率、累计开关以及 Canvas 密度/CDF 图，支持拖拽区间控制点。
+ * 与完整 desktop 版相比，概率表格与统计分析子页等暂未移植（登记简化）。
  */
 public final class GfvProbabilityCalculatorView extends VBox implements com.bingbaihanji.geo.common.kernel.View {
 
@@ -71,6 +71,12 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
     private double lastProbability = Double.NaN;
     private double plotXMin = -4;
     private double plotXMax = 4;
+    // 最近一次绘制后的绘图区几何 (用于拖拽边界控制点)
+    private double plotLeft = 26;
+    private double plotWidth = 300;
+    // 当前拖拽的边界 (下界/上界)
+    private boolean draggingLow;
+    private boolean draggingHigh;
 
     private static final int PROB_INTERVAL = 0;
     private static final int PROB_LEFT = 1;
@@ -171,6 +177,12 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         errorLabel.setManaged(false);
 
         canvas.getStyleClass().add("gfv-prob-canvas");
+        canvas.setOnMousePressed(e -> beginBoundaryDrag(e.getX()));
+        canvas.setOnMouseDragged(e -> updateBoundaryDrag(e.getX()));
+        canvas.setOnMouseReleased(e -> {
+            draggingLow = false;
+            draggingHigh = false;
+        });
         widthProperty().addListener((obs, oldV, newV) -> {
             double w = Math.max(300, newV.doubleValue() - 24);
             if (Math.abs(canvas.getWidth() - w) > 1) {
@@ -463,6 +475,8 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         double bottom = 24;
         double plotW = Math.max(10, width - left - right);
         double plotH = Math.max(10, height - top - bottom);
+        plotLeft = left;
+        plotWidth = plotW;
 
         double low = 0;
         double high = 1;
@@ -495,10 +509,139 @@ public final class GfvProbabilityCalculatorView extends VBox implements com.bing
         } catch (Throwable t) {
             Log.debug(t);
         }
+        drawBoundaryHandles(gc, left, top, plotW, plotH, low, high);
         gc.setFill(Color.web("#606060"));
         gc.setFont(javafx.scene.text.Font.font(10));
         gc.fillText(formatNumber(plotXMin), left, top + plotH + 16);
         gc.fillText(formatNumber(plotXMax), left + plotW - 36, top + plotH + 16);
+    }
+
+    /**
+     * 绘制可拖拽边界控制点.
+     */
+    private void drawBoundaryHandles(GraphicsContext gc, double left, double top, double plotW,
+            double plotH, double low, double high) {
+        boolean showLow = probMode != PROB_LEFT;
+        boolean showHigh = probMode != PROB_RIGHT;
+        if (showLow) {
+            drawBoundaryHandle(gc, low, left, top, plotW, plotH);
+        }
+        if (showHigh) {
+            drawBoundaryHandle(gc, high, left, top, plotW, plotH);
+        }
+    }
+
+    /**
+     * 绘制单个边界控制点 (位于横轴上).
+     */
+    private void drawBoundaryHandle(GraphicsContext gc, double value, double left, double top,
+            double plotW, double plotH) {
+        if (value < plotXMin || value > plotXMax) {
+            return;
+        }
+        double px = toX(value, left, plotW);
+        double py = top + plotH;
+        gc.setFill(Color.web("#e08020"));
+        gc.fillOval(px - 4, py - 4, 8, 8);
+        gc.setStroke(Color.web("#a05010"));
+        gc.setLineWidth(1);
+        gc.strokeOval(px - 4, py - 4, 8, 8);
+    }
+
+    /**
+     * 鼠标按下时查找最近的边界控制点.
+     */
+    private void beginBoundaryDrag(double px) {
+        draggingLow = false;
+        draggingHigh = false;
+        if (params == null || plotXMax <= plotXMin || plotWidth <= 0) {
+            return;
+        }
+        Double low = parseNumber(lowField.getText());
+        Double high = parseNumber(highField.getText());
+        boolean canLow = probMode != PROB_LEFT;
+        boolean canHigh = probMode != PROB_RIGHT;
+        double dLow = canLow && low != null
+                ? Math.abs(px - plotPixel(low)) : Double.POSITIVE_INFINITY;
+        double dHigh = canHigh && high != null
+                ? Math.abs(px - plotPixel(high)) : Double.POSITIVE_INFINITY;
+        double threshold = 14.0;
+        if (Math.min(dLow, dHigh) > threshold) {
+            return;
+        }
+        if (dLow < dHigh) {
+            draggingLow = true;
+        } else {
+            draggingHigh = true;
+            draggingLow = false;
+        }
+    }
+
+    /**
+     * 拖拽边界控制点并更新概率.
+     */
+    private void updateBoundaryDrag(double px) {
+        if ((!draggingLow && !draggingHigh) || plotXMax <= plotXMin || plotWidth <= 0) {
+            return;
+        }
+        double value = plotXMin + (px - plotLeft) / plotWidth * (plotXMax - plotXMin);
+        value = Math.max(plotXMin, Math.min(plotXMax, value));
+        if (manager.isDiscrete(selectedDist)) {
+            value = Math.round(value);
+        }
+        if (draggingLow) {
+            setBoundaryValue(false, value);
+        } else if (draggingHigh) {
+            setBoundaryValue(true, value);
+        }
+    }
+
+    /**
+     * 把数值映射到绘图区像素 x.
+     */
+    private double plotPixel(double value) {
+        if (plotXMax <= plotXMin) {
+            return plotLeft;
+        }
+        return plotLeft + (value - plotXMin) / (plotXMax - plotXMin) * plotWidth;
+    }
+
+    /**
+     * 设置下界或上界并重新计算概率.
+     *
+     * @param upper 是否上界
+     * @param value 新边界值
+     * @return 是否成功更新
+     */
+    public boolean setBoundaryValue(boolean upper, double value) {
+        if (params == null || !Double.isFinite(value)) {
+            return false;
+        }
+        if (manager.isDiscrete(selectedDist)) {
+            value = Math.round(value);
+        }
+        boolean boundedInterval = probMode == PROB_INTERVAL || probMode == PROB_TWO_TAILED;
+        Double parsedLow = parseNumber(lowField.getText());
+        Double parsedHigh = parseNumber(highField.getText());
+        double low = parsedLow == null ? plotXMin : parsedLow;
+        double high = parsedHigh == null ? plotXMax : parsedHigh;
+        double gap = manager.isDiscrete(selectedDist) ? 1.0 : 1e-6;
+        if (upper) {
+            if (boundedInterval) {
+                value = Math.max(value, low + gap);
+            }
+            value = Math.max(plotXMin, Math.min(plotXMax, value));
+            highField.setText(formatNumber(value));
+        } else {
+            if (boundedInterval) {
+                value = Math.min(value, high - gap);
+            }
+            value = Math.max(plotXMin, Math.min(plotXMax, value));
+            lowField.setText(formatNumber(value));
+        }
+        recomputeFromFields();
+        drawPlot();
+        return true;
     }
 
     private void drawContinuousPlot(GraphicsContext gc, double left, double top, double plotW,

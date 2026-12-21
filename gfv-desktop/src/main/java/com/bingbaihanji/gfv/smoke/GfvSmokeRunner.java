@@ -17,6 +17,8 @@ import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.euclidian3d.Gfv3DViewport;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.export.GfvStlExporter;
+import com.bingbaihanji.gfv.export.GfvTexExportService;
+import com.bingbaihanji.gfv.export.GfvTexExportSettings;
 
 import javafx.application.Platform;
 import javafx.scene.Scene;
@@ -241,6 +243,7 @@ public final class GfvSmokeRunner {
             boolean printDialogOk = false;
             boolean settings3dOk = false;
             boolean stlOk = false;
+            boolean texOk = false;
             boolean helpMenuOk = false;
             boolean imageOk = false;
             boolean thumbnailOk = false;
@@ -287,10 +290,18 @@ public final class GfvSmokeRunner {
                     sheet.getTable().applyCss();
                     sheet.getTable().layout();
                     Object a1 = app.getKernel().lookupLabel("A1");
+                    int pastedCells = sheet.pasteTextAt(3, 1, "10\t20\n30\t40");
+                    Object b4 = app.getKernel().lookupLabel("B4");
+                    Object c5 = app.getKernel().lookupLabel("C5");
+                    boolean pasteOk = pastedCells == 4
+                            && b4 instanceof com.bingbaihanji.geo.common.kernel.geos.GeoNumberValue b4n
+                            && Math.abs(b4n.getDouble() - 10) < 1e-9
+                            && c5 instanceof com.bingbaihanji.geo.common.kernel.geos.GeoNumberValue c5n
+                            && Math.abs(c5n.getDouble() - 40) < 1e-9;
                     sheetOk = gui.showView(GfvApp.VIEW_SPREADSHEET)
                             && sheet.getRowCount() >= 100 && sheet.getColumnCount() >= 10
                             && a1 instanceof com.bingbaihanji.geo.common.kernel.geos.GeoNumberValue nv1
-                            && Math.abs(nv1.getDouble() - 3) < 1e-9;
+                            && Math.abs(nv1.getDouble() - 3) < 1e-9 && pasteOk;
                     File sheetPng = new File(input.getAbsolutePath() + ".spreadsheet.png");
                     saveNodeSnapshot(sheet, sheetPng);
                     System.out.println("GFV_SMOKE_SPREADSHEET_PNG " + sheetPng.getAbsolutePath());
@@ -351,13 +362,17 @@ public final class GfvSmokeRunner {
                     prob.setModeForTest(0);
                     prob.setBoundsForTest(-1, 1);
                     double intervalProb = prob.getLastProbability();
+                    prob.setBoundaryValue(false, -1.5);
+                    double movedProb = prob.getLastProbability();
+                    boolean dragOk = Math.abs(movedProb - intervalProb) > 0.01;
+                    prob.setBoundaryValue(false, -1.0);
                     frame.getRoot().applyCss();
                     frame.getRoot().layout();
                     prob.applyCss();
                     prob.layout();
                     prob.redrawPlot();
                     probOk = gui.showView(GfvApp.VIEW_PROBABILITY_CALCULATOR)
-                            && Math.abs(intervalProb - 0.682689) < 0.002;
+                            && Math.abs(intervalProb - 0.682689) < 0.002 && dragOk;
                     System.out.println("GFV_SMOKE_PROB_RESULT " + intervalProb + " | "
                             + prob.getResultText());
                     File probPng = new File(input.getAbsolutePath() + ".probability.png");
@@ -377,7 +392,9 @@ public final class GfvSmokeRunner {
                     stats.layout();
                     statsOk = gui.showView(GfvApp.VIEW_DATA_ANALYSIS)
                             && stats.getStatsCount() >= 3
-                            && Math.abs(stats.getStatsMean() - 2.0) < 1e-9;
+                            && Math.abs(stats.getStatsMean() - 2.0) < 1e-9
+                            && Math.abs(stats.getStatsVariance() - 1.0) < 1e-9
+                            && Math.abs(stats.getStatsRange() - 2.0) < 1e-9;
                     System.out.println("GFV_SMOKE_STATS n=" + stats.getStatsCount()
                             + " mean=" + stats.getStatsMean());
                     File statsPng = new File(input.getAbsolutePath() + ".data-analysis.png");
@@ -733,6 +750,39 @@ public final class GfvSmokeRunner {
                         } catch (Throwable t) {
                             t.printStackTrace();
                         }
+
+                        // PSTricks / PGF/TikZ 矢量导出与对话框
+                        try {
+                            EuclidianViewFx view2d = (EuclidianViewFx) app.getEuclidianView1();
+                            GfvTexExportSettings pstSettings = new GfvTexExportSettings(false,
+                                    view2d.getXmin(), view2d.getXmax(), view2d.getYmin(),
+                                    view2d.getYmax());
+                            String pstCode = GfvTexExportService.generatePstricks(app, pstSettings);
+                            GfvTexExportSettings pgfSettings = new GfvTexExportSettings(true,
+                                    view2d.getXmin(), view2d.getXmax(), view2d.getYmin(),
+                                    view2d.getYmax());
+                            String pgfCode = GfvTexExportService.generatePgf(app, pgfSettings);
+                            String pstFile = GfvTexExportService.prepareTextForFile(pstCode);
+                            boolean pstValid = pstCode != null && pstCode.contains("\\documentclass")
+                                    && pstCode.contains("\\begin{pspicture")
+                                    && pstFile.contains("\\usepackage[utf8]{inputenc}");
+                            boolean pgfValid = pgfCode != null && pgfCode.contains("\\documentclass")
+                                    && pgfCode.contains("\\begin{tikzpicture}");
+                            gui.showPSTricksExport();
+                            boolean pstDialogOpen = gui.getGfvDialogManager().getOpenDialogCount() > 0;
+                            gui.getGfvDialogManager().closeAll();
+                            gui.showPGFExport();
+                            boolean pgfDialogOpen = gui.getGfvDialogManager().getOpenDialogCount() > 0;
+                            gui.getGfvDialogManager().closeAll();
+                            texOk = pstValid && pgfValid && pstDialogOpen && pgfDialogOpen
+                                    && gui.getGfvDialogManager().getOpenDialogCount() == 0;
+                            System.out.println("GFV_SMOKE_TEX pstLen=" + (pstCode == null ? -1
+                                    : pstCode.length()) + " pgfLen=" + (pgfCode == null ? -1
+                                    : pgfCode.length()) + " dialogs=" + pstDialogOpen + "/"
+                                    + pgfDialogOpen);
+                        } catch (Throwable t) {
+                            t.printStackTrace();
+                        }
                     }
 
                     // 图片插入: 生成测试图像并验证 GeoImage、绘图与 .ggb 内嵌图片/缩略图
@@ -797,7 +847,8 @@ public final class GfvSmokeRunner {
                         secondFrame.getStage().close();
                     }
                     System.out.println("GFV_SMOKE_M6 newWindow=" + newWindowOk
-                            + " settings3d=" + settings3dOk + " stl=" + stlOk);
+                            + " settings3d=" + settings3dOk + " stl=" + stlOk
+                            + " tex=" + texOk);
                 } catch (Throwable t) {
                     t.printStackTrace();
                 }
@@ -822,7 +873,7 @@ public final class GfvSmokeRunner {
                     + " about=" + aboutOk + " printDialog=" + printDialogOk
                     + " helpMenu=" + helpMenuOk + " image=" + imageOk + " thumb=" + thumbnailOk
                     + " newWindow=" + newWindowOk + " settings3d=" + settings3dOk
-                    + " stl=" + stlOk
+                    + " stl=" + stlOk + " tex=" + texOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
                     && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
@@ -831,7 +882,7 @@ public final class GfvSmokeRunner {
                     && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
                     && export2dCompatOk && export3dCompatOk && exportTextOk
                     && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
-                    && newWindowOk && settings3dOk && stlOk;
+                    && newWindowOk && settings3dOk && stlOk && texOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });

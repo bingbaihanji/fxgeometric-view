@@ -400,3 +400,15 @@ mvn -o -q -pl gfv-desktop javafx:run -Djavafx.args="--smokeTest=E:/bingbaihanji/
 ```bash
 git commit -m "清理窗口菜单占位并同步 M7 文档"
 ```
+
+---
+
+## M7-B 第一批完成记录
+
+- [x] PSTricks/PGF/TikZ 矢量导出：复用公共 `GeoGebraToPstricks`/`GeoGebraToPgf`，新增设置/图形工厂/导出服务/JavaFX 对话框，启用 `File > Export` 中 PSTricks 与 PGF 菜单。
+- [x] 概率计算器增加可拖拽边界控制点与 `setBoundaryValue`。
+- [x] 数据分析增加样本方差、极差、四分位距统计。
+- [x] 表格增加剪贴板复制/粘贴/删除快捷键与多单元格制表符粘贴。
+- [x] 冒烟回归新增 `GFV_SMOKE_TEX` 与 TeX 导出单元测试。
+
+M7-B 后续待办：矢量 SVG/PDF 导出（替换位图包装）、概率表格与统计子页、CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出、虚拟键盘完整布局、动态练习网页导出。

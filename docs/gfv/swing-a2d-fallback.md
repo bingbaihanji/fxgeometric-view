@@ -76,3 +76,10 @@
 - 3D STL 导出：新增 `GfvStlExporter`（纯 Java ASCII STL，无 AWT），`File -> Export -> 3D print (.stl)` 导出当前 3D 场景三角网格。
 - 菜单与代码逻辑：启用 `Window -> NewWindow`（复用 `GfvGuiManager.openNewWindow`）；`GfvMenuBar` 属性菜单直接调用 `showPropertiesForSelection`。
 - 兜底复核：本批未新增 Swing/AWT 兜底项；STL 导出为纯 Java 文本写出。
+
+## M7-B 状态（第一批）
+
+- PSTricks / PGF/TikZ 导出：新增 `GfvTexExportService`/`GfvExportGraphicsFactory`/`GfvTexExportSettings` 与 JavaFX 对话框 `GfvTexExportDialog`，复用 `geo-common` 的 `GeoGebraToPstricks`/`GeoGebraToPgf` 生成矢量 TeX 代码，支持格式/字号/填充类型/单位/导出范围/坐标轴/灰度等选项与 `.tex` 保存；`File -> Export` 中 PSTricks/PGF 菜单已启用。无 AWT 依赖（不等式填充通过 JavaFX 图形上下文委托公共导出器）。
+- 概率计算器：Canvas 绘图区增加可拖拽的下界/上界控制点（左尾/右尾/区间/双尾模式对应可用边界），拖拽或调用 `setBoundaryValue` 即时更新概率与结果文本；离散分布自动取整。
+- 数据分析：单变量统计新增样本方差、极差与四分位距，并同步统计表格与冒烟校验。
+- 表格：新增单元格复制/粘贴/清空（`Ctrl+C`/`Ctrl+V`/`Delete`，支持多行多列制表符粘贴），保留公式栏输入路径。

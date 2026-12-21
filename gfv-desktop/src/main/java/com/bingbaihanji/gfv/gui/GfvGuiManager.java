@@ -1677,7 +1677,22 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void showPSTricksExport() {
-        guiPlaceholder("feature.pstricksExport");
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::showPSTricksExport);
+            return;
+        }
+        com.bingbaihanji.gfv.gui.dialog.GfvTexExportDialog.show(app, this, false);
+    }
+
+    /**
+     * 打开 PGF/TikZ 代码导出对话框.
+     */
+    public void showPGFExport() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::showPGFExport);
+            return;
+        }
+        com.bingbaihanji.gfv.gui.dialog.GfvTexExportDialog.show(app, this, true);
     }
 
     @Override
