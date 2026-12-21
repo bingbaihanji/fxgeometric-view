@@ -271,6 +271,15 @@ public class GfvLayout extends Layout {
     @Override
     public Perspective createPerspective() {
         Perspective p = new Perspective();
+        if (getDefaultPerspectivesLength() > 0) {
+            Perspective base = getDefaultPerspectives(0);
+            if (base != null) {
+                p.setSplitPaneData(base.getSplitPaneData());
+                p.setDockPanelData(base.getDockPanelData());
+                p.setToolBarPosition(base.getToolBarPosition());
+                p.setShowToolBarHelp(base.getShowToolBarHelp());
+            }
+        }
         p.setToolbarDefinition(gui.getToolbarDefinition());
         p.setShowToolBar(app.showToolBar());
         p.setShowAxes(app.getSettings().getEuclidian(1).getShowAxis(0));

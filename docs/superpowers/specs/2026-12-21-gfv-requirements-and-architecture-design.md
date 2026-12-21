@@ -241,3 +241,4 @@ geo-canvas-desktop → geo-canvas-base
 - 2026-12-21：包名由 `org.geogebra.*` 改为 `com.bingbaihanji.geo.*`；每个模块 `pom.xml` 增加 `<description>`。
 - 2026-12-21：模块目录与坐标由 `geogebra-*` 重命名为 `geo-*`。
 - 2026-12-21：M2 经典面板落地：JavaFX 实现菜单栏/工具栏/代数区/输入栏/样式栏/右键菜单/撤销重做/全局快捷键；代数区基于 `AlgebraViewUIAdapter`；公式编辑器暂用纯文本 `TextField`（FB-08），属性/高级设置对话框占位待 M3。
+- 2026-12-21：M3 对话框与设置落地：JavaFX 渲染 geo-common `PropertyView` 属性树实现对象属性/应用设置对话框，补齐工具输入/创建/文本对话框、`GfvPreferences` 偏好持久化（prefs.xml + 属性文件）、Options 多语言切换/字号联动/保存与恢复默认设置；文本工具编辑器仍为简化版（FB-08）。

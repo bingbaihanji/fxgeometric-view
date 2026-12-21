@@ -3,6 +3,7 @@ package com.bingbaihanji.gfv;
 import java.io.File;
 import java.io.FileInputStream;
 import java.util.HashMap;
+import java.util.Locale;
 import java.util.Map;
 
 import com.bingbaihanji.geo.common.awt.AwtFactory;
@@ -25,9 +26,12 @@ import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
 import com.bingbaihanji.geo.common.main.GuiManagerInterface;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
 import com.bingbaihanji.geo.common.main.settings.config.AppConfigDefault;
+import com.bingbaihanji.geo.common.ownership.GlobalScope;
+import com.bingbaihanji.geo.common.ownership.SuiteScope;
 import com.bingbaihanji.geo.common.util.CopyPaste;
 import com.bingbaihanji.geo.common.util.ImageManager;
 import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.geo.common.util.lang.Language;
 import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
 import com.bingbaihanji.gfv.euclidian.DrawEquationFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
@@ -59,12 +63,34 @@ public class GfvApp extends AppCommon implements AppDI {
     private GfvCopyPaste copyPaste;
     private GfvKeyDispatcher keyDispatcher;
     private HostServices hostServices;
+    private SuiteScope suiteScope;
 
     public GfvApp() {
         super(createLocalization(), new FxAwtFactory(), new AppConfigDefault());
+        suiteScope = GlobalScope.registerNewSuiteScope();
+        suiteScope.registerApp(this);
         useFullGui = true;
         setUndoActive(true);
         initGuiManager();
+    }
+
+    public SuiteScope getSuiteScope() {
+        return suiteScope;
+    }
+
+    @Override
+    public com.bingbaihanji.geo.common.GeoGebraConstants.Platform getPlatform() {
+        return com.bingbaihanji.geo.common.GeoGebraConstants.Platform.DESKTOP;
+    }
+
+    @Override
+    protected int getWindowWidth() {
+        return guiManager == null ? 1000 : guiManager.getPreferredWindowWidth();
+    }
+
+    @Override
+    protected int getWindowHeight() {
+        return guiManager == null ? 700 : guiManager.getPreferredWindowHeight();
     }
 
     private static LocalizationCommon createLocalization() {
@@ -151,8 +177,11 @@ public class GfvApp extends AppCommon implements AppDI {
 
     @Override
     public DialogManager getDialogManager() {
-        if (dialogManager == null && guiManager != null) {
-            dialogManager = new GfvDialogManager(this, guiManager);
+        if (guiManager != null) {
+            return guiManager.getGfvDialogManager();
+        }
+        if (dialogManager == null) {
+            dialogManager = new GfvDialogManager(this, null);
         }
         return dialogManager;
     }
@@ -229,6 +258,101 @@ public class GfvApp extends AppCommon implements AppDI {
     public void updateDynamicStyleBars() {
         if (guiManager != null) {
             guiManager.updateStyleBar();
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 语言 / 字号 / 设置持久化
+    // ------------------------------------------------------------------
+
+    @Override
+    public void setLanguage(String lang) {
+        if (lang == null || lang.trim().isEmpty()) {
+            return;
+        }
+        Locale locale;
+        try {
+            Language language = Language.fromLanguageTagOrLocaleString(lang.trim());
+            locale = Locale.forLanguageTag(language.toLanguageTag());
+        } catch (RuntimeException e) {
+            locale = Locale.forLanguageTag(lang.trim().replace('_', '-'));
+        }
+        if (locale == null) {
+            return;
+        }
+        String currentTag = getLocalization().getLanguageTag();
+        if (currentTag != null && currentTag.equalsIgnoreCase(locale.toLanguageTag())) {
+            return;
+        }
+        setLocale(locale);
+        try {
+            getParserFunctions().updateLocale(getLocalization());
+            getParserFunctions(true).updateLocale(getLocalization());
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+        resetCommandDict();
+        updateCommandDictionary();
+        getKernel().updateConstructionLanguage();
+        if (guiManager != null) {
+            guiManager.onLanguageChanged();
+        }
+        updateMenubar();
+        updateFontsFromSettings();
+        if (guiManager != null) {
+            guiManager.updateToolbar();
+            guiManager.updateStyleBar();
+        }
+        refreshViews();
+        getKernel().notifyRepaint();
+        setUnsaved();
+    }
+
+    @Override
+    public void updateUI() {
+        super.updateUI();
+        updateFontsFromSettings();
+    }
+
+    private void updateFontsFromSettings() {
+        if (guiManager != null) {
+            guiManager.updateFonts();
+        }
+        if (getEuclidianView1() != null) {
+            try {
+                getEuclidianView1().updateFonts();
+            } catch (RuntimeException e) {
+                Log.debug(e);
+            }
+        }
+    }
+
+    @Override
+    public void saveSettings() {
+        boolean ok = GfvPreferences.save(this);
+        if (guiManager != null) {
+            guiManager.notifySettingsSaved(ok);
+        }
+    }
+
+    @Override
+    public void restoreSettings() {
+        try {
+            getSettings().resetSettings(this);
+            GfvPreferences.clearFiles();
+            if (getEuclidianView1() != null) {
+                getEuclidianView1().updateBackground();
+            }
+            if (guiManager != null) {
+                guiManager.onSettingsRestored();
+            }
+            updateUI();
+            getKernel().notifyRepaint();
+            if (guiManager != null) {
+                guiManager.notifySettingsSaved(true);
+            }
+        } catch (RuntimeException e) {
+            Log.debug(e);
         }
     }
 

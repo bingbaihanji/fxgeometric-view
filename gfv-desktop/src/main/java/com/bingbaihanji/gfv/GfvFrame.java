@@ -37,7 +37,7 @@ public class GfvFrame {
      * 显示主窗口。
      */
     public void show() {
-        scene = new Scene(root, 1000, 700);
+        scene = new Scene(root, gui.getPreferredWindowWidth(), gui.getPreferredWindowHeight());
         URL css = GfvFrame.class.getResource("/gfv/gfv.css");
         if (css != null) {
             scene.getStylesheets().add(css.toExternalForm());

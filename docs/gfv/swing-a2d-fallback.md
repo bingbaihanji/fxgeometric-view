@@ -30,3 +30,10 @@
 - 新增：FB-08（公式编辑器 MathField 暂用 JavaFX `TextField` 纯文本编辑）。
 - 经典面板均为原生 JavaFX 控件：菜单栏 `GfvMenuBar`、工具栏 `GfvToolbar`（geo-common 内置工具图标）、代数区 `GfvAlgebraView`（LaTeX 经 retex 离屏渲染并缓存，沿用 FB-01）、输入栏 `GfvAlgebraInput`/`GfvInputField`/`GfvInputHelpPanel`、样式栏 `GfvEuclidianStyleBar`、绘图区/空白处/代数区右键菜单、生命周期与对话框管理 `GfvGuiManager`/`GfvDialogManager`、快捷键 `GfvKeyDispatcher`。未引入 Swing 组件。
 - 简化项（后续补齐）：样式栏暂未实现点捕捉下拉、角度间隔、表格文字对齐/括号等少数高级按钮；`GfvDialogManager` 的属性/高级选项对话框为占位（M3 实现）；代数区分组为 JavaFX 简化分组视图。
+
+## M3 状态
+
+- 对象属性与设置对话框均为原生 JavaFX：`GfvPropertyPanel` 递归渲染 `geo-common` 的 `PropertyView` 属性树（复选框、下拉框、可编辑组合框、文本/多行文本、图标单选、颜色面板/取色器、滑块、可展开分组、相关属性组、按钮行、标签页等），`GfvPropertiesDialog` 复用 `PropertyViewFactory.propertyViewOfObjectSettings/propertyViewOfAppSettings`；图标优先复用 geo-common PNG，其余以 JavaFX Canvas 自绘或文字回退（`GfvPropertyIcons`）。未引入 Swing 组件。
+- 工具输入/创建对话框为 JavaFX 非模态工具窗：数字/角度/带变号输入（`NumberInputHandler`/`NumberChangeSignInputHandler`）、线段/圆/旋转/缩放/正多边形/角度固定（复用 `DialogManager` 静态创建流程）、滑块创建（`SliderInputDialogModel`）、复选框创建（`GeoBoolean` 显示条件）、按钮/输入框创建（`ButtonDialogModel`）、重定义（`RedefineInputHandler`）、文本编辑（`TextArea` + LaTeX 复选框 + 对话框内 retex 预览；复用 `TextBuilder` 与 `changeGeoElement`）。
+- 偏好设置由 `GfvPreferences` 持久化：`prefs.xml`（`app.getPreferencesXML()`）+ `prefs.properties`（语言、最近文件、窗口尺寸），支持 `-Dgfv.prefs.dir` 覆盖；Options 菜单已接入全语言切换、Advanced 设置对话框、保存设置与恢复默认设置；字号通过 `GfvGuiManager.updateFonts` 与代数区 LaTeX 字号联动。
+- 简化项：文本输入对话框未移植 desktop 的符号/LaTeX 插入面板与 MathField 结构化编辑（仍沿用 FB-08 简化编辑）；文本预览在对话框内显示而非嵌入绘图区；属性面板中图片选择器为基础文件选择实现；少数高级属性视图（概率结果行）只做基础渲染。上述简化不影响 M3 验收路径，后续阶段继续补齐。

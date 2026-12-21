@@ -71,7 +71,6 @@ import javafx.scene.shape.Circle;
 public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDelegate,
         AlgebraViewItems.Listener, SettingListener<AlgebraSettings> {
 
-    private static final double LATEX_FONT_SIZE = 15;
 
     private final GfvApp app;
     private final GfvGuiManager gui;
@@ -805,6 +804,10 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         scheduleRebuild();
     }
 
+    private int latexFontSize() {
+        return Math.max(10, app.getFontSize() + 3);
+    }
+
     private static void runOnFx(Runnable runnable) {
         if (Platform.isFxApplicationThread()) {
             runnable.run();
@@ -941,7 +944,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 row.setAlignment(Pos.CENTER_LEFT);
                 row.getStyleClass().add("gfv-alg-input-row");
                 Node latex = LatexRenderer.render(app,
-                        inputState.getPreviewLaTex(), (int) LATEX_FONT_SIZE, GColor.BLACK, false, false);
+                        inputState.getPreviewLaTex(), latexFontSize(), GColor.BLACK, false, false);
                 row.getChildren().add(latex);
                 if (inputState.isMoreButtonVisible()) {
                     Button more = new Button("⋯");
@@ -1021,7 +1024,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             if (contentBox.getChildren().isEmpty()) {
                 Node latex = LatexRenderer.render(app,
                         AlgebraItem.getPreviewLatexForGeoElement(freshItem.geo),
-                        (int) LATEX_FONT_SIZE, GColor.BLACK, false, false);
+                        latexFontSize(), GColor.BLACK, false, false);
                 contentBox.getChildren().add(latex);
             }
         }
@@ -1083,7 +1086,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 label.getStyleClass().add("gfv-alg-format-label");
                 row.getChildren().add(label);
             }
-            Node latex = LatexRenderer.render(app, state.getLaTeX(), (int) LATEX_FONT_SIZE,
+            Node latex = LatexRenderer.render(app, state.getLaTeX(), latexFontSize(),
                     GColor.newColor(80, 80, 80), false, false);
             row.getChildren().add(latex);
         }

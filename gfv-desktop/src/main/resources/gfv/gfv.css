@@ -243,3 +243,162 @@
     -fx-border-width: 1 0 0 0;
     -fx-font-size: 11px;
 }
+
+/* M3: 属性/设置对话框与工具输入对话框 */
+.gfv-prop-root {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-prop-tabs {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-prop-tabs .tab-header-area .tab-header-background {
+    -fx-background-color: #ececec;
+}
+
+.gfv-prop-scroll {
+    -fx-background-color: transparent;
+    -fx-background-insets: 0;
+    -fx-padding: 0;
+}
+
+.gfv-prop-page {
+    -fx-background-color: #ffffff;
+}
+
+.gfv-prop-label {
+    -fx-text-fill: #333333;
+    -fx-font-size: 12px;
+}
+
+.gfv-prop-subtitle {
+    -fx-font-weight: bold;
+    -fx-text-fill: #3c3c3c;
+}
+
+.gfv-prop-group {
+    -fx-padding: 4 0 4 0;
+}
+
+.gfv-prop-group-header {
+    -fx-padding: 3 4 3 4;
+    -fx-background-color: #f0f0f0;
+    -fx-background-radius: 3;
+    -fx-cursor: hand;
+}
+
+.gfv-prop-group-header:hover {
+    -fx-background-color: #e6eefc;
+}
+
+.gfv-prop-group-arrow {
+    -fx-text-fill: #555555;
+    -fx-min-width: 12px;
+}
+
+.gfv-prop-group-title {
+    -fx-font-weight: bold;
+    -fx-text-fill: #2c2c2c;
+}
+
+.gfv-prop-error,
+.gfv-dialog-error {
+    -fx-text-fill: #b00020;
+    -fx-font-size: 11px;
+}
+
+.gfv-prop-invalid {
+    -fx-border-color: #ce5c71;
+    -fx-background-color: #fff0f3;
+}
+
+.gfv-prop-icon-toggle {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8c8c8;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 3 5 3 5;
+    -fx-min-width: 28px;
+    -fx-min-height: 26px;
+}
+
+.gfv-prop-icon-toggle:hover {
+    -fx-background-color: #eef4ff;
+}
+
+.gfv-prop-icon-toggle:selected {
+    -fx-border-color: #3b78d8;
+    -fx-background-color: #dbe8fb;
+}
+
+.gfv-prop-toggle-button {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8c8c8;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 3 8 3 8;
+}
+
+.gfv-prop-toggle-button:selected {
+    -fx-border-color: #3b78d8;
+    -fx-background-color: #dbe8fb;
+}
+
+.gfv-prop-button-outlined {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #b4b4b4;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 4 12 4 12;
+}
+
+.gfv-prop-button-outlined:hover {
+    -fx-background-color: #eef4ff;
+}
+
+.gfv-prop-button-filled {
+    -fx-background-color: #3b78d8;
+    -fx-text-fill: white;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 4 12 4 12;
+}
+
+.gfv-prop-button-filled:hover {
+    -fx-background-color: #2f67c0;
+}
+
+.gfv-prop-button-borderless {
+    -fx-background-color: transparent;
+    -fx-padding: 3 6 3 6;
+}
+
+.gfv-prop-button-borderless:hover {
+    -fx-background-color: #e6eefc;
+}
+
+.gfv-prop-swatch {
+    -fx-cursor: hand;
+}
+
+.gfv-prop-footer {
+    -fx-background-color: #f0f0f0;
+    -fx-border-color: #d5d5d5 transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.gfv-dialog-root {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-dialog-message {
+    -fx-text-fill: #2c2c2c;
+}
+
+.gfv-dialog-preview {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #d0d0d0;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}

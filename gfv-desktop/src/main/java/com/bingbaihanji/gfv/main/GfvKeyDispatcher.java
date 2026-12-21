@@ -69,7 +69,7 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
         boolean alt = event.isAltDown();
         boolean fromEV = isFromEuclidianView(focus);
         if (ctrl && !alt && key == KeyCodes.E) {
-            gui.showPropertiesPlaceholder();
+            gui.showPropertiesForSelection();
             event.consume();
             return true;
         }

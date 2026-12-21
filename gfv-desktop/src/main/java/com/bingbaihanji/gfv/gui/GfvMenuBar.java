@@ -7,12 +7,14 @@ import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraView;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.Localization;
+import com.bingbaihanji.geo.common.main.OptionType;
 import com.bingbaihanji.geo.common.main.SelectionManager;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
 import com.bingbaihanji.geo.common.main.settings.AlgebraStyle;
 import com.bingbaihanji.geo.common.properties.impl.general.RoundingIndexProperty;
 import com.bingbaihanji.geo.common.util.CopyPaste;
 import com.bingbaihanji.geo.common.util.Util;
+import com.bingbaihanji.geo.common.util.lang.Language;
 import com.bingbaihanji.gfv.GfvApp;
 
 import javafx.scene.control.CheckMenuItem;
@@ -63,6 +65,7 @@ public class GfvMenuBar extends MenuBar {
     private ToggleGroup fontSizeGroup;
     private RadioMenuItem algebraStyleSelection;
     private ToggleGroup algebraStyleGroup;
+    private ToggleGroup languageGroup;
     private final RoundingIndexProperty roundingProperty;
 
     public GfvMenuBar(GfvApp app, GfvGuiManager gui) {
@@ -223,7 +226,7 @@ public class GfvMenuBar extends MenuBar {
             app.getKernel().updateConstruction(true);
             app.setUnsaved();
         });
-        MenuItem layout = disabledWithIcon("Layout", null, "menu-edit-view");
+        MenuItem layout = item("Layout", null, "menu-edit-view", gui::showLayoutDialog);
 
         view.getItems().addAll(
                 algebraViewItem, styleBarItem, inputBarItem, new SeparatorMenuItem(),
@@ -302,15 +305,30 @@ public class GfvMenuBar extends MenuBar {
         }
         options.getItems().add(algebraStyleMenu);
 
-        // 语言（M3 实现完整多语言切换）
+        // 语言：列出受支持语言，切换后即时刷新界面
         Menu languageMenu = new Menu(loc.getMenu("Language"));
-        languageMenu.getItems().add(disabled("Language"));
-        languageMenu.setDisable(true);
+        languageMenu.setGraphic(GfvIcon.menuView("menu-options-language"));
+        languageGroup = new ToggleGroup();
+        String currentTag = loc.getPreferredLanguageTag();
+        for (Language language : loc.getSupportedLanguages(false)) {
+            RadioMenuItem ri = new RadioMenuItem(language.name);
+            ri.setToggleGroup(languageGroup);
+            ri.setUserData(language.toLanguageTag());
+            ri.setOnAction(e -> app.setLanguage(language.toLanguageTag()));
+            if (currentTag != null && currentTag.equalsIgnoreCase(language.toLanguageTag())) {
+                ri.setSelected(true);
+            }
+            languageMenu.getItems().add(ri);
+        }
+        if (languageMenu.getItems().isEmpty()) {
+            languageMenu.getItems().add(disabled("Language"));
+        }
 
         options.getItems().addAll(new SeparatorMenuItem(), languageMenu, new SeparatorMenuItem(),
-                disabled("Advanced"), new SeparatorMenuItem(),
-                disabledWithIcon("Settings.Save", null, "menu-file-save"),
-                disabled("Settings.ResetDefault"));
+                item("Advanced", null, "menu-options", () -> gui.showSettingsDialog(OptionType.GLOBAL)),
+                new SeparatorMenuItem(),
+                item("Settings.Save", null, "menu-file-save", app::saveSettings),
+                item("Settings.ResetDefault", null, null, gui::confirmRestoreDefaultSettings));
         options.setOnShowing(e -> syncOptionsChecks());
         return options;
     }
@@ -376,6 +394,13 @@ public class GfvMenuBar extends MenuBar {
         for (javafx.scene.control.Toggle t : algebraStyleGroup.getToggles()) {
             RadioMenuItem ri = (RadioMenuItem) t;
             ri.setSelected(currentStyle == ri.getUserData());
+        }
+        if (languageGroup != null) {
+            String tag = loc.getPreferredLanguageTag();
+            for (javafx.scene.control.Toggle t : languageGroup.getToggles()) {
+                RadioMenuItem ri = (RadioMenuItem) t;
+                ri.setSelected(tag != null && tag.equalsIgnoreCase(String.valueOf(ri.getUserData())));
+            }
         }
     }
 

@@ -17,6 +17,7 @@ import com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolNav
 import com.bingbaihanji.geo.common.io.XMLStringBuilder;
 import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
+import com.bingbaihanji.geo.common.main.OptionType;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.GfvFrame;
@@ -28,6 +29,7 @@ import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuGraphicsWindow;
 import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
 import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
 import com.bingbaihanji.gfv.gui.inputbar.GfvInputHelpPanel;
+import com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog;
 import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidianStyleBar;
 
 import javafx.application.Platform;
@@ -60,8 +62,11 @@ public class GfvGuiManager extends GuiManager {
     private GfvDialogManager dialogManager;
     private String toolbarDefinition;
     private final LinkedList<File> recentFiles = new LinkedList<>();
+    private final List<GfvPropertiesDialog> propertyDialogs = new ArrayList<>();
     private File lastDirectory;
     private javafx.scene.control.ContextMenu openContextMenu;
+    private int preferredWindowWidth = 1000;
+    private int preferredWindowHeight = 700;
 
     public GfvGuiManager(GfvApp app) {
         super(app);
@@ -420,6 +425,14 @@ public class GfvGuiManager extends GuiManager {
         }
     }
 
+    /**
+     * 关闭所有工具/属性对话框（供 DialogManager.closeAll 调用）。
+     */
+    public void closeAllDialogs() {
+        closePopups();
+        closeAllPropertyDialogs();
+    }
+
     // ------------------------------------------------------------------
     // 输入栏
     // ------------------------------------------------------------------
@@ -486,6 +499,38 @@ public class GfvGuiManager extends GuiManager {
 
     public List<File> getRecentFiles() {
         return recentFiles;
+    }
+
+    public void setRecentFilesFromPreferences(List<File> files) {
+        recentFiles.clear();
+        if (files != null) {
+            for (File file : files) {
+                if (file != null && !recentFiles.contains(file)) {
+                    recentFiles.add(file);
+                }
+                if (recentFiles.size() >= MAX_RECENT_FILES) {
+                    break;
+                }
+            }
+        }
+        updateMenubar();
+    }
+
+    public int getPreferredWindowWidth() {
+        return preferredWindowWidth;
+    }
+
+    public int getPreferredWindowHeight() {
+        return preferredWindowHeight;
+    }
+
+    public void setPreferredWindowSize(int width, int height) {
+        if (width >= 400) {
+            preferredWindowWidth = width;
+        }
+        if (height >= 300) {
+            preferredWindowHeight = height;
+        }
     }
 
     private void addRecentFile(File file) {
@@ -679,9 +724,95 @@ public class GfvGuiManager extends GuiManager {
     // 对话框/帮助占位
     // ------------------------------------------------------------------
 
+    /**
+     * 打开属性对话框（兼容旧入口名）：有选中对象时显示对象属性，否则显示绘图区设置。
+     */
     public void showPropertiesPlaceholder() {
-        showInfo(app.getLocalization().getMenu("Properties"),
-                "对象属性对话框将在 M3 阶段提供。");
+        showPropertiesForSelection();
+    }
+
+    /**
+     * 为当前选中对象打开属性对话框；无选中时打开绘图区设置。
+     */
+    public void showPropertiesForSelection() {
+        List<GeoElement> selected = app.getSelectionManager().getSelectedGeos();
+        if (selected != null && !selected.isEmpty()) {
+            showPropertiesForGeos(selected, OptionType.OBJECTS);
+        } else {
+            showSettingsDialog(OptionType.EUCLIDIAN);
+        }
+    }
+
+    /**
+     * 为指定对象打开属性对话框。
+     */
+    public GfvPropertiesDialog showPropertiesForGeos(List<GeoElement> geos, OptionType type) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> showPropertiesForGeos(geos, type));
+            return null;
+        }
+        try {
+            GfvPropertiesDialog dialog = GfvPropertiesDialog.openForObjects(app, this, geos, type);
+            registerPropertyDialog(dialog);
+            return dialog;
+        } catch (RuntimeException e) {
+            Log.debug(e);
+            showError("无法打开属性对话框: " + e.getMessage());
+            return null;
+        } catch (LinkageError e) {
+            Log.debug(e);
+            showError("无法打开属性对话框: " + e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * 打开应用设置（Options）对话框，定位到给定页签。
+     */
+    public GfvPropertiesDialog showSettingsDialog(OptionType type) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> showSettingsDialog(type));
+            return null;
+        }
+        try {
+            GfvPropertiesDialog dialog = GfvPropertiesDialog.openSettings(app, this, type);
+            registerPropertyDialog(dialog);
+            return dialog;
+        } catch (RuntimeException e) {
+            Log.debug(e);
+            showError("无法打开设置对话框: " + e.getMessage());
+            return null;
+        } catch (LinkageError e) {
+            Log.debug(e);
+            showError("无法打开设置对话框: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private void registerPropertyDialog(GfvPropertiesDialog dialog) {
+        if (dialog == null) {
+            return;
+        }
+        propertyDialogs.removeIf(GfvPropertiesDialog::isClosed);
+        propertyDialogs.add(dialog);
+    }
+
+    public int getOpenPropertyDialogCount() {
+        propertyDialogs.removeIf(GfvPropertiesDialog::isClosed);
+        return propertyDialogs.size();
+    }
+
+    public GfvPropertiesDialog getLastPropertyDialog() {
+        propertyDialogs.removeIf(GfvPropertiesDialog::isClosed);
+        return propertyDialogs.isEmpty() ? null : propertyDialogs.get(propertyDialogs.size() - 1);
+    }
+
+    public void closeAllPropertyDialogs() {
+        List<GfvPropertiesDialog> copy = new ArrayList<>(propertyDialogs);
+        propertyDialogs.clear();
+        for (GfvPropertiesDialog dialog : copy) {
+            dialog.close();
+        }
     }
 
     public void openHelp() {
@@ -859,6 +990,11 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void updateFonts() {
+        Node root = getRootNode();
+        if (root != null) {
+            int size = Math.max(8, app.getGUIFontSize());
+            root.setStyle("-fx-font-size: " + size + "px;");
+        }
         if (algebraView != null) {
             algebraView.setLabels();
         }
@@ -868,6 +1004,119 @@ public class GfvGuiManager extends GuiManager {
         if (inputHelpPanel != null) {
             inputHelpPanel.updateLabels();
         }
+        if (algebraInput != null) {
+            algebraInput.updateLabels();
+        }
+        if (toolbar != null) {
+            toolbar.buildGui();
+        }
+    }
+
+    /**
+     * 语言切换后刷新所有界面文案。
+     */
+    public void onLanguageChanged() {
+        if (menuBar != null) {
+            menuBar.updateMenubar();
+        }
+        if (toolbar != null) {
+            toolbar.buildGui();
+        }
+        if (algebraView != null) {
+            algebraView.setLabels();
+            algebraView.reloadItems();
+        }
+        if (algebraInput != null) {
+            algebraInput.updateLabels();
+        }
+        if (inputHelpPanel != null) {
+            inputHelpPanel.updateLabels();
+        }
+        if (styleBar != null) {
+            styleBar.setLabels();
+        }
+        if (frame != null) {
+            frame.updateTitle();
+        }
+        if (layout != null) {
+            layout.updateVisibility();
+            layout.setStatusMessage(app.getLocalization().getMenu("Ready"));
+        }
+    }
+
+    /**
+     * 恢复默认设置后刷新界面。
+     */
+    public void onSettingsRestored() {
+        if (menuBar != null) {
+            menuBar.updateMenubar();
+        }
+        updateToolbar();
+        updateFonts();
+        if (styleBar != null) {
+            styleBar.updateStyleBar();
+        }
+        if (algebraView != null) {
+            algebraView.reloadItems();
+        }
+        if (inputHelpPanel != null) {
+            inputHelpPanel.updateLabels();
+        }
+        if (layout != null) {
+            layout.setStatusMessage(app.getLocalization().getMenu("RestoreSettings"));
+        }
+    }
+
+    /**
+     * 显示设置保存/恢复结果。
+     */
+    public void notifySettingsSaved(boolean ok) {
+        if (layout != null) {
+            String label = app.getLocalization().getMenu(ok ? "Settings.Save" : "Error");
+            layout.setStatusMessage(label + (ok ? " ✓" : " ✗"));
+        }
+        if (frame != null) {
+            frame.updateTitle();
+        }
+    }
+
+    /**
+     * 确认后恢复默认设置。
+     */
+    public void confirmRestoreDefaultSettings() {
+        Runnable task = () -> {
+            Alert alert = new Alert(Alert.AlertType.CONFIRMATION);
+            alert.setTitle(app.getLocalization().getMenu("Settings.ResetDefault"));
+            alert.setHeaderText(app.getLocalization().getMenu("Settings.ResetDefault"));
+            ButtonType ok = new ButtonType(app.getLocalization().getMenu("OK"),
+                    ButtonBar.ButtonData.OK_DONE);
+            ButtonType cancel = new ButtonType(app.getLocalization().getMenu("Cancel"),
+                    ButtonBar.ButtonData.CANCEL_CLOSE);
+            alert.getButtonTypes().setAll(ok, cancel);
+            Stage stage = getStage();
+            if (stage != null) {
+                alert.initOwner(stage);
+            }
+            if (alert.showAndWait().orElse(cancel) == ok) {
+                app.restoreSettings();
+            }
+        };
+        if (Platform.isFxApplicationThread()) {
+            task.run();
+        } else {
+            Platform.runLater(task);
+        }
+    }
+
+    /**
+     * 打开布局（Layout）对话框。
+     */
+    public void showLayoutDialog() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::showLayoutDialog);
+            return;
+        }
+        com.bingbaihanji.gfv.gui.dialog.GfvLayoutDialog.show(app, this);
     }
 
     @Override

@@ -54,7 +54,7 @@ public class GfvContextMenuGraphicsWindow {
         popup.getItems().addAll(showAll, standard);
         popup.getItems().add(new SeparatorMenuItem());
         MenuItem props = new MenuItem(loc.getMenu("DrawingPad") + " ...");
-        props.setOnAction(e -> gui.showPropertiesPlaceholder());
+        props.setOnAction(e -> gui.showSettingsDialog(com.bingbaihanji.geo.common.main.OptionType.EUCLIDIAN));
         popup.getItems().add(props);
     }
 

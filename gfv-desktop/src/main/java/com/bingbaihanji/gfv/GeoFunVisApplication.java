@@ -43,13 +43,30 @@ public class GeoFunVisApplication extends Application {
             }
         }
 
+        if (smokeInput != null) {
+            File smokeFile = new File(smokeInput);
+            if (System.getProperty(GfvPreferences.DIR_PROPERTY) == null) {
+                File prefsDir = new File(smokeFile.getParentFile(), "prefs");
+                System.setProperty(GfvPreferences.DIR_PROPERTY, prefsDir.getAbsolutePath());
+            }
+            GfvPreferences.clearFiles();
+        }
+
         app = new GfvApp();
         app.setHostServices(getHostServices());
+        GfvPreferences.load(app);
         frame = new GfvFrame(app, stage);
         frame.show();
 
         if (smokeInput != null) {
             runSmokeTest(new File(smokeInput));
+        }
+    }
+
+    @Override
+    public void stop() {
+        if (app != null) {
+            GfvPreferences.save(app);
         }
     }
 
@@ -70,6 +87,9 @@ public class GeoFunVisApplication extends Application {
             boolean redoOk = false;
             boolean modeOk = false;
             boolean popupOk = false;
+            boolean propsOk = false;
+            boolean settingsOk = false;
+            boolean inputDialogOk = false;
             int menuCount = 0;
             int toolCount = 0;
             int algebraRows = 0;
@@ -121,6 +141,57 @@ public class GeoFunVisApplication extends Application {
                     popupOk = gui.noMenusOpen();
                 }
 
+                // 对象属性对话框
+                if (geoA != null) {
+                    gui.showPropertiesForGeos(java.util.List.of(geoA),
+                            com.bingbaihanji.geo.common.main.OptionType.OBJECTS);
+                    com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog propsDialog =
+                            gui.getLastPropertyDialog();
+                    if (propsDialog != null) {
+                        propsDialog.getStage().getScene().getRoot().applyCss();
+                        propsDialog.getStage().getScene().getRoot().layout();
+                        int tabs = propsDialog.getSelector().getTabTitles().size();
+                        File propsPng = new File(input.getAbsolutePath() + ".properties.png");
+                        saveSceneSnapshot(propsDialog.getStage().getScene(), propsPng);
+                        System.out.println("GFV_SMOKE_PROPERTIES_PNG " + propsPng.getAbsolutePath());
+                        if (propsDialog.getSelector().getTabTitles().size() > 1) {
+                            propsDialog.getSelector().setSelectedTabIndex(1);
+                            propsDialog.getStage().getScene().getRoot().applyCss();
+                            propsDialog.getStage().getScene().getRoot().layout();
+                            File stylePng = new File(input.getAbsolutePath() + ".properties-style.png");
+                            saveSceneSnapshot(propsDialog.getStage().getScene(), stylePng);
+                            System.out.println("GFV_SMOKE_PROPERTIES_STYLE_PNG " + stylePng.getAbsolutePath());
+                        }
+                        boolean sameManager = app.getDialogManager() == gui.getGfvDialogManager();
+                        propsDialog.close();
+                        propsOk = tabs > 0 && sameManager && gui.getOpenPropertyDialogCount() == 0;
+                    }
+                }
+
+                // 应用设置对话框（Options > Advanced）
+                gui.showSettingsDialog(com.bingbaihanji.geo.common.main.OptionType.GLOBAL);
+                com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog settingsDialog =
+                        gui.getLastPropertyDialog();
+                if (settingsDialog != null) {
+                    settingsDialog.getStage().getScene().getRoot().applyCss();
+                    settingsDialog.getStage().getScene().getRoot().layout();
+                    int tabs = settingsDialog.getSelector().getTabTitles().size();
+                    File settingsPng = new File(input.getAbsolutePath() + ".settings.png");
+                    saveSceneSnapshot(settingsDialog.getStage().getScene(), settingsPng);
+                    System.out.println("GFV_SMOKE_SETTINGS_PNG " + settingsPng.getAbsolutePath());
+                    settingsDialog.close();
+                    settingsOk = tabs >= 2 && gui.getOpenPropertyDialogCount() == 0;
+                }
+
+                // 工具数字输入对话框打开与关闭
+                gui.getGfvDialogManager().showNumberInputDialog("Test", "Number:", "1", value -> {
+                    // 测试仅验证对话框创建与关闭
+                });
+                inputDialogOk = gui.getGfvDialogManager().getOpenDialogCount() > 0;
+                gui.getGfvDialogManager().closeAll();
+                inputDialogOk = inputDialogOk
+                        && gui.getGfvDialogManager().getOpenDialogCount() == 0;
+
                 // 输入栏命令 + 撤销/重做
                 if (loaded) {
                     int before = objectCount;
@@ -158,6 +229,8 @@ public class GeoFunVisApplication extends Application {
             boolean saved = app.saveFile(out);
             boolean sliderOk = false;
             boolean helpOk = false;
+            boolean languageOk = false;
+            boolean prefsOk = false;
             try {
                 // 数值对象（代数区滑块/数值行）与输入帮助面板
                 gui.getAlgebraInput().getField().setText("s=2");
@@ -172,6 +245,21 @@ public class GeoFunVisApplication extends Application {
                 helpOk = gui.isInputHelpVisible()
                         && gui.getInputHelpPanel().getCategoryCount() > 0;
                 gui.setInputHelpVisible(false);
+
+                // 多语言切换与偏好设置往返
+                app.setLanguage("zh-CN");
+                boolean langToZh = loaded && "文件".equals(app.getLocalization().getMenu("File"))
+                        && gui.getGfvMenuBar().getMenus().size() == 7;
+                boolean prefsSaved = GfvPreferences.save(app);
+                boolean prefsFilesExist = java.nio.file.Files.exists(GfvPreferences.getPreferencesXmlFile())
+                        && java.nio.file.Files.exists(GfvPreferences.getPropertiesFile());
+                app.setLanguage("en");
+                boolean backEn = "File".equals(app.getLocalization().getMenu("File"));
+                languageOk = langToZh && backEn;
+                boolean prefsLoaded = GfvPreferences.load(app);
+                boolean langRestored = app.getLocalization().getLanguageTag().startsWith("zh");
+                prefsOk = prefsSaved && prefsFilesExist && prefsLoaded && langRestored;
+                app.setLanguage("en");
             } catch (Throwable t) {
                 t.printStackTrace();
             }
@@ -180,10 +268,14 @@ public class GeoFunVisApplication extends Application {
                     + " tools=" + toolCount + " algebraRows=" + algebraRows
                     + " command=" + commandOk + " undo=" + undoOk + " redo=" + redoOk
                     + " mode=" + modeOk + " popup=" + popupOk
+                    + " props=" + propsOk + " settings=" + settingsOk
+                    + " inputDialog=" + inputDialogOk + " language=" + languageOk
+                    + " prefs=" + prefsOk
                     + " slider=" + sliderOk + " help=" + helpOk
                     + " out=" + out.getAbsolutePath());
             boolean ok = loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
-                    && modeOk && popupOk && sliderOk && helpOk;
+                    && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
+                    && languageOk && prefsOk && sliderOk && helpOk;
             System.out.println(ok ? "GFV_SMOKE_OK" : "GFV_SMOKE_FAIL");
             Platform.exit();
         });
