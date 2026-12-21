@@ -91,3 +91,12 @@
 - 单元测试：新增 `GfvSvgGraphics2DTest`（5 项）与 `GfvPdfGraphics2DTest`（4 项），覆盖路径变换/描边/虚线/透明度、奇偶填充与裁剪、文字转义、图像内嵌、PDF 页面尺寸、内容流矢量操作符、裁剪与透明度状态、文本提取、非 WinAnsi 过滤和 PNG 图像嵌入。
 - 冒烟回归：`GFV_SMOKE_EXPORT` 新增 `svgVector`/`pdfVector` 检查（SVG 含 `<path>`、PDF 内容流含路径与绘制操作符），并纳入 `exportOk`。
 - 兜底复核：SVG/PDF 导出不新增 AWT 依赖；FB-04 更新为已迁移（几何与文字为矢量，LaTeX 公式以图像内嵌）。
+
+## M7-B 状态（第三批）
+
+- 概率表格：`GfvProbabilityCalculatorView` 在离散分布下显示右侧概率表格（`k` 与 `P(X = k)`/`P(X ≤ k)`），支持二项、帕斯卡、泊松与超几何分布的范围与概率计算，按当前概率区间高亮并在选中行后同步更新区间边界；分布/参数/累计模式/边界变化时自动刷新表头、选中行与高亮。
+- 统计子页：新增 `GfvStatisticsCalculator`（继承公共 `StatisticsCalculator`，复用 `StatisticsCalculatorProcessor`/`StatisticsCalculatorHTML`/`StatisticsCollection`）与 `GfvChiSquarePanel`（继承公共 `ChiSquarePanel`）及 `GfvStatisticsHtmlRenderer`，以 `TabPane` 的“分布/统计”页签集成到概率计算器；支持全部 12 项单/双样本假设检验与置信区间、卡方检验与拟合优度检验（行列数选择、表头、观测值网格、期望/贡献/行百分比/列百分比显示）及结果表格/纯文本渲染；不新增 Swing/AWT 依赖。
+- 导出到绘图区：新增“Copy to Graphics View”按钮与 `exportToGraphicsView()`：连续分布通过代数命令创建分布曲线与积分阴影对象，离散分布创建完整柱状图/阶梯图与高亮区间图，自动调整主绘图区坐标范围并写入状态栏。
+- 持久化：`GfvApp`/`GfvGuiManager` 在界面 XML 中写出 `<probabilityCalculator>`（分布参数、区间与统计集合），加载文件后 `syncFromSettings()`/`syncFromCollection()` 同步视图与统计子页状态（含卡方网格维度修正）。
+- 测试与冒烟：新增 `GfvStatisticsHtmlRendererTest`；冒烟概率计算器段增加概率表格校验（二项分布 n=20 行数、概率和、高亮行数）、统计子页 Z 检验与卡方检验数值校验、离散与连续分布导出到绘图区校验。
+- 兜底复核：统计与卡方面板均为 JavaFX 控件，无新增 Swing/AWT 兜底项。

@@ -167,6 +167,16 @@ public class GfvApp extends AppCommon implements AppDI {
         }
     }
 
+    @Override
+    protected void getViewsXML(XMLStringBuilder sb, boolean asPreference) {
+        // 保存表格与代数区等公共视图设置
+        super.getViewsXML(sb, asPreference);
+        // 保存概率计算器与统计设置
+        if (getGfvGuiManager() != null) {
+            getGfvGuiManager().getProbabilityCalculatorXML(sb);
+        }
+    }
+
     private static LocalizationCommon createLocalization() {
         LocalizationCommon localization = new LocalizationCommon(2);
         localization.setResourceBundleControl(new Utf8Control());

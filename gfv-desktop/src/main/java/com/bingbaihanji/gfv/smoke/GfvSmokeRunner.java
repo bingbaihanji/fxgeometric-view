@@ -366,15 +366,55 @@ public final class GfvSmokeRunner {
                     double movedProb = prob.getLastProbability();
                     boolean dragOk = Math.abs(movedProb - intervalProb) > 0.01;
                     prob.setBoundaryValue(false, -1.0);
+                    // 概率表格 (离散分布)
+                    prob.selectDistribution(
+                            com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings.Dist.BINOMIAL);
+                    prob.setModeForTest(0);
+                    prob.setBoundsForTest(2, 4);
+                    int tableRows = prob.getProbabilityTableRowCount();
+                    double tableSum = 0;
+                    for (int i = 0; i < tableRows; i++) {
+                        tableSum += prob.getProbabilityTableProbability(i);
+                    }
+                    int highlightedRows = prob.getProbabilityTableHighlightedCount();
+                    boolean tableOk = tableRows >= 2 && Math.abs(tableSum - 1.0) < 1e-6
+                            && highlightedRows == 3;
+                    boolean discreteExportOk = prob.exportToGraphicsView();
+                    // 统计子页: Z 检验与卡方检验
+                    com.bingbaihanji.gfv.gui.view.GfvStatisticsCalculator statCalc =
+                            prob.getStatisticsCalculator();
+                    statCalc.setZMeanTestForTest(0, 1, 25, 0);
+                    double statP = statCalc.getStatisticsCollection().P;
+                    double statZ = statCalc.getStatisticsCollection().testStat;
+                    String statText = statCalc.getResultText();
+                    statCalc.setChiSquareTestForTest(new double[][] {{10, 20}, {30, 40}});
+                    double chiDf = statCalc.getStatisticsCollection().df;
+                    double chiStat = statCalc.getStatisticsCollection().testStat;
+                    boolean probStatsOk = Math.abs(statP - 1.0) < 1e-6 && Math.abs(statZ) < 1e-9
+                            && statText != null && !statText.isEmpty()
+                            && Math.abs(chiDf - 1.0) < 1e-9
+                            && Math.abs(chiStat - 0.7936507936507937) < 1e-4;
+                    // 导出到绘图区 (恢复正态分布)
+                    prob.selectDistribution(
+                            com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings.Dist.NORMAL);
+                    prob.setBoundsForTest(-1, 1);
+                    boolean probExportOk = prob.exportToGraphicsView();
                     frame.getRoot().applyCss();
                     frame.getRoot().layout();
                     prob.applyCss();
                     prob.layout();
                     prob.redrawPlot();
                     probOk = gui.showView(GfvApp.VIEW_PROBABILITY_CALCULATOR)
-                            && Math.abs(intervalProb - 0.682689) < 0.002 && dragOk;
+                            && Math.abs(intervalProb - 0.682689) < 0.002 && dragOk
+                            && tableOk && probStatsOk && probExportOk && discreteExportOk;
                     System.out.println("GFV_SMOKE_PROB_RESULT " + intervalProb + " | "
                             + prob.getResultText());
+                    System.out.println("GFV_SMOKE_PROB_TABLE rows=" + tableRows + " sum="
+                            + tableSum + " highlighted=" + highlightedRows);
+                    System.out.println("GFV_SMOKE_PROB_STATS p=" + statP + " z=" + statZ + " chiDf="
+                            + chiDf + " chiStat=" + chiStat + " textLen=" + statText.length());
+                    System.out.println("GFV_SMOKE_PROB_EXPORT ok=" + probExportOk
+                            + " discreteOk=" + discreteExportOk);
                     File probPng = new File(input.getAbsolutePath() + ".probability.png");
                     saveNodeSnapshot(prob, probPng);
                     System.out.println("GFV_SMOKE_PROBABILITY_PNG " + probPng.getAbsolutePath());

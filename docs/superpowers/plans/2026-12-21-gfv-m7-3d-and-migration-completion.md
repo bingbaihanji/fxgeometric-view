@@ -411,7 +411,7 @@ git commit -m "清理窗口菜单占位并同步 M7 文档"
 - [x] 表格增加剪贴板复制/粘贴/删除快捷键与多单元格制表符粘贴。
 - [x] 冒烟回归新增 `GFV_SMOKE_TEX` 与 TeX 导出单元测试。
 
-M7-B 后续待办：概率表格与统计子页、CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出、虚拟键盘完整布局、动态练习网页导出。
+M7-B 后续待办：CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出、虚拟键盘完整布局、动态练习网页导出 (概率表格、统计子页与导出到绘图区见第三批记录)。
 
 ## M7-B 第二批完成记录
 
@@ -420,4 +420,14 @@ M7-B 后续待办：概率表格与统计子页、CAS 与 `GeoCasCell`/绘图联
 - [x] 单元测试：`GfvSvgGraphics2DTest`（5 项）与 `GfvPdfGraphics2DTest`（4 项）。
 - [x] 冒烟回归：`GFV_SMOKE_EXPORT` 增加 `svgVector`/`pdfVector` 校验；文档 `swing-a2d-fallback.md` FB-04 更新为已迁移并记录 M7-B 第二批状态。
 
-下一批建议：概率计算器概率表格/统计子页/导出到绘图区，随后进入 M8（FB-01 retex JavaFX 工厂、FB-07 纯 Java 几何、FB-08 MathField）。
+下一批建议：M8（FB-01 retex JavaFX 工厂、FB-07 纯 Java 几何、FB-08 MathField）、CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出。
+
+## M7-B 第三批完成记录
+
+- [x] 概率表格：离散分布右侧概率表格（k 与 P(X=k)/P(X≤k)），支持四项离散分布的行范围计算、区间高亮与选中行反向更新区间。
+- [x] 统计子页：新增 `GfvStatisticsCalculator`/`GfvChiSquarePanel`/`GfvStatisticsHtmlRenderer`，TabPane 集成分布/统计页签，复用公共统计处理器支持全部检验、置信区间、卡方/拟合优度网格与 HTML 结果渲染。
+- [x] 导出到绘图区：连续/离散分布导出（代数命令创建曲线/积分/柱状图/阶梯图与高亮区间图）并调整绘图区坐标范围。
+- [x] 持久化：界面 XML 写出/读取 `<probabilityCalculator>` 与 `<statisticsCollection>`，加载后同步视图与统计状态并修正卡方数据维度。
+- [x] 测试：`GfvStatisticsHtmlRendererTest` 与冒烟概率计算器表格/统计/导出回归校验。
+
+M7-B 后续待办：CAS 与 `GeoCasCell`/绘图联动、构图协议拖拽排序/断点/HTML 导出、虚拟键盘完整布局、动态练习网页导出；随后进入 M8 AWT 兜底收敛。

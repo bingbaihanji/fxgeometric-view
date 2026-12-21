@@ -877,6 +877,9 @@ public class GfvGuiManager extends GuiManager {
                 algebraInput.getField().reloadCommands();
             }
             app.refreshViews();
+            if (probabilityView != null) {
+                probabilityView.syncFromSettings();
+            }
         }
         updateMenubar();
         if (frame != null) {
@@ -1559,6 +1562,13 @@ public class GfvGuiManager extends GuiManager {
     @Override
     public boolean hasProbabilityCalculator() {
         return probabilityView != null;
+    }
+
+    @Override
+    public void getProbabilityCalculatorXML(XMLStringBuilder sb) {
+        if (probabilityView != null) {
+            probabilityView.getXML(sb);
+        }
     }
 
     @Override
