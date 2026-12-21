@@ -135,3 +135,10 @@
 - 2D 样式栏高级选项：`GfvEuclidianStyleBar` 新增点捕捉模式菜单（自动/吸附网格/固定网格/关闭）、角度间隔菜单、GeoText 水平对齐菜单与表格文字格式控件（左右中、括号样式、竖线/横线），同步选区可见性与 `setLabels()`；未引入 Swing/AWT。
 - 测试与冒烟：新增 `GfvToolDialogTest`/`GfvToolbarConfigModelTest`（10）、`Gfv3DStyleSettingsTest`（8）、`GfvColladaExporterTest`（5）、`GfvStyleBarAdvancedTest`（5）；全量测试 188 项通过；标准 smoke 新增 `GFV_SMOKE_TOOLS_DIALOGS ok=true`、`GFV_SMOKE_STYLEBAR ok=true`、`GFV_SMOKE_COLLADA ok=true` 并输出 `GFV_SMOKE_OK`。
 - 简化项：样式栏文本垂直对齐与文字背景色菜单未加入；3D 风格栏未覆盖 desktop 的全部旋转/裁剪按钮细节；第二 2D 视图、3D 平面视图、3D 高级对象与线宽线型、LaTeX 公式矢量轮廓化仍按暂缓项清单保留。
+
+## M10 状态（代码治理与最终验收）
+
+- 拆分 `GfvGuiManager`：提取 `GfvFileWorkflow`、`GfvViewCoordinator`、`GfvExportActions`、`GfvDialogActions`、`GfvImageActions`、`GfvUiRefreshCoordinator`，`GfvGuiManager` 保留全部公开/覆写方法签名并委派，行数由 1957 降至约 994；新增 `GfvGuiManagerSplitTest`。
+- 拆分 `GfvSmokeRunner`：提取 `GfvSmokeContext` 与 `GfvSmokeUiChecks`、`GfvSmokeViewChecks`、`GfvSmokeExportChecks`、`GfvSmoke3DChecks`、`GfvSmokeI18nChecks`；`GFV_SMOKE_*` 输出与截图/导出路径保持一致。
+- 退役 `fxgeometric-legacy` 过渡模块（删除 222 个已跟踪文件并移除根 POM 模块项），更新 README 为历史参考并修正发布工作流产物路径；清理源码 TODO/占位注释与 10 处仅注释空 catch；确认所有模块 POM 含 `<description>`；新增 `GfvPerformanceRegressionTest`（5 项：SVG/PDF/COLLADA/概率 XML/工具栏配置重复执行稳定性）。
+- 最终验证：`mvn -o clean test` 全量 **163 项测试通过**（geo-renderer-javafx 16、geo-ggbjdk 4、geo-common-jre 1、geo-canvas-javafx 18、gfv-desktop 124）；标准 `javafx:run` smoke 与 fat JAR smoke 均输出 `GFV_SMOKE_OK` 且所有标志为 `true`；`bin/GeoFunVis-1.0-SNAPSHOT.jar` 已重建；生产模块无 `java.awt`/`javax.swing`/`javax.imageio` 导入（仅 `geo-ggbjdk` 上游移植的 `sun/awt/geom` 调试 `System.out` 属上游固有代码）。

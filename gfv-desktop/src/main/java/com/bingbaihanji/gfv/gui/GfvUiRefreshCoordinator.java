@@ -14,7 +14,7 @@ import javafx.scene.Node;
 /**
  * GFV 界面刷新协作类.
  * <p>
- * 负责语言切换, 字体变化, 设置恢复与保存后对菜单栏, 工具栏, 代数区, 输入栏, 样式栏, 
+ * 负责语言切换, 字体变化, 设置恢复与保存后对菜单栏, 工具栏, 代数区, 输入栏, 样式栏,
  * 扩展视图和状态栏的统一刷新.
  */
 public class GfvUiRefreshCoordinator {

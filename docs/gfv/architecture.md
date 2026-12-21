@@ -25,9 +25,8 @@
 | `geo-keyboard-base` | 虚拟键盘布局定义 |
 | `geo-giac-jni` | Giac CAS JNI 绑定与原生库 |
 | `gfv-desktop` | GeoFunVis JavaFX 桌面应用壳：主窗口、菜单/工具栏、代数区、输入栏、扩展视图、3D 视图、对话框、脚本与导出 |
-| `fxgeometric-legacy` | 原 FXGeometricView 应用过渡模块，功能被 GFV 替代后移除 |
 
-依赖方向：`gfv-desktop` → `geo-common`/`geo-common-jre` → `geo-canvas-*`/`geo-renderer-*`/`geo-editor-base`/`geo-keyboard-base`；平台无关内核不反向依赖 JavaFX UI。
+依赖方向：`gfv-desktop` → `geo-common`/`geo-common-jre` → `geo-canvas-*`/`geo-renderer-*`/`geo-ggbjdk`/`geo-editor-base`/`geo-keyboard-base`；平台无关内核不反向依赖 JavaFX UI。原 `fxgeometric-legacy` 过渡模块已在 M10 退役删除。
 
 ## 3. 运行数据流
 
@@ -85,4 +84,4 @@ java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar --smokeTest=gfv-desktop/target/smoke/ci
 
 ## 7. 已知简化项
 
-M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；M9 已补齐 Tools 对话框、3D 风格栏与裁剪盒/视角预设/旋转动画设置、COLLADA 导出与样式栏点捕捉/文本/表格格式选项；LaTeX 公式矢量轮廓导出、第二 2D 视图/平面视图、3D 高级对象与线宽线型及少量样式栏高级菜单作为高成本项暂缓，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7b-m10-full-completion.md`。
+M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；M9 已补齐 Tools 对话框、3D 风格栏与裁剪盒/视角预设/旋转动画设置、COLLADA 导出与样式栏点捕捉/文本/表格格式选项；M10 已拆分 `GfvGuiManager`（文件流程/视图协调/导出/对话框/图片/界面刷新协作类）、按领域拆分 `GfvSmokeRunner`（`GfvSmokeContext` + UI/视图/导出/3D/国际化检查类）、退役 `fxgeometric-legacy`、清理 TODO/空 catch 并补充性能回归测试；LaTeX 公式矢量轮廓导出、第二 2D 视图/平面视图、3D 高级对象与线宽线型及少量样式栏高级菜单作为高成本项暂缓，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7b-m10-full-completion.md`。

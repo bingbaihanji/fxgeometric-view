@@ -61,6 +61,6 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           upload_url: ${{ github.event.release.upload_url }}
-          asset_path: target/FXGeometricView-1.0-SNAPSHOT.jar
-          asset_name: FXGeometricView.jar
+          asset_path: bin/GeoFunVis-1.0-SNAPSHOT.jar
+          asset_name: GeoFunVis.jar
           asset_content_type: application/java-archive

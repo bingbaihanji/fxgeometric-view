@@ -432,3 +432,15 @@
 - [x] 主代理接线：Tools/COLLADA 菜单与 `GfvGuiManager` 方法、`gfv*.properties` 新增 Tools/3D 风格栏文案、冒烟新增 `GFV_SMOKE_TOOLS_DIALOGS`/`GFV_SMOKE_STYLEBAR`/`GFV_SMOKE_COLLADA` 及 3D 裁剪盒/视角角度校验、修正 3D 风格栏注释标点。
 - 验证：全量测试 188 项通过；标准 smoke 全部标志 `true` 并输出 `GFV_SMOKE_OK`；生产模块仍无 AWT/Swing/ImageIO 导入。
 - 暂缓保留：LaTeX 公式矢量轮廓导出、第二 2D 视图、3D 平面视图、3D 高级对象与线宽线型、样式栏垂直对齐/文字背景色等（已登记 `swing-a2d-fallback.md`）。
+
+### 大块 4 完成记录（M10 代码治理与最终验收）
+
+- [x] Task 4.1 拆分 `GfvGuiManager`：`7857605`（1957 → 994 行，新增 6 个协作类与 `GfvGuiManagerSplitTest` 3 项测试）。
+- [x] Task 4.2 拆分 `GfvSmokeRunner`：`9cf8933`（新增 `GfvSmokeContext` 与 5 个领域检查类，输出与拆分前 diff 为空）。
+- [x] Task 4.3 清理/退役/性能回归：`cf5d55c`（删除 `fxgeometric-legacy` 222 个文件并移除根 POM 模块，清理 TODO/占位注释与 10 处空 catch，新增 `GfvPerformanceRegressionTest` 5 项测试）。
+- [x] 主代理收尾：修正新拆分文件尾随空格；更新 `README.md`（legacy 退役与 fat JAR 名称）、`.github/workflows/maven-publish.yml` 产物路径、`architecture.md`/`swing-a2d-fallback.md` 最终状态与暂缓项清单。
+- 最终验证：
+  - `MAVEN_OPTS="-Xmx512m" mvn -o clean test`：全量 163 项测试通过（geo-renderer-javafx 16、geo-ggbjdk 4、geo-common-jre 1、geo-canvas-javafx 18、gfv-desktop 124）。
+  - 标准 `mvn -o -q -pl gfv-desktop javafx:run -Djavafx.args="--smokeTest=..."` 输出 `GFV_SMOKE_OK` 且全部标志为 `true`。
+  - `mvn -o -q install -DskipTests` 重建 `bin/GeoFunVis-1.0-SNAPSHOT.jar` 并运行 fat JAR smoke 输出 `GFV_SMOKE_OK`。
+  - `geo-*/src/main/java` 与 `gfv-desktop/src/main/java` 无 `java.awt`/`javax.swing`/`javax.imageio` 导入；`fxgeometric-legacy` 已从构建与仓库移除。

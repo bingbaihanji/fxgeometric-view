@@ -2,7 +2,7 @@
 
 > 作者：bingbaihanji · 邮箱：bingbaihanji@gmail.com
 
-GeoFunVis（GFV）是以 **FXGeometricView** 为工程父本、以 **GeoGebra Desktop** 为功能母本，使用 JavaFX 重写的桌面版几何与函数可视化应用。内核复用 GeoGebra 数学引擎（改包名 `com.bingbaihanji.geo.*`），3D 绘图区基于 ZONEM（OpenGL 3.3 / LWJGL）渲染，`.ggb` 序列化完全兼容 GeoGebra。原 FXGeometricView 应用保留在 `fxgeometric-legacy` 过渡模块中。
+GeoFunVis（GFV）是以 **FXGeometricView** 为工程父本、以 **GeoGebra Desktop** 为功能母本，使用 JavaFX 重写的桌面版几何与函数可视化应用。内核复用 GeoGebra 数学引擎（改包名 `com.bingbaihanji.geo.*`），3D 绘图区基于 ZONEM（OpenGL 3.3 / LWJGL）渲染，`.ggb` 序列化完全兼容 GeoGebra。原 FXGeometricView 过渡模块已完成退役，GFV 独立承载桌面版全部功能。
 
 - 项目架构说明：[docs/gfv/architecture.md](docs/gfv/architecture.md)
 - Swing/AWT 兜底清单：[docs/gfv/swing-a2d-fallback.md](docs/gfv/swing-a2d-fallback.md)
@@ -25,7 +25,9 @@ java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar
 
 ---
 
-# FXGeometricView - 几何绘图工具
+# 历史参考：FXGeometricView（已由 GeoFunVis 替代）
+
+> 原 FXGeometricView 桌面应用已被 GeoFunVis（GeoGebra Classic 复刻）替代，`fxgeometric-legacy` 过渡模块已退役；以下内容仅保留作为设计来源与功能参考。
 
 [![JavaFX Version](https://img.shields.io/badge/JavaFX-21-green)](https://openjfx.io/)
 [![License](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -107,7 +109,7 @@ cd FXGeometricView
 mvn clean package
 
 # 运行应用程序
-java -jar bin/FXGeometricView-1.0-SNAPSHOT.jar
+java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar
 ```
 
 ### 开发模式运行
