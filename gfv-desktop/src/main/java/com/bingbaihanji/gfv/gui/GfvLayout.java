@@ -47,6 +47,7 @@ public class GfvLayout extends Layout {
     private final Label statusLabel = new Label();
     private final TabPane extraViewsPane = new TabPane();
     private final Map<Integer, Tab> extraViewTabs = new HashMap<>();
+    private final Map<String, Tab> pluginViewTabs = new HashMap<>();
 
     private Node menuBarNode;
     private Node toolbarNode;
@@ -204,6 +205,69 @@ public class GfvLayout extends Layout {
             extraViewsPane.getTabs().remove(tab);
         }
         updateVisibility();
+    }
+
+    /**
+     * 在扩展视图区域显示或更新插件提供的视图页签.
+     *
+     * @param viewId 视图唯一标识
+     * @param title 页签标题
+     * @param content 视图内容节点
+     */
+    public void showPluginView(String viewId, String title, Node content) {
+        if (viewId == null || viewId.isBlank()) {
+            throw new IllegalArgumentException("viewId must not be blank");
+        }
+        if (content == null) {
+            throw new IllegalArgumentException("content must not be null");
+        }
+        String tabTitle = title == null || title.isBlank() ? viewId : title;
+        Tab tab = pluginViewTabs.get(viewId);
+        if (tab == null) {
+            tab = new Tab(tabTitle, content);
+            tab.setClosable(false);
+            tab.setUserData("plugin:" + viewId);
+            pluginViewTabs.put(viewId, tab);
+            extraViewsPane.getTabs().add(tab);
+        } else {
+            tab.setContent(content);
+            tab.setText(tabTitle);
+        }
+        extraViewsPane.getSelectionModel().select(tab);
+        updateVisibility();
+    }
+
+    /**
+     * 隐藏插件视图页签并移除其引用.
+     *
+     * @param viewId 视图唯一标识
+     */
+    public void hidePluginView(String viewId) {
+        Tab tab = viewId == null ? null : pluginViewTabs.remove(viewId);
+        if (tab != null) {
+            extraViewsPane.getTabs().remove(tab);
+        }
+        updateVisibility();
+    }
+
+    /**
+     * 判断插件视图页签是否正在显示.
+     *
+     * @param viewId 视图唯一标识
+     * @return 页签存在且包含内容返回 true
+     */
+    public boolean isPluginViewShowing(String viewId) {
+        Tab tab = pluginViewTabs.get(viewId);
+        return tab != null && extraViewsPane.getTabs().contains(tab) && tab.getContent() != null;
+    }
+
+    /**
+     * 获取当前插件视图页签数量.
+     *
+     * @return 页签数量
+     */
+    public int getPluginViewCount() {
+        return pluginViewTabs.size();
     }
 
     public boolean isExtraViewShowing(int viewId) {

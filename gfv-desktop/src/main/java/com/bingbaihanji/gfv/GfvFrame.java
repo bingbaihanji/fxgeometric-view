@@ -4,6 +4,7 @@ import java.io.File;
 import java.net.URL;
 
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.plugin.GfvPlugins;
 
 import javafx.scene.Scene;
 import javafx.scene.layout.BorderPane;
@@ -62,6 +63,24 @@ public class GfvFrame {
         app.getEuclidianView1().repaint();
     }
 
+    /**
+     * 获取所属应用对象.
+     *
+     * @return 应用对象
+     */
+    public GfvApp getApp() {
+        return app;
+    }
+
+    /**
+     * 获取 GUI 管理器.
+     *
+     * @return GUI 管理器
+     */
+    public GfvGuiManager getGui() {
+        return gui;
+    }
+
     public BorderPane getRoot() {
         return root;
     }
@@ -97,6 +116,7 @@ public class GfvFrame {
             newApp.setLanguage(languageTag);
         }
         GfvFrame newFrame = new GfvFrame(newApp, new Stage());
+        GfvPlugins.attachFrame(newFrame);
         newFrame.show();
         return newFrame;
     }

@@ -7,6 +7,21 @@ GeoFunVis（GFV）是以 **FXGeometricView** 为工程父本、以 **GeoGebra De
 - 项目架构说明：[docs/gfv/architecture.md](docs/gfv/architecture.md)
 - Swing/AWT 兜底清单：[docs/gfv/swing-a2d-fallback.md](docs/gfv/swing-a2d-fallback.md)
 
+### 插件扩展（sunsen）
+
+GFV 通过 `geo-plugin/geo-sunsen` 的 sunsen 插件框架加载运行时插件，`geo-plugin/geo-sunsen-javafx` 负责将插件菜单、菜单项与视图扩展点接入 JavaFX 界面，并向插件提供绘图宿主 API。
+
+- **插件目录**：fat JAR 运行时为 JAR 同目录 `plugins/`（构建产物位于 `bin/`），开发模式默认项目根 `bin/plugins`，可通过 `-Dgfv.plugins.dir=<目录>` 覆盖。
+- **扩展点**：`GfvMenuExtension`（标准菜单与顶层自定义菜单）、`GfvViewExtension`（右侧扩展页签或独立窗口视图）以及 `GfvHostApi`（绘图命令、构造查询、PNG 导出、视图开关）。
+- **示例插件**：`geo-plugins` 工程中的 `geo-ai-mcp` 在 Tools 菜单下提供“MCP 管理”，默认在 `http://127.0.0.1:8765/mcp` 启动 MCP Streamable HTTP 服务，供 Claude 等 Agent 调用绘图工具。
+
+将插件 JAR 放入 `bin/plugins/` 后启动 GFV，在 Claude Code 中可执行：
+
+```bash
+claude mcp add --transport http geo-funvis http://127.0.0.1:8765/mcp
+```
+
+
 ### 快速开始（GFV）
 
 ```bash

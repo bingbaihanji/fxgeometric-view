@@ -1,7 +1,9 @@
 package com.bingbaihanji.gfv.gui;
 
 import java.io.File;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraView;
@@ -17,6 +19,8 @@ import com.bingbaihanji.geo.common.util.Util;
 import com.bingbaihanji.geo.common.util.lang.Language;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
+import com.bingbaihanji.gfv.plugin.api.GfvMenuIds;
+import com.bingbaihanji.gfv.plugin.runtime.GfvPluginRuntime;
 
 import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Menu;
@@ -75,6 +79,7 @@ public class GfvMenuBar extends MenuBar {
     private ToggleGroup algebraStyleGroup;
     private ToggleGroup languageGroup;
     private final RoundingIndexProperty roundingProperty;
+    private boolean rebuilding;
 
     public GfvMenuBar(GfvApp app, GfvGuiManager gui) {
         this.app = app;
@@ -97,17 +102,43 @@ public class GfvMenuBar extends MenuBar {
      * 重建全部菜单（语言/状态变化时调用）。
      */
     public void updateMenubar() {
-        getMenus().clear();
-        getMenus().addAll(
-                buildFileMenu(),
-                buildEditMenu(),
-                buildViewMenu(),
-                buildOptionsMenu(),
-                buildToolsMenu(),
-                buildWindowMenu(),
-                buildHelpMenu());
-        updateSelection();
-        updateActions();
+        rebuilding = true;
+        try {
+            getMenus().clear();
+            Menu file = buildFileMenu();
+            file.setId(GfvMenuIds.FILE);
+            Menu edit = buildEditMenu();
+            edit.setId(GfvMenuIds.EDIT);
+            Menu view = buildViewMenu();
+            view.setId(GfvMenuIds.VIEW);
+            Menu options = buildOptionsMenu();
+            options.setId(GfvMenuIds.OPTIONS);
+            Menu tools = buildToolsMenu();
+            tools.setId(GfvMenuIds.TOOLS);
+            Menu window = buildWindowMenu();
+            window.setId(GfvMenuIds.WINDOW);
+            Menu help = buildHelpMenu();
+            help.setId(GfvMenuIds.HELP);
+            getMenus().addAll(file, edit, view, options, tools, window, help);
+            Map<String, Menu> standardMenus = new LinkedHashMap<>();
+            standardMenus.put(GfvMenuIds.FILE, file);
+            standardMenus.put(GfvMenuIds.EDIT, edit);
+            standardMenus.put(GfvMenuIds.VIEW, view);
+            standardMenus.put(GfvMenuIds.OPTIONS, options);
+            standardMenus.put(GfvMenuIds.TOOLS, tools);
+            standardMenus.put(GfvMenuIds.WINDOW, window);
+            standardMenus.put(GfvMenuIds.HELP, help);
+            GfvPluginRuntime.current().ifPresent(runtime ->
+                    runtime.applyMenuExtensions(this, standardMenus, () -> {
+                        if (!rebuilding && javafx.application.Platform.isFxApplicationThread()) {
+                            updateMenubar();
+                        }
+                    }));
+            updateSelection();
+            updateActions();
+        } finally {
+            rebuilding = false;
+        }
     }
 
     private Menu buildFileMenu() {

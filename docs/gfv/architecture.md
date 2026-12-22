@@ -25,8 +25,10 @@
 | `geo-keyboard-base` | 虚拟键盘布局定义 |
 | `geo-giac-jni` | Giac CAS JNI 绑定与原生库 |
 | `gfv-desktop` | GeoFunVis JavaFX 桌面应用壳：主窗口、菜单/工具栏、代数区、输入栏、扩展视图、3D 视图、对话框、脚本与导出 |
+| `geo-plugin/geo-sunsen` | sunsen 通用插件框架：插件隔离类加载、扩展点扫描、事件总线与生命周期管理（兼容 Java 17） |
+| `geo-plugin/geo-sunsen-javafx` | sunsen 与 GFV JavaFX 整合：菜单/视图扩展点、`GfvPluginRuntime` 与插件宿主 API |
 
-依赖方向：`gfv-desktop` → `geo-common`/`geo-common-jre` → `geo-canvas-*`/`geo-renderer-*`/`geo-ggbjdk`/`geo-editor-base`/`geo-keyboard-base`；平台无关内核不反向依赖 JavaFX UI。原 `fxgeometric-legacy` 过渡模块已在 M10 退役删除。
+依赖方向：`gfv-desktop` → `geo-common`/`geo-common-jre` → `geo-canvas-*`/`geo-renderer-*`/`geo-ggbjdk`/`geo-editor-base`/`geo-keyboard-base`；`gfv-desktop` 同时依赖 `geo-sunsen-javafx` 接入插件宿主；平台无关内核不反向依赖 JavaFX UI。原 `fxgeometric-legacy` 过渡模块已在 M10 退役删除。
 
 ## 3. 运行数据流
 
@@ -55,6 +57,7 @@ LaTeX 公式：retex（geo-renderer-javafx）JavaFX Canvas 渲染 → WritableIm
 - **构建器 + 快照**：`Gfv3DSceneBuilder` 在 FX 线程把构造打包为不可变 `Gfv3DSceneSnapshot`，GL 线程只负责上传网格与渲染，避免跨线程访问内核对象。
 - **工厂/命令分发**：`GfvCASFactory`、`GfvApp3DCompanion`、`CommandDispatcher3DJre` 提供平台与 3D 命令实现。
 - **壳层/管理器**：`GfvFrame`（窗口生命周期与图标）、`GfvLayout`（面板可见性与分割）、`GfvGuiManager`（动作/文件流程/视图管理）、`GfvSmokeRunner`（无人工干预回归入口）。
+- **插件宿主**：`GfvPlugins`（应用启动/退出与新窗口绑定）→ `GfvPluginRuntime`（sunsen 插件加载、菜单与视图扩展点调度）→ `GfvPluginHostBridge`/`GfvDrawingHost`（窗口、视图承载与绘图 API）；插件目录为 fat JAR 同目录 `plugins/`，可由 `-Dgfv.plugins.dir` 覆盖。
 - **兜底登记**：所有 Swing/AWT 过渡实现集中登记在 `swing-a2d-fallback.md`，便于后续逐项迁移或验收。
 
 ## 5. 性能与资源要点

@@ -2,6 +2,7 @@ package com.bingbaihanji.gfv;
 
 import java.io.File;
 
+import com.bingbaihanji.gfv.plugin.GfvPlugins;
 import com.bingbaihanji.gfv.smoke.GfvSmokeRunner;
 
 import javafx.application.Application;
@@ -46,6 +47,8 @@ public class GeoFunVisApplication extends Application {
         app.setHostServices(getHostServices());
         GfvPreferences.load(app);
         frame = new GfvFrame(app, stage);
+        GfvPlugins.start(frame);
+        app.updateMenubar();
         frame.show();
 
         if (smokeInput != null) {
@@ -58,5 +61,6 @@ public class GeoFunVisApplication extends Application {
         if (app != null) {
             GfvPreferences.save(app);
         }
+        GfvPlugins.stop();
     }
 }
