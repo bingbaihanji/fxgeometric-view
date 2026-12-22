@@ -1,0 +1,14 @@
+{
+  "id": "com.bingbaihanji.sunsen.core.test.customfactory",
+  "name": "Custom Factory Plugin",
+  "version": "1.0.0",
+  "apiVersion": "1.0",
+  "mainClass": "com.bingbaihanji.sunsen.core.test.customfactory.CustomFactoryPlugin",
+  "packagePrefixes": [
+    "com.bingbaihanji.sunsen.core.test.customfactory"
+  ],
+  "mappings": {
+    "injected.value": "from-factory"
+  },
+  "dependencies": []
+}

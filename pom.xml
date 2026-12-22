@@ -23,6 +23,7 @@
         <module>geo-common-jre</module>
         <module>geo-ggbjdk</module>
         <module>geo-canvas-javafx</module>
+        <module>geo-plugin</module>
         <module>gfv-desktop</module>
     </modules>
 
