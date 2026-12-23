@@ -7,6 +7,14 @@ GeoFunVis（GFV）是以 **FXGeometricView** 为工程父本、以 **GeoGebra De
 - 项目架构说明：[docs/gfv/architecture.md](docs/gfv/architecture.md)
 - Swing/AWT 兜底清单：[docs/gfv/swing-a2d-fallback.md](docs/gfv/swing-a2d-fallback.md)
 
+![image-20261223141623303](./assets/image-20261223141623303.png)
+
+基本全面兼容geogebra 通过mcp可以使用大语言模型绘图:
+
+
+
+![image-20261223142101673](./assets/image-20261223142101673.png)
+
 ### 功能概览
 
 - **多视图工作区**：2D 绘图区、第二绘图区（DrawingPad2）、3D 绘图区（ZONEM 渲染）、3D 平面视图、代数区、表格、CAS、概率计算器、数据统计、作图过程协议等，可通过 View 菜单按需显示/隐藏。
@@ -61,7 +69,7 @@ java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar
 
 一款基于 JavaFX 开发的交互式几何绘图应用程序，支持基本几何图形绘制、函数图像绘制、手绘线平滑处理等功能。适用于数学教学、几何作图、函数可视化等场景。
 
-![image-20260329163221186](./assets/image-20260329163221186.png)
+![image-20260329163221186](./assets/image-20260329163221186.png
 
 ## ✨ 功能特性
 

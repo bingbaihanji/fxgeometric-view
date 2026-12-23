@@ -6,10 +6,10 @@
 
 | 编号 | 组件/能力 | 过渡实现 | 原因 | 所在模块/类 | 退出计划 | 阶段 | 状态 |
 |---|---|---|---|---|---|---|---|
-| FB-01 | LaTeX/公式排版渲染（retex） | M8 已迁移：新增 `geo-renderer-javafx`，按 retex 平台契约实现 JavaFX `GraphicsFactory`/`Graphics2DInterface`/`FontFactory`/`TextLayout`/`FontLoader`（加载 retex TTF 字体），`DrawEquationFx` 与 `LatexRenderer` 经 JavaFX Canvas 渲染并缓存，无 AWT | M1-M7 复用 `geo-renderer-desktop` 在 AWT `BufferedImage` 上离屏渲染；JavaFX retex 工厂移植体量大 | `geo-renderer-javafx`（`gfv-desktop` 依赖） | 已完成（M8）；LaTeX 公式矢量曲线化导出暂缓 | M1 起过渡；M8 完成迁移 | 已迁移（M8） |
+| FB-01 | LaTeX/公式排版渲染（retex） | M8 已迁移：新增 `geo-renderer-javafx`，按 retex 平台契约实现 JavaFX `GraphicsFactory`/`Graphics2DInterface`/`FontFactory`/`TextLayout`/`FontLoader`（加载 retex TTF 字体），`DrawEquationFx` 与 `LatexRenderer` 经 JavaFX Canvas 渲染并缓存，无 AWT | M1-M7 复用 `geo-renderer-desktop` 在 AWT `BufferedImage` 上离屏渲染；JavaFX retex 工厂移植体量大 | `geo-renderer-javafx`（`gfv-desktop` 依赖） | 已完成（M8）；LaTeX 公式 SVG/PDF 矢量轮廓导出已完成（内置 TTF 字形解析, 不支持字形回退图像） | M1 起过渡；M8 完成迁移 | 已迁移（M8） |
 | FB-02 | 文字度量与排版（`GFont`/`GFontRenderContext`/`GTextLayout`） | M6 已迁移：`GTextLayoutFx` 使用 JavaFX `Text`（LOGICAL 度量 + VISUAL 可见边界）计算 advance/ascent/descent/bounds；`GFontFx.canDisplayUpTo` 交给 JavaFX 自动字形回退；`GFontRenderContextFx` 不再持有 AWT 上下文 | M1 首期使用 AWT `FontMetrics`/`TextLayout` 兜底；M6 对照验证 JavaFX advance 与 AWT 一致且与 Canvas 实际绘制对齐 | `geo-canvas-javafx/.../awt/GTextLayoutFx`、`GFontFx` | 已完成（M6） | M1-M6 | 已迁移（M6） |
 | FB-03 | 图片编解码（PNG/JPG 等）与剪贴板图片 | M8 已迁移：PNG 编码由纯 Java `FxPngEncoder` 完成，JPEG 编码由纯 Java 基线 JFIF 编码器 `FxJpegEncoder`（`geo-canvas-javafx`）完成，`.ggb` 图片与缩略图写出均不再使用 `ImageIO`；图片读取使用 JavaFX `Image`，剪贴板图片使用 JavaFX `Clipboard` | JavaFX 17 无 PNG/JPEG 写出 API | `geo-canvas-javafx` 的 `FxPngEncoder`/`FxJpegEncoder`、`gfv-desktop` 的 `GfvXmlio`、`ImageManagerFx`、`GfvExportService` | 已完成（M8） | M0-M8 | 已迁移（M8） |
-| FB-04 | 导出（PDF/EMF/EPS/GIF 等） | M7-B/M8：PNG 为 JavaFX Canvas 快照 + `FxPngEncoder`；SVG 由 `GfvSvgGraphics2D`（实现 `GGraphics2D`）直接输出矢量 `<path>`/`<text>` 与内嵌图像；PDF 由 `GfvPdfGraphics2D` 通过 iText 5 底层 `PdfContentByte` 输出矢量路径、Base-14 文字与内嵌 PNG；LaTeX 公式标签经 JavaFX retex 渲染为透明图像内嵌；导出服务无 AWT 依赖 | JavaFX 无矢量导出 API，需自研 SVG/PDF 图形上下文复用 `EuclidianView.exportPaint` 渲染管线 | `gfv-desktop` 的 `GfvExportService`、`GfvSvgGraphics2D`、`GfvPdfGraphics2D`、`GfvVectorPath`、`GfvExportDialog` | 几何与文字为矢量、LaTeX 公式以 JavaFX 渲染图像内嵌；公式矢量轮廓化与 EMF/EPS/GIF 暂缓 | M4-M8 | 已迁移（M7-B/M8，LaTeX 公式矢量曲线化暂缓） |
+| FB-04 | 导出（PDF/EMF/EPS/GIF 等） | M7-B/M8：PNG 为 JavaFX Canvas 快照 + `FxPngEncoder`；SVG 由 `GfvSvgGraphics2D`（实现 `GGraphics2D`）直接输出矢量 `<path>`/`<text>` 与内嵌图像；PDF 由 `GfvPdfGraphics2D` 通过 iText 5 底层 `PdfContentByte` 输出矢量路径、Base-14 文字与内嵌 PNG；LaTeX 公式标签优先经 `GfvFormulaVectorRenderer`/`GfvTrueTypeFont` 解析内置 TTF 字形并输出矢量路径, 不支持的字形回退为透明图像内嵌；导出服务无 AWT 依赖 | JavaFX 无矢量导出 API，需自研 SVG/PDF 图形上下文复用 `EuclidianView.exportPaint` 渲染管线 | `gfv-desktop` 的 `GfvExportService`、`GfvSvgGraphics2D`、`GfvPdfGraphics2D`、`GfvVectorPath`、`GfvExportDialog` | 几何与文字为矢量、LaTeX 公式矢量轮廓导出已完成；EMF/EPS/GIF 暂缓 | M4-M8 | 已迁移（M7-B/M8） |
 | FB-05 | 打印 | M6 已迁移：`GfvPrintPreviewDialog` 使用 JavaFX `javafx.print.PrinterJob` 打印当前 2D 绘图区快照；File > PrintPreview 与 Ctrl+P 已启用 | M4 阶段为占位；JavaFX 17 提供 `PrinterJob` 无需 AWT `Printable` | `gfv-desktop` 的 `GfvPrintPreviewDialog` | 已完成（M6） | M4-M6 | 已迁移（M6） |
 | FB-06 | AWT 版 `G*`/`AwtFactory` 实现 | M8 已退役：删除 `geo-canvas-desktop` 与 `geo-renderer-desktop` 模块；无界面测试改用 `geo-ggbjdk` 的 `GgbjdkAwtFactory` | 过渡期供 retex desktop 与无界面测试使用 | 已删除 | M8 已删除，生产与测试代码均无 AWT/Swing/ImageIO 依赖 | M0-M8 | 已退役（M8） |
 | FB-07 | 几何布尔/轮廓运算 | M8 已迁移：移植 GeoGebra `ggbjdk` 为 `geo-ggbjdk` 纯 Java 几何模块（GeneralPath/Area/AffineTransform/BasicStroke 等），`geo-canvas-javafx` 全部 `*Fx` 类改用 ggbjdk 类型完成 contains/intersects/布尔加减/描边轮廓/边界计算 | M1-M7 使用 `java.awt.geom`（`Path2D`/`Area`/`BasicStroke`/`Line2D`）做纯数学几何运算 | `geo-ggbjdk`、`geo-canvas-javafx/.../awt/*Fx` | 已完成（M8） | M1-M8 | 已迁移（M8） |
@@ -17,6 +17,8 @@
 
 ## 说明
 
+- **当前状态注记（后续功能收口）**：在 M10 之后已完成独立 Advanced 设置页、属性停靠/浮动窗口切换、第二 2D 视图 (`VIEW_EUCLIDIAN2`)、完整 Layout 对话框、LaTeX 公式 SVG/PDF 矢量轮廓导出、3D 平面视图 (`EuclidianViewForPlane`) 以及默认窗口尺寸 1260x920/屏幕工作区适配。下文 M4/M5/M8/M9 历史记录中关于“平面视图未移植/EV2 仅兼容别名/LaTeX 公式矢量轮廓暂缓”等表述均为当阶段历史状态，不代表当前能力。当前仍暂缓项见“暂缓项清单”。
+- **当前状态注记（HTML/网页导出已移除）**：构图协议 HTML 导出/复制对话框与动态练习网页导出（`GfvWorksheetExporter`/`GfvWorksheetExportDialog`、菜单 `DynamicWorksheetAsWebpage`）已在后续优化中有意移除，相关类、对话框、菜单入口、测试与冒烟标志（`GFV_SMOKE_CONSPROT_HTML`、`GFV_SMOKE_WORKSHEET`）均已删除，File > Export 当前不再提供网页/HTML 导出入口；复用公共 `ConstructionProtocolView.getHTML` 的底层测试 `GfvConstructionProtocolHtmlTest` 保留。下文历史阶段中涉及 HTML/网页导出的条目（如 M4/M5 简化项与 M7-B 第四批）均为历史里程碑记录，不代表当前能力或待办。
 - 兜底代码应尽量收敛在少数适配类中，禁止在 `gfv-desktop` 的 UI 代码中直接扩散 `javax.swing`/`java.awt`。
 - 每次阶段验收时复核本表：确认新增项已登记、退出项已实现并删除兜底代码。
 
@@ -104,11 +106,11 @@
 ## M7-B 状态（第四批）
 
 - CAS 单元格联动：`GfvCasView` 保持 JavaFX 节点并经内部 `CASView` 控制器复用公共 `CASInputHandler`，`GfvCasTable` 直接操作构造中的真实 `GeoCasCell` 行，支持依赖单元格与行引用（`$n`/`$`/`#n`）、行编辑/删除/重编号、输出公式渲染与 twin geo 绘图区显隐切换。
-- 构图协议增强：断点列与“仅显示断点”开关、TableView 拖拽重排（调用 `Construction.moveInConstructionList` 并处理约束失败）、HTML 导出/复制对话框（复用公共 `ConstructionProtocolView.getHTML`，可选绘图区 PNG 图片）。
+- 构图协议增强：断点列与“仅显示断点”开关、TableView 拖拽重排（调用 `Construction.moveInConstructionList` 并处理约束失败）；原 HTML 导出/复制对话框（复用公共 `ConstructionProtocolView.getHTML`，可选绘图区 PNG 图片）已在后续优化中有意移除，当前不再提供 UI 入口。
 - 虚拟键盘完整布局：改用 `geo-keyboard-base` 键盘模型与 `KeyboardRowDefinitionProvider`/`LocalizedTemplateKeyProvider`，提供字母/数字/希腊/数学/函数/特殊符号完整布局、大小写切换与模板键，修复 `geo-keyboard-base` 工厂构造器字段自赋值缺陷。
-- 动态练习网页导出：新增 `GfvWorksheetExporter`/`GfvWorksheetExportDialog`，复用公共 `HTML5Export` 生成含 `ggbBase64` 的 HTML 页面，支持上方/下方说明文本与宽高参数；`GBufferedImageFx.getBase64()` 补齐 `data:image/png;base64,` 前缀；File > Export 启用 `DynamicWorksheetAsWebpage`。
+- 动态练习网页导出（已移除）：原新增 `GfvWorksheetExporter`/`GfvWorksheetExportDialog`，复用公共 `HTML5Export` 生成含 `ggbBase64` 的 HTML 页面，支持上方/下方说明文本与宽高参数并启用 File > Export `DynamicWorksheetAsWebpage`；该功能已在后续优化中有意移除，相关类、对话框、菜单入口与测试均已删除，当前不再提供网页导出。`GBufferedImageFx.getBase64()`（`data:image/png;base64,` 前缀，仍用于 SVG/PDF 内嵌图片）保留。
 - 概率设置持久化收尾：新增 `GfvProbabilityCalculatorXml`，视图未创建时也能从 `ProbabilityCalculatorSettings` 写出完整 `<probabilityCalculator>`；视图修改分布/参数/累计/区间/统计集合时同步写回设置；`GfvStatisticsHtmlRenderer` 支持常见行内标签、上下标与数字实体。
-- 测试与冒烟：新增 `GfvCasCellTest`（6）、`GfvConstructionProtocolHtmlTest`（5）、`GfvVirtualKeyboardLayoutTest`（5）、`GfvWorksheetExporterTest`（11）、`GfvProbabilitySettingsXmlTest`（2）、`GBufferedImageFxTest`（1）并扩展 `GfvStatisticsHtmlRendererTest` 至 9 项；全量测试 116 项通过；标准 smoke 输出 `GFV_SMOKE_CONSPROT_HTML`、`GFV_SMOKE_CAS_DEPS`、`GFV_SMOKE_WORKSHEET`、`GFV_SMOKE_PROB_EXPORT ... xml=true` 与 `GFV_SMOKE_OK`。
+- 测试与冒烟（历史记录）：新增 `GfvCasCellTest`（6）、`GfvConstructionProtocolHtmlTest`（5）、`GfvVirtualKeyboardLayoutTest`（5）、`GfvWorksheetExporterTest`（11）、`GfvProbabilitySettingsXmlTest`（2）、`GBufferedImageFxTest`（1）并扩展 `GfvStatisticsHtmlRendererTest` 至 9 项；全量测试 116 项通过；当时标准 smoke 输出 `GFV_SMOKE_CONSPROT_HTML`、`GFV_SMOKE_CAS_DEPS`、`GFV_SMOKE_WORKSHEET`、`GFV_SMOKE_PROB_EXPORT ... xml=true` 与 `GFV_SMOKE_OK`。其中 `GfvWorksheetExporterTest` 与 `GFV_SMOKE_CONSPROT_HTML`/`GFV_SMOKE_WORKSHEET` 已随 HTML/网页导出移除而删除；`GfvConstructionProtocolHtmlTest`（底层 `getHTML` 测试）与 `GBufferedImageFxTest` 仍保留。
 - 兜底复核：本批均为 JavaFX/纯 Java 实现，无新增 Swing/AWT 兜底项，FB 清单状态不变（FB-01/03/06/07/08 待大块 2 收敛）。
 
 ## M8 状态
@@ -123,9 +125,11 @@
 
 ## 暂缓项清单（高成本/低收益，后续按需推进）
 
-- LaTeX 公式在 SVG/PDF 中的矢量轮廓/数学字体输出：当前经 JavaFX retex 渲染为透明图像内嵌，无 AWT 依赖且清晰可缩放；完整字形路径桥接暂缓。
-- 第二 2D 视图（`VIEW_EUCLIDIAN2`）与 3D 平面视图（`EuclidianViewForPlane`）：需重构单 2D 视图架构及 web Classic 3D 兼容映射，成本高。
 - 3D 高级对象（隐式曲线/曲面、角度对象、三角网格曲面样式）与 3D 线宽/线型/虚线：受 ZONEM `RenderItem`/`RenderMeshData` 渲染契约限制，需扩展渲染管线。
+- 3D 平面视图当前使用平面局部正交坐标回退, 朝向未跟随 3D 相机旋转; 平面视图的 XML 读取自动恢复未接通 (仅支持当前会话创建与写出).
+- Options > Advanced 的桌面专属虚拟键盘尺寸/透明度与 Tooltip 语言/超时未纳入; 语言分组菜单按需求暂不实现.
+- 默认窗口尺寸为 1260x920, 屏幕较小时按可用工作区收缩; 旧偏好尺寸读取上限为 1260x920 (防止历史最大化窗口尺寸导致启动过大).
+- 极端视角文件兼容: 若视角中 EV1 隐藏且仅 EV2 可见, 仍按 web Classic 3D 兼容规则映射到 EV1, 不额外打开 EV2.
 
 ## M9 状态
 
@@ -134,7 +138,7 @@
 - 3D COLLADA 导出：新增 `GfvColladaExporter`（纯 Java 输出 COLLADA 1.5 `.dae`，支持三角网格/线段/点、法线、材质与透明度、坐标还原与缩放、XML 转义），File > Export 启用 `Download.ColladaDae` 并接入 `.dae` 保存流程。
 - 2D 样式栏高级选项：`GfvEuclidianStyleBar` 新增点捕捉模式菜单（自动/吸附网格/固定网格/关闭）、角度间隔菜单、GeoText 水平对齐菜单与表格文字格式控件（左右中、括号样式、竖线/横线），同步选区可见性与 `setLabels()`；未引入 Swing/AWT。
 - 测试与冒烟：新增 `GfvToolDialogTest`/`GfvToolbarConfigModelTest`（10）、`Gfv3DStyleSettingsTest`（8）、`GfvColladaExporterTest`（5）、`GfvStyleBarAdvancedTest`（5）；全量测试 188 项通过；标准 smoke 新增 `GFV_SMOKE_TOOLS_DIALOGS ok=true`、`GFV_SMOKE_STYLEBAR ok=true`、`GFV_SMOKE_COLLADA ok=true` 并输出 `GFV_SMOKE_OK`。
-- 简化项：样式栏文本垂直对齐与文字背景色菜单未加入；3D 风格栏未覆盖 desktop 的全部旋转/裁剪按钮细节；第二 2D 视图、3D 平面视图、3D 高级对象与线宽线型、LaTeX 公式矢量轮廓化仍按暂缓项清单保留。
+- 简化项：样式栏文本垂直对齐与文字背景色菜单未加入；3D 风格栏未覆盖 desktop 的全部旋转/裁剪按钮细节；第二 2D 视图/3D 平面视图/LaTeX 公式矢量轮廓已在后续功能收口中补齐（见顶部状态注记），3D 高级对象与线宽线型继续暂缓。
 
 ## M10 状态（代码治理与最终验收）
 

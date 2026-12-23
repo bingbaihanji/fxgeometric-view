@@ -1,6 +1,48 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="Encoding">
+    <file url="file://$USER_HOME$/src/main/java" charset="UTF-8" />
+    <file url="file://$USER_HOME$/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/fxgeometric-legacy/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/fxgeometric-legacy/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-canvas-base/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-canvas-base/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-canvas-desktop/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-canvas-desktop/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-canvas-javafx/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-canvas-javafx/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-common-jre/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-common-jre/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-common/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-common/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-editor-base/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-editor-base/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-ggbjdk/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-ggbjdk/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-giac-jni/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-giac-jni/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-keyboard-base/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-keyboard-base/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen-javafx/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen-javafx/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/sunsen-api/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/sunsen-api/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/sunsen-core/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/sunsen-core/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/sunsen-server/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/geo-sunsen/sunsen-server/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-plugin/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-renderer-base/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-renderer-base/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-renderer-desktop/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-renderer-desktop/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-renderer-javafx/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/geo-renderer-javafx/src/main/resources" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/gfv-desktop/src/main/java" charset="UTF-8" />
+    <file url="file://$PROJECT_DIR$/gfv-desktop/src/main/resources" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/java" charset="UTF-8" />
     <file url="file://$PROJECT_DIR$/src/main/resources" charset="UTF-8" />
   </component>

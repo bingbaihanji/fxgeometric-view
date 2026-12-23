@@ -38,7 +38,8 @@
       "Bash(Sort-Object FullName)",
       "Bash(git *)",
       "Bash(sed 's/\\(.*//')",
-      "Bash(Select-String -Pattern \"ERROR\")"
+      "Bash(Select-String -Pattern \"ERROR\")",
+      "Bash(findstr /i \"fxml properties css xml\")"
     ]
   }
 }

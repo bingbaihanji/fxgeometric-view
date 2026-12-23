@@ -74,17 +74,37 @@ LaTeX 公式：retex（geo-renderer-javafx）JavaFX Canvas 渲染 → WritableIm
 mvn -o clean test
 
 # 安装本地模块后运行冒烟（--smokeTest 触发 GfvSmokeRunner）
+# 冒烟输入样例已随仓库提交：gfv-desktop/src/test/resources/smoke/circles.ggb。
+# javafx:run 默认以 gfv-desktop 模块目录为工作目录，--smokeTest 需传绝对路径；
+# 请将 <REPO> 替换为本机仓库根目录的绝对路径（Windows 示例：C:/path/to/FXGeometricView）。
 mvn -o clean install -DskipTests
 mvn -o -pl gfv-desktop javafx:run \
-  -Djavafx.args="--smokeTest=E:/bingbaihanji/FXGeometricView/gfv-desktop/target/smoke/circles.ggb"
+  -Djavafx.args="--smokeTest=<REPO>/gfv-desktop/src/test/resources/smoke/circles.ggb"
 
 # 打包可执行 fat JAR（maven-shade-plugin，输出 bin/GeoFunVis-1.0-SNAPSHOT.jar，入口 GfvLauncher）
+# 在仓库根目录运行，相对路径即可；也可同样替换为绝对路径
 mvn -o -DskipTests package
-java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar --smokeTest=gfv-desktop/target/smoke/circles.ggb
+java -jar bin/GeoFunVis-1.0-SNAPSHOT.jar \
+  --smokeTest=gfv-desktop/src/test/resources/smoke/circles.ggb
 ```
 
-冒烟覆盖：2D 绘制/命令/撤销重做、所有面板与对话框、扩展视图（表格/CAS 单元格依赖与 twin geo/构图协议断点与 HTML 导出/概率计算器表格、统计检验与 XML 保留/数据分析/虚拟键盘完整布局）、Tools 对话框与工具栏定义模型、样式栏点捕捉模式、脚本、导出（PNG 与矢量 SVG/PDF 内容校验、动态练习网页导出）、3D 渲染/拾取/往返、3D 设置页签与投影/颜色/裁剪盒/视角角度切换、3D 风格栏、3D STL 与 COLLADA 导出、网页 3D 导出兼容、关于对话框、打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
+> 冒烟产物（`.roundtrip.ggb`、截图与导出文件）以输入文件路径为前缀写在同一目录；直接以仓库内样例运行时请留意清理，或先把样例复制到临时目录再把临时副本路径传给 `--smokeTest`。
+
+冒烟覆盖：2D 绘制/命令/撤销重做、统一属性停靠（对象属性/应用设置/独立 Advanced 设置页）、面板/菜单/对话框、扩展视图（表格/CAS 单元格依赖与 twin geo/构图协议断点与导航/概率计算器表格、统计检验与 XML 保留/数据分析/虚拟键盘）、Tools 对话框与工具栏定义模型、样式栏（点捕捉模式）、脚本、导出（PNG/SVG/PDF 含矢量路径校验，PSTricks/PGF，STL/COLLADA）、3D 渲染/拾取/往返/设置（含设置页签与投影/颜色/裁剪盒/视角角度切换）、关于/打印预览、图片插入与 `.ggb` 图片/缩略图往返、多窗口。
+
+> 说明：构图协议 HTML 导出/复制对话框与动态练习网页导出（`DynamicWorksheetAsWebpage`、`GfvWorksheetExporter`/`GfvWorksheetExportDialog`）已在后续优化中有意移除，相关类、菜单入口、测试与冒烟输出标志（`GFV_SMOKE_CONSPROT_HTML`/`GFV_SMOKE_WORKSHEET`）均已删除，当前不再提供 HTML/网页导出；公共 `ConstructionProtocolView.getHTML` 的底层单元测试仍保留。
 
 ## 7. 已知简化项
 
-M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；M9 已补齐 Tools 对话框、3D 风格栏与裁剪盒/视角预设/旋转动画设置、COLLADA 导出与样式栏点捕捉/文本/表格格式选项；M10 已拆分 `GfvGuiManager`（文件流程/视图协调/导出/对话框/图片/界面刷新协作类）、按领域拆分 `GfvSmokeRunner`（`GfvSmokeContext` + UI/视图/导出/3D/国际化检查类）、退役 `fxgeometric-legacy`、清理 TODO/空 catch 并补充性能回归测试；LaTeX 公式矢量轮廓导出、第二 2D 视图/平面视图、3D 高级对象与线宽线型及少量样式栏高级菜单作为高成本项暂缓，详见 `swing-a2d-fallback.md` 与 `docs/superpowers/plans/2026-12-21-gfv-m7b-m10-full-completion.md`。
+属性/设置停靠已按 GeoGebra `PropertiesView` 语义统一为 `GfvPropertiesView`: 无选中时显示应用设置页签, 选中对象时自动切换为对象属性页签, 清空选区恢复上次设置页; 支持在停靠面板与独立浮动窗口之间切换, Options > Advanced 打开独立高级设置页 (角度单位/坐标样式/连续性/路径与区域参数/直角样式/本地化数字与点名称/界面字号). File 菜单按 GeoGebra 补齐 Close / Close All 与窗口关闭快捷键.
+
+后续功能收口已完成:
+- 第二 2D 视图 (`VIEW_EUCLIDIAN2`): 独立视图/画布/样式栏, View > DrawingPad2 与 Ctrl+Shift+2, 设置页 DrawingPad2, 视角与设置持久化, 活动视图切换.
+- 3D 平面视图 (`EuclidianViewForPlane`): 对平面/多边形/圆锥等 ViewCreator 创建独立平面 2D 视图并作为可关闭扩展页签显示, 支持缩放/拖拽/点约束与删除清理; 当前采用平面局部正交坐标回退, 朝向暂不跟随 3D 相机旋转, 平面视图的 XML 读取自动恢复尚未接通.
+- 完整 Layout 对话框: 面板可见性(含绘图区2), 输入栏显示/上下位置/输入帮助按钮, 工具栏显示/四方向位置/工具栏帮助, 恢复默认.
+- LaTeX 公式矢量轮廓导出: SVG/PDF 中内置字体公式通过 TrueType 字形轮廓输出为矢量路径, 不支持的字形安全回退 PNG 图像.
+- 窗口默认尺寸 1260x920, 启动时按屏幕可用工作区收缩, 读取旧偏好尺寸时不超过默认上限.
+
+仍未收口项: 语言分组菜单按需求暂不实现; Options > Advanced 未包含桌面专属的虚拟键盘尺寸/透明度和 Tooltip 语言/超时; 3D 高级对象与线宽线型、少量样式栏高级菜单继续暂缓; 极端情况下 EV1 隐藏且仅 EV2 可见的历史视角文件会按 web Classic 3D 兼容规则回退 EV1, 详见 `swing-a2d-fallback.md`.
+
+M8 后 LaTeX 渲染（`geo-renderer-javafx`）、纯 Java 几何（`geo-ggbjdk`）、MathField（`GfvMathField`）与纯 Java PNG/JPEG 编码均已完成，`geo-canvas-desktop`/`geo-renderer-desktop` 已退役；M9 已补齐 Tools 对话框、3D 风格栏与裁剪盒/视角预设/旋转动画设置、COLLADA 导出与样式栏点捕捉/文本/表格格式选项；M10 已拆分 `GfvGuiManager`（文件流程/视图协调/导出/对话框/图片/界面刷新协作类）、按领域拆分 `GfvSmokeRunner`（`GfvSmokeContext` + UI/视图/导出/3D/国际化检查类）、退役 `fxgeometric-legacy`、清理 TODO/空 catch 并补充性能回归测试.
