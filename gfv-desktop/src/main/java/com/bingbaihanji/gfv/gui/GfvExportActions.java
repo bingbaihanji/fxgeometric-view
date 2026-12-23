@@ -15,7 +15,6 @@ import com.bingbaihanji.gfv.export.GfvExportService;
 import com.bingbaihanji.gfv.export.GfvStlExporter;
 import com.bingbaihanji.gfv.gui.dialog.GfvExportDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvTexExportDialog;
-import com.bingbaihanji.gfv.gui.dialog.GfvWorksheetExportDialog;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
@@ -28,7 +27,7 @@ import javafx.stage.Stage;
 /**
  * GFV 导出动作协作类.
  * <p>
- * 负责图形导出, 3D 场景 STL/COLLADA 导出, PSTricks/PGF 与网页导出对话框,
+ * 负责图形导出, 3D 场景 STL/COLLADA 导出, PSTricks/PGF 导出对话框,
  * 以及把 2D 绘图区快照复制到系统剪贴板.
  */
 public class GfvExportActions {
@@ -196,10 +195,4 @@ public class GfvExportActions {
         GfvTexExportDialog.show(app, gui, true);
     }
 
-    /**
-     * 打开网页导出对话框.
-     */
-    public void showWebpageExport() {
-        GfvWorksheetExportDialog.show(app, gui);
-    }
 }

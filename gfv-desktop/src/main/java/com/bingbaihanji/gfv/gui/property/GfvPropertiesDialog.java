@@ -1,184 +1,199 @@
 package com.bingbaihanji.gfv.gui.property;
 
-import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
-import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.geo.common.main.OptionType;
-import com.bingbaihanji.geo.common.properties.ObjectSettingsSession;
 import com.bingbaihanji.geo.common.properties.PropertyView;
-import com.bingbaihanji.geo.common.properties.PropertyViewFactory;
 import com.bingbaihanji.gfv.GfvApp;
-import com.bingbaihanji.gfv.GfvInfo;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 
-import javafx.geometry.Insets;
-import javafx.geometry.Pos;
-import javafx.scene.Node;
-import javafx.scene.Scene;
-import javafx.scene.control.Button;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
-import javafx.stage.Modality;
+import javafx.application.Platform;
 import javafx.stage.Stage;
 
 /**
- * JavaFX 属性/设置对话框（对照 GeoGebra desktop 的 PropertiesDialog/OptionsDialog）。
+ * 统一属性视图的打开句柄.
  * <p>
- * 内容来自 geo-common 的属性树：对象属性用 {@code PropertyViewFactory.propertyViewOfObjectSettings}，
- * 应用设置用 {@code propertyViewOfAppSettings}。对话框非模态，修改即时生效并记录撤销点。
+ * 对象属性, 应用设置与高级设置共用同一个属性面板, 支持停靠主窗口右侧或浮动为独立窗口;
+ * 句柄只记录一次打开会话并转发到 {@link GfvPropertiesView}, 关闭状态, 标题与协调器计数
+ * 均以实际停靠或浮动显示状态为准.
  */
 public final class GfvPropertiesDialog {
 
-    private final GfvApp app;
     private final GfvGuiManager gui;
-    private final PropertyView.TabbedPageSelector selector;
-    private final Stage stage;
-    private final Runnable onClosed;
+    private final GfvPropertiesView view;
+    // 当前停靠会话编号与句柄关闭标记.
+    private long sessionId;
     private boolean closed;
 
-    private GfvPropertiesDialog(GfvApp app, GfvGuiManager gui,
-            PropertyView.TabbedPageSelector selector, Runnable onClosed) {
-        this.app = app;
+    private GfvPropertiesDialog(GfvGuiManager gui, GfvPropertiesView view, long sessionId) {
         this.gui = gui;
-        this.selector = selector;
-        this.onClosed = onClosed;
-        this.stage = new Stage();
-        GfvInfo.applyIcon(stage);
-        Localization loc = app.getLocalization();
-        stage.setTitle(selector.getTitle());
-        Stage owner = gui.getStage();
-        if (owner != null) {
-            stage.initOwner(owner);
-        }
-        stage.initModality(Modality.NONE);
-        stage.setResizable(true);
-        stage.setMinWidth(520);
-        stage.setMinHeight(440);
-
-        GfvPropertyPanel panel = new GfvPropertyPanel(app, stage);
-        Node content = panel.render(selector);
-
-        Button closeButton = new Button(loc.getMenu("Close"));
-        closeButton.getStyleClass().add("gfv-prop-close-button");
-        closeButton.setOnAction(e -> close());
-        HBox bottom = new HBox(closeButton);
-        bottom.setAlignment(Pos.CENTER_RIGHT);
-        bottom.setPadding(new Insets(8, 12, 10, 12));
-        bottom.getStyleClass().add("gfv-prop-footer");
-
-        BorderPane root = new BorderPane();
-        root.getStyleClass().add("gfv-prop-root");
-        root.setCenter(content);
-        root.setBottom(bottom);
-
-        Scene scene = new Scene(root, 560, 560);
-        URL css = GfvPropertiesDialog.class.getResource("/gfv/gfv.css");
-        if (css != null) {
-            scene.getStylesheets().add(css.toExternalForm());
-        }
-        stage.setScene(scene);
-        stage.setOnCloseRequest(e -> cleanup());
-        stage.setOnHidden(e -> cleanup());
+        this.view = view;
+        this.sessionId = sessionId;
     }
 
     /**
-     * 打开对象属性对话框。
+     * 打开统一属性停靠并显示指定对象的属性.
      *
-     * @param app         应用
-     * @param gui         GUI 管理器
-     * @param geos        目标对象列表
-     * @param initialType 初始页签类型，可为 null
-     * @return 打开的对话框；无法构造时返回 null
+     * @param app 应用
+     * @param gui GUI 管理器
+     * @param geos 目标对象列表
+     * @param initialType 初始页签类型, 可为 null
+     * @return 打开的句柄; 无法构造时返回 null
      */
     public static GfvPropertiesDialog openForObjects(GfvApp app, GfvGuiManager gui,
             List<GeoElement> geos, OptionType initialType) {
-        if (geos == null || geos.isEmpty()) {
+        if (app == null || gui == null || geos == null || geos.isEmpty()) {
             return null;
         }
-        ArrayList<GeoElement> elements = new ArrayList<>(geos);
-        PropertyView.TabbedPageSelector selector = PropertyViewFactory.propertyViewOfObjectSettings(
-                app, elements, new ObjectSettingsSession.Context());
-        if (selector == null) {
+        if (!Platform.isFxApplicationThread()) {
+            ArrayList<GeoElement> copy = new ArrayList<>(geos);
+            Platform.runLater(() -> openForObjects(app, gui, copy, initialType));
             return null;
         }
-        GfvPropertiesDialog dialog = new GfvPropertiesDialog(app, gui, selector, null);
-        dialog.selectOptionType(initialType);
-        dialog.show();
-        return dialog;
+        GfvPropertiesView view = gui.getPropertiesView();
+        if (view == null) {
+            return null;
+        }
+        long session = view.beginSession();
+        if (!view.showObjects(geos, initialType) || !view.isShowingAnywhere()) {
+            view.releaseSession(session);
+            return null;
+        }
+        return new GfvPropertiesDialog(gui, view, session);
     }
 
     /**
-     * 打开应用设置（Options）对话框。
+     * 打开统一属性停靠并显示应用设置.
      *
-     * @param app         应用
-     * @param gui         GUI 管理器
-     * @param initialType 初始页签类型（EUCLIDIAN/GLOBAL/ALGEBRA 等）
-     * @return 打开的对话框
+     * @param app 应用
+     * @param gui GUI 管理器
+     * @param initialType 初始页签类型, GLOBAL 打开独立高级设置页
+     * @return 打开的句柄; 无法构造时返回 null
      */
     public static GfvPropertiesDialog openSettings(GfvApp app, GfvGuiManager gui,
             OptionType initialType) {
-        PropertyView.TabbedPageSelector selector = PropertyViewFactory.propertyViewOfAppSettings(
-                app, app.appScope.propertiesRegistry, false);
-        GfvPropertiesDialog dialog = new GfvPropertiesDialog(app, gui, selector, null);
-        dialog.selectOptionType(initialType);
-        dialog.show();
-        return dialog;
+        if (app == null || gui == null) {
+            return null;
+        }
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> openSettings(app, gui, initialType));
+            return null;
+        }
+        GfvPropertiesView view = gui.getPropertiesView();
+        if (view == null) {
+            return null;
+        }
+        long session = view.beginSession();
+        view.showSettings(initialType);
+        if (!view.isShowingAnywhere()) {
+            view.releaseSession(session);
+            return null;
+        }
+        return new GfvPropertiesDialog(gui, view, session);
     }
 
-    private void selectOptionType(OptionType type) {
-        if (type == null) {
+    /**
+     * 在当前停靠中显式切换到设置模式并定位页签.
+     *
+     * @param type 选项类型
+     */
+    public void showSettings(OptionType type) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> showSettings(type));
             return;
         }
-        String localized = app.getLocalization().getMenu(type.getName());
-        int index = selector.getTabTitles().indexOf(localized);
-        if (index >= 0) {
-            selector.setSelectedTabIndex(index);
+        ensureSession();
+        view.showSettings(type);
+    }
+
+    /**
+     * 在当前停靠中显式切换到指定对象属性.
+     *
+     * @param geos 对象列表
+     * @param initialType 初始页签类型, 可为 null
+     */
+    public void showObjects(List<GeoElement> geos, OptionType initialType) {
+        if (geos == null || geos.isEmpty()) {
+            return;
+        }
+        if (!Platform.isFxApplicationThread()) {
+            ArrayList<GeoElement> copy = new ArrayList<>(geos);
+            Platform.runLater(() -> showObjects(copy, initialType));
+            return;
+        }
+        ensureSession();
+        if (!view.showObjects(geos, initialType) && !view.isShowingAnywhere()) {
+            view.releaseSession(sessionId);
         }
     }
 
+    // 句柄被复用时确保仍持有活动会话.
+    private void ensureSession() {
+        if (closed || !view.isSessionActive(sessionId)) {
+            closed = false;
+            sessionId = view.beginSession();
+        }
+    }
+
+    /**
+     * 重新激活当前停靠页签.
+     */
     public void show() {
-        stage.show();
-    }
-
-    public void close() {
-        if (!closed) {
-            stage.close();
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::show);
+            return;
         }
+        if (isClosed()) {
+            return;
+        }
+        view.showDockIfPrepared();
     }
 
-    private void cleanup() {
+    /**
+     * 关闭统一属性停靠并释放属性监听.
+     */
+    public void close() {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::close);
+            return;
+        }
         if (closed) {
             return;
         }
         closed = true;
-        selector.detach();
-        if (app.getKernel() != null) {
-            app.getKernel().notifyRepaint();
-        }
-        if (gui != null) {
-            gui.updateMenubar();
-            gui.updateStyleBar();
-            if (gui.getAlgebraView() != null) {
-                gui.getAlgebraView().refreshRows();
-            }
-        }
-        if (onClosed != null) {
-            onClosed.run();
-        }
+        view.closeDockForSession(sessionId);
     }
 
+    /**
+     * 返回当前视图所在的宿主窗口: 浮动时为浮动 Stage, 停靠时为主窗口.
+     *
+     * @return 宿主窗口 Stage, 未创建窗口时为 null
+     */
     public Stage getStage() {
-        return stage;
+        if (view != null) {
+            return view.getHostStage();
+        }
+        return gui == null ? null : gui.getStage();
     }
 
+    /**
+     * 返回当前显示的选择器.
+     *
+     * @return 设置或对象属性选择器, 高级设置模式为 null
+     */
     public PropertyView.TabbedPageSelector getSelector() {
-        return selector;
+        return view == null ? null : view.getSelector();
     }
 
+    /**
+     * 返回视图是否已关闭或已被新的停靠会话替代.
+     *
+     * @return 已关闭时返回 true
+     */
     public boolean isClosed() {
-        return closed;
+        return closed || view == null || !view.isShowingAnywhere()
+                || !view.isSessionActive(sessionId);
     }
 }

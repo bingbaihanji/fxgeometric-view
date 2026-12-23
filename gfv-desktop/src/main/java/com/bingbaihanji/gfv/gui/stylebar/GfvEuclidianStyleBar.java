@@ -18,26 +18,37 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GeoText;
 import com.bingbaihanji.geo.common.kernel.geos.PointProperties;
 import com.bingbaihanji.geo.common.kernel.geos.TextProperties;
+import com.bingbaihanji.geo.common.main.GeoGebraColorConstants;
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.geo.common.plugin.EuclidianStyleConstants;
+import com.bingbaihanji.geo.common.properties.PropertyResource;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.FxColorUtil;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
+import com.bingbaihanji.gfv.gui.property.GfvPropertyIcons;
 
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.Slider;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
+import javafx.scene.layout.GridPane;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
+import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
@@ -57,6 +68,10 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
     static final int HORIZONTAL_ALIGN_LEFT = -1;
     static final int HORIZONTAL_ALIGN_CENTER = 0;
     static final int HORIZONTAL_ALIGN_RIGHT = 1;
+
+    // 桌面端标准色板每行九色, 填充滑块按百分比显示.
+    private static final int PALETTE_COLUMNS = 9;
+    private static final int FULL_OPACITY = 100;
 
     private static final int[] HORIZONTAL_ALIGNMENTS = {
         HORIZONTAL_ALIGN_LEFT, HORIZONTAL_ALIGN_CENTER, HORIZONTAL_ALIGN_RIGHT
@@ -84,6 +99,16 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         "stylingbar_spreadsheet_align_center",
         "stylingbar_spreadsheet_align_right"
     };
+
+    // 点型顺序与公共绘图区一致, 图标复用属性面板的绘制逻辑.
+    private static final List<Integer> POINT_STYLES = List.of(EuclidianView.getPointStyles());
+    private static final List<PropertyResource> POINT_ICONS = List.of(
+            PropertyResource.ICON_POINT_STYLE_DOT, PropertyResource.ICON_POINT_STYLE_CROSS,
+            PropertyResource.ICON_POINT_STYLE_CIRCLE, PropertyResource.ICON_POINT_STYLE_PLUS,
+            PropertyResource.ICON_POINT_STYLE_FILLED_DIAMOND, PropertyResource.ICON_POINT_STYLE_EMPTY_DIAMOND,
+            PropertyResource.ICON_POINT_STYLE_TRIANGLE_NORTH, PropertyResource.ICON_POINT_STYLE_TRIANGLE_SOUTH,
+            PropertyResource.ICON_POINT_STYLE_TRIANGLE_EAST, PropertyResource.ICON_POINT_STYLE_TRIANGLE_WEST,
+            PropertyResource.ICON_POINT_STYLE_NO_OUTLINE);
 
     private final GfvApp app;
     private final GfvGuiManager gui;
@@ -320,16 +345,16 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
 
     private void buildStyleButtons() {
         colorButton.setFocusTraversable(false);
+        colorSwatch.setStroke(Color.DARKGRAY);
         colorButton.setGraphic(colorSwatch);
+        colorButton.setTooltip(GfvTooltips.create());
         colorButton.setOnShowing(e -> buildColorMenu());
 
         lineButton.setFocusTraversable(false);
-        lineButton.setGraphic(new Line(0, 0, 24, 0));
-        lineButton.setOnShowing(e -> buildLineMenu());
+        lineButton.setOnShowing(e -> buildStyleMenu(false));
 
         pointButton.setFocusTraversable(false);
-        pointButton.setText("●");
-        pointButton.setOnShowing(e -> buildPointMenu());
+        pointButton.setOnShowing(e -> buildStyleMenu(true));
 
         labelButton.setFocusTraversable(false);
         labelButton.setGraphic(GfvIcon.menuView("menu-options-labeling"));
@@ -365,6 +390,7 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
                 fixButton, boldButton, italicButton, textSizeButton, angleButton,
                 textAlignButton, tableJustifyButton, tableLinesVButton, tableLinesHButton,
                 tableBracketButton, deleteButton);
+        styleBox.getChildren().forEach(button -> button.managedProperty().bind(button.visibleProperty()));
     }
 
     private void buildAngleIntervalMenu() {
@@ -432,60 +458,160 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         tableLinesHButton.setOnAction(e -> applyTableTextFormat());
     }
 
+    // 提示可填充对象额外支持调整透明度.
+    private void updateColorTooltip() {
+        String key = activeGeoList.stream().anyMatch(GeoElement::isFillable)
+                ? "stylebar.ColorTransparency" : "stylebar.Color";
+        colorButton.getTooltip().setText(loc.getMenu(key));
+    }
+
+    // 打开时固定本次操作的目标, 避免重绘刷新样式栏后误改其他对象.
     private void buildColorMenu() {
-        colorButton.getItems().clear();
-        GColor[] palette = {GColor.BLACK, GColor.GRAY, GColor.LIGHT_GRAY, GColor.WHITE,
-                GColor.RED, GColor.ORANGE, GColor.YELLOW, GColor.GREEN, GColor.DARK_GREEN,
-                GColor.BLUE, GColor.PURPLE, GColor.MAGENTA, GColor.CYAN, GColor.DARK_CYAN};
-        for (GColor color : palette) {
-            Circle swatch = new Circle(6, FxColorUtil.toFxColor(color));
+        List<GeoElement> targets = List.copyOf(activeGeoList);
+        GridPane palette = new GridPane();
+        palette.setHgap(2);
+        palette.setVgap(2);
+        GColor[] colors = GeoGebraColorConstants.getPopupArray(GeoGebraColorConstants.COLORSET_STANDARD);
+        for (int i = 0; i < colors.length; i++) {
+            GColor color = colors[i];
+            Circle swatch = new Circle(8, FxColorUtil.toFxColor(color));
             swatch.setStroke(Color.DARKGRAY);
-            MenuItem item = new MenuItem("", swatch);
-            item.setOnAction(e -> applyColor(color));
-            colorButton.getItems().add(item);
+            Button button = new Button(null, swatch);
+            button.setPadding(new Insets(3));
+            if (!targets.isEmpty() && color.equals(targets.get(0).getObjectColor())) {
+                button.setStyle("-fx-border-color: #3689dc; -fx-border-width: 1;");
+            }
+            String name = GeoGebraColorConstants.getGeogebraColorName(app, color);
+            button.setTooltip(GfvTooltips.create(name));
+            button.setAccessibleText(name);
+            button.setOnAction(e -> {
+                applyColor(targets, color);
+                colorButton.hide();
+            });
+            palette.add(button, i % PALETTE_COLUMNS, i / PALETTE_COLUMNS);
         }
+        VBox content = new VBox(8, palette);
+        content.setPadding(new Insets(5));
+        List<GeoElement> fillable = targets.stream().filter(GeoElement::isFillable).toList();
+        if (!fillable.isEmpty()) {
+            content.getChildren().add(buildFillControls(fillable));
+        }
+        colorButton.getItems().setAll(new CustomMenuItem(content, false));
     }
 
-    private void buildLineMenu() {
-        lineButton.getItems().clear();
-        for (int width = 1; width <= 5; width++) {
-            final int w = width;
-            Line preview = new Line(0, 0, 26, 0);
-            preview.setStrokeWidth(width);
-            MenuItem item = new MenuItem(String.valueOf(width), preview);
-            item.setOnAction(e -> applyLineStyle(w));
-            lineButton.getItems().add(item);
-        }
+    // 拖动时预览填充, 松开时只记录一次撤销. 透明按钮也能清空混合选区的填充.
+    private HBox buildFillControls(List<GeoElement> fillable) {
+        double initial = Math.max(0, fillable.get(0).getAlphaValue());
+        Slider slider = new Slider(0, FULL_OPACITY, Math.round(initial * FULL_OPACITY));
+        slider.setBlockIncrement(1);
+        slider.setPrefWidth(100);
+        HBox.setHgrow(slider, Priority.ALWAYS);
+        Label value = new Label();
+        value.textProperty().bind(slider.valueProperty().asString("%.0f%%"));
+        Label label = new Label(loc.getMenu("Filling"));
+        label.setLabelFor(slider);
+        Button transparent = new Button(loc.getMenu("Transparent"));
+        transparent.setOnAction(e -> {
+            if (slider.getValue() == 0) {
+                applyFill(fillable, 0, true);
+            } else {
+                slider.setValue(0);
+            }
+        });
+        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
+            double alpha = Math.round(newValue.doubleValue()) / (double) FULL_OPACITY;
+            applyFill(fillable, alpha, !slider.isValueChanging());
+        });
+        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
+            if (!changing) {
+                app.storeUndoInfo();
+            }
+        });
+        HBox controls = new HBox(5, label, slider, value, transparent);
+        controls.setAlignment(Pos.CENTER_LEFT);
+        return controls;
     }
 
-    private void buildPointMenu() {
-        pointButton.getItems().clear();
-        int[] sizes = {2, 3, 4, 5, 6};
-        for (int i = 0; i < sizes.length; i++) {
-            final int size = sizes[i];
-            final int styleIndex = i % EquidViewStatics.pointStyleCount();
-            Circle dot = new Circle(size / 2.0 + 1, Color.BLACK);
-            MenuItem item = new MenuItem(String.valueOf(size), dot);
-            item.setOnAction(e -> applyPointStyle(styleIndex, size));
-            pointButton.getItems().add(item);
+    // 线型和点型独立于尺寸, 打开菜单后固定目标, 不覆盖混合选区的其他属性.
+    private void buildStyleMenu(boolean points) {
+        if (activeGeoList.isEmpty()) {
+            return;
         }
+        List<GeoElement> targets = List.copyOf(activeGeoList);
+        GeoElement first = targets.get(0);
+        MenuButton button = points ? pointButton : lineButton;
+        List<Integer> styles = points ? POINT_STYLES : EuclidianStyleConstants.lineStyleList;
+        List<PropertyResource> icons = points ? POINT_ICONS : EuclidianStyleConstants.lineStyleIcons;
+        int current = points ? ((PointProperties) first).getPointStyle() : first.getLineType();
+        int size = points ? ((PointProperties) first).getPointSize() : first.getLineThickness();
+        int min = points ? 1 : targets.stream().mapToInt(GeoElement::getMinimumLineThickness).max().orElse(1);
+        int max = points ? EuclidianStyleConstants.MAX_POINT_SIZE : GeoElement.MAX_LINE_WIDTH;
+        GridPane grid = new GridPane();
+        grid.setHgap(2);
+        grid.setVgap(2);
+        int columns = points ? 6 : 5;
+        for (int i = 0; i < styles.size(); i++) {
+            int style = styles.get(i);
+            ToggleButton choice = new ToggleButton(null, GfvPropertyIcons.create(icons.get(i)));
+            choice.setSelected(style == current);
+            choice.setAccessibleText(button.getTooltip().getText() + " " + (i + 1));
+            choice.setOnAction(e -> {
+                if (applyStyle(targets, points, false, style)) {
+                    app.storeUndoInfo();
+                }
+                button.hide();
+            });
+            grid.add(choice, i % columns, i / columns);
+        }
+        Slider slider = new Slider(min, max, size);
+        slider.setBlockIncrement(1);
+        slider.setMajorTickUnit(1);
+        slider.setMinorTickCount(0);
+        slider.setSnapToTicks(true);
+        Label value = new Label();
+        value.textProperty().bind(slider.valueProperty().asString("%.0f"));
+        Label label = new Label(loc.getMenu(points ? "PointSize" : "Thickness"));
+        label.setLabelFor(slider);
+        slider.valueProperty().addListener((obs, oldValue, newValue) -> {
+            int next = (int) Math.round(newValue.doubleValue());
+            if (next != Math.round(oldValue.doubleValue()) && applyStyle(targets, points, true, next)
+                    && !slider.isValueChanging()) {
+                app.storeUndoInfo();
+            }
+        });
+        slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
+            if (!changing) {
+                app.storeUndoInfo();
+            }
+        });
+        HBox controls = new HBox(6, label, slider, value);
+        controls.setAlignment(Pos.CENTER_LEFT);
+        VBox content = new VBox(8, grid, controls);
+        content.setPadding(new Insets(5));
+        button.getItems().setAll(new CustomMenuItem(content, false));
     }
 
+    // 使用公共标签索引处理绘图默认对象与已创建对象的不同标签模式.
     private void buildLabelMenu() {
         labelButton.getItems().clear();
-        String[] keys = {"Labeling.off", "Name", "NameAndValue", "Value", "Caption"};
-        int[] modes = {-1, 0, 1, 2, 3};
-        for (int i = 0; i < modes.length; i++) {
-            final int labelMode = modes[i];
-            String text = loc.getMenu(keys[i]);
-            CheckMenuItem item = new CheckMenuItem(text);
-            if (i == 0) {
-                item.setSelected(activeGeoList.stream().noneMatch(GeoElement::isLabelVisible));
-            } else if (!activeGeoList.isEmpty()) {
-                GeoElement first = activeGeoList.get(0);
-                item.setSelected(first.isLabelVisible() && first.getLabelMode() == labelMode);
-            }
-            item.setOnAction(e -> applyLabelMode(labelMode));
+        GeoElement geo = EuclidianStyleBarStatic.checkGeosForCaptionStyle(activeGeoList);
+        if (geo == null) {
+            return;
+        }
+        int selected = EuclidianStyleBarStatic.getIndexForLabelMode(geo, app);
+        String[] keys = {"stylebar.Hidden", "Name", "NameAndValue", "Value", "Caption"};
+        ToggleGroup group = new ToggleGroup();
+        for (int i = 0; i < keys.length; i++) {
+            int index = i;
+            RadioMenuItem item = new RadioMenuItem(loc.getMenu(keys[i]));
+            item.setToggleGroup(group);
+            item.setSelected(selected == i);
+            item.setOnAction(e -> {
+                if (!activeGeoList.isEmpty()
+                        && EuclidianStyleBarStatic.applyCaptionStyle(List.copyOf(activeGeoList), mode, index)) {
+                    app.storeUndoInfo();
+                }
+            });
             labelButton.getItems().add(item);
         }
     }
@@ -548,54 +674,73 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         updateStyleBar();
     }
 
-    private void applyColor(GColor color) {
-        if (activeGeoList.isEmpty()) {
-            return;
-        }
-        boolean changed = EuclidianStyleBarStatic.applyColor(color, 1.0, activeGeoList);
-        if (changed) {
-            app.storeUndoInfo();
-        }
-        updateStyleBar();
-    }
-
-    private void applyLineStyle(int width) {
-        if (activeGeoList.isEmpty()) {
-            return;
-        }
-        boolean changed = EuclidianStyleBarStatic.applyLineStyle(0, width, app, activeGeoList);
-        if (changed) {
-            app.storeUndoInfo();
-        }
-        updateStyleBar();
-    }
-
-    private void applyPointStyle(int styleIndex, int size) {
-        if (activeGeoList.isEmpty()) {
-            return;
-        }
-        boolean changed = EuclidianStyleBarStatic.applyPointStyle(activeGeoList, styleIndex, size);
-        if (changed) {
-            app.storeUndoInfo();
-        }
-        updateStyleBar();
-    }
-
-    private void applyLabelMode(int labelMode) {
-        if (activeGeoList.isEmpty()) {
-            return;
-        }
-        for (GeoElement geo : activeGeoList) {
-            if (labelMode < 0) {
-                geo.setLabelVisible(false);
-            } else {
-                geo.setLabelVisible(true);
-                geo.setLabelMode(labelMode);
+    // setObjColor 会保留各对象自身的填充比例, 不用首个对象的比例覆盖整个选区.
+    private void applyColor(List<GeoElement> targets, GColor color) {
+        boolean changed = false;
+        for (GeoElement geo : targets) {
+            if (!geo.isGeoImage() && !color.equals(geo.getObjectColor())) {
+                geo.setObjColor(color);
+                geo.updateVisualStyle(GProperty.COLOR);
+                changed = true;
             }
-            geo.updateVisualStyleRepaint(GProperty.LABEL_STYLE);
         }
-        app.storeUndoInfo();
-        updateStyleBar();
+        if (changed) {
+            app.getKernel().notifyRepaint();
+            app.storeUndoInfo();
+            updateStyleBar();
+        }
+    }
+
+    // 仅修改可填充对象的透明通道, 不改变边框颜色和其他对象的样式.
+    private void applyFill(List<GeoElement> fillable, double alpha, boolean commit) {
+        boolean changed = false;
+        for (GeoElement geo : fillable) {
+            if (geo.getAlphaValue() != alpha) {
+                geo.setAlphaValue(alpha);
+                geo.updateVisualStyle(GProperty.COLOR);
+                changed = true;
+            }
+        }
+        if (changed) {
+            app.getKernel().notifyRepaint();
+            if (commit) {
+                app.storeUndoInfo();
+            }
+        }
+    }
+
+    // 只写入用户操作的属性, 批量修改后通知一次画布重绘.
+    private boolean applyStyle(List<GeoElement> targets, boolean points, boolean resize, int value) {
+        boolean changed = false;
+        for (GeoElement geo : targets) {
+            if (points) {
+                PointProperties point = (PointProperties) geo;
+                if ((resize ? point.getPointSize() : point.getPointStyle()) == value) {
+                    continue;
+                }
+                if (resize) {
+                    point.setPointSize(value);
+                } else {
+                    point.setPointStyle(value);
+                }
+            } else {
+                if ((resize ? geo.getLineThickness() : geo.getLineType()) == value) {
+                    continue;
+                }
+                if (resize) {
+                    geo.setLineThickness(value);
+                } else {
+                    geo.setLineType(value);
+                }
+            }
+            geo.updateVisualStyle(points ? GProperty.POINT_STYLE : GProperty.LINE_STYLE);
+            changed = true;
+        }
+        if (changed) {
+            app.getKernel().notifyRepaint();
+            updateStyleBar();
+        }
+        return changed;
     }
 
     private void toggleFixed() {
@@ -635,8 +780,15 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         updateStyleBar();
     }
 
+    // 工具的默认对象与预览对象不属于用户选择, 不能删除.
+    private boolean canDeleteSelection() {
+        return EuclidianConstants.isMoveOrSelectionMode(mode) && !activeGeoList.isEmpty()
+                && activeGeoList.stream().noneMatch(GeoElement::isDefaultGeo);
+    }
+
+    // 删除选中的非受保护对象并记录单次撤销.
     private void deleteSelected() {
-        if (activeGeoList.isEmpty()) {
+        if (!canDeleteSelection()) {
             return;
         }
         List<GeoElement> copy = new ArrayList<>(activeGeoList);
@@ -695,13 +847,9 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         AlgoTableText tableText = EuclidianStyleBarStatic.updateTableText(activeGeoList, mode);
         boolean tableAvailable = tableText != null;
         tableJustifyButton.setVisible(tableAvailable);
-        tableJustifyButton.setManaged(tableAvailable);
         tableBracketButton.setVisible(tableAvailable);
-        tableBracketButton.setManaged(tableAvailable);
         tableLinesVButton.setVisible(tableAvailable);
-        tableLinesVButton.setManaged(tableAvailable);
         tableLinesHButton.setVisible(tableAvailable);
-        tableLinesHButton.setManaged(tableAvailable);
         if (!tableAvailable) {
             tableSpecialJustification = null;
             tableJustifyIndex = 0;
@@ -759,32 +907,32 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
 
     @Override
     public void setMode(int mode) {
-        this.mode = mode;
-        if (mode >= 0 && selection.getDefaultMap().containsKey(mode)) {
-            selection.updateDefaultsForMode(mode);
+        if (this.mode != mode) {
+            hidePopups();
+            this.mode = mode;
         }
         updateStyleBar();
     }
 
     @Override
     public void setLabels() {
-        axesButton.setTooltip(new Tooltip(loc.getMenu("ShowAxes")));
-        gridButton.setTooltip(new Tooltip(loc.getMenu("ShowGrid")));
-        standardViewButton.setTooltip(new Tooltip(loc.getMenu("StandardView")));
-        pointCaptureButton.setTooltip(new Tooltip(loc.getMenu("stylebar.Capture")));
-        colorButton.setTooltip(new Tooltip(loc.getPlain("Color")));
-        lineButton.setTooltip(new Tooltip(loc.getMenu("LineStyle")));
-        pointButton.setTooltip(new Tooltip(loc.getMenu("PointStyle")));
-        labelButton.setTooltip(new Tooltip(loc.getMenu("LabelStyle")));
-        fixButton.setTooltip(new Tooltip(loc.getMenu("FixObject")));
-        deleteButton.setTooltip(new Tooltip(loc.getMenu("Delete")));
-        textSizeButton.setTooltip(new Tooltip(loc.getMenu("FontSize")));
-        angleButton.setTooltip(new Tooltip(loc.getMenu("AngleBetween")));
-        textAlignButton.setTooltip(new Tooltip(loc.getMenu("stylebar.Align")));
-        tableJustifyButton.setTooltip(new Tooltip(loc.getMenu("stylebar.Align")));
-        tableBracketButton.setTooltip(new Tooltip(loc.getMenu("stylebar.Bracket")));
-        tableLinesVButton.setTooltip(new Tooltip(loc.getMenu("stylebar.VerticalLine")));
-        tableLinesHButton.setTooltip(new Tooltip(loc.getMenu("stylebar.HorizontalLine")));
+        axesButton.setTooltip(GfvTooltips.create(loc.getMenu("ShowAxes")));
+        gridButton.setTooltip(GfvTooltips.create(loc.getMenu("ShowGrid")));
+        standardViewButton.setTooltip(GfvTooltips.create(loc.getMenu("StandardView")));
+        pointCaptureButton.setTooltip(GfvTooltips.create(loc.getMenu("stylebar.Capture")));
+        updateColorTooltip();
+        lineButton.setTooltip(GfvTooltips.create(loc.getMenu("LineStyle")));
+        pointButton.setTooltip(GfvTooltips.create(loc.getMenu("PointStyle")));
+        labelButton.setTooltip(GfvTooltips.create(loc.getMenu("LabelStyle")));
+        fixButton.setTooltip(GfvTooltips.create(loc.getMenu("FixObject")));
+        deleteButton.setTooltip(GfvTooltips.create(loc.getMenu("Delete")));
+        textSizeButton.setTooltip(GfvTooltips.create(loc.getMenu("FontSize")));
+        angleButton.setTooltip(GfvTooltips.create(loc.getMenu("AngleBetween")));
+        textAlignButton.setTooltip(GfvTooltips.create(loc.getMenu("stylebar.Align")));
+        tableJustifyButton.setTooltip(GfvTooltips.create(loc.getMenu("stylebar.Align")));
+        tableBracketButton.setTooltip(GfvTooltips.create(loc.getMenu("stylebar.Bracket")));
+        tableLinesVButton.setTooltip(GfvTooltips.create(loc.getMenu("stylebar.VerticalLine")));
+        tableLinesHButton.setTooltip(GfvTooltips.create(loc.getMenu("stylebar.HorizontalLine")));
 
         for (int i = 0; i < pointCaptureItems.size() && i < POINT_CAPTURE_KEYS.length; i++) {
             pointCaptureItems.get(i).setText(loc.getMenu(POINT_CAPTURE_KEYS[i]));
@@ -808,6 +956,21 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         updateStyleBar();
     }
 
+    // 切换工具时不能沿用前一个工具的默认对象, 点工具还需跟随新点的依赖类型.
+    private List<GeoElement> styleTargets() {
+        if (EuclidianConstants.isMoveOrSelectionMode(mode)) {
+            List<GeoElement> targets = selection.getGeos();
+            boolean visible = targets.stream().anyMatch(geo -> geo.isVisibleInView(view.getViewID())
+                    && geo.isEuclidianVisible() && !geo.isAxis());
+            return visible ? targets : List.of();
+        }
+        if (!selection.getDefaultMap().containsKey(mode) && !EuclidianView.isPenMode(mode)) {
+            return List.of();
+        }
+        selection.updateDefaultsForMode(mode);
+        return selection.getGeos();
+    }
+
     @Override
     public void updateStyleBar() {
         if (!Platform.isFxApplicationThread()) {
@@ -815,7 +978,7 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
             return;
         }
         try {
-            activeGeoList = new ArrayList<>(selection.getGeos());
+            activeGeoList = styleTargets();
         } catch (RuntimeException e) {
             Log.debug(e);
             activeGeoList = new ArrayList<>();
@@ -841,25 +1004,36 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
             return;
         }
         GeoElement first = activeGeoList.get(0);
+        updateColorTooltip();
         colorSwatch.setFill(FxColorUtil.toFxColor(first.getObjectColor()));
-        colorSwatch.setStroke(Color.DARKGRAY);
-        Label linePreview = new Label();
-        linePreview.setGraphic(new Line(0, 0, 20, 0));
-        ((Line) linePreview.getGraphic()).setStrokeWidth(Math.max(1, first.getLineThickness()));
-        lineButton.setGraphic(linePreview.getGraphic());
-        lineButton.setText(first.getLineThickness() + "");
-
-        pointButton.setDisable(!(first instanceof PointProperties)
-                && !(first.getGeoElementForPropertiesDialog() instanceof PointProperties));
-        labelButton.setDisable(!first.isLabelShowable() && !first.isGeoAngle());
-        fixButton.setSelected(first.isLocked());
-        fixButton.setGraphic(GfvIcon.stylingbarView(
-                first.isLocked() ? "stylingbar_object_fixed" : "stylingbar_object_unfixed"));
-
-        boolean textAvailable = first.getGeoElementForPropertiesDialog() instanceof TextProperties;
-        boldButton.setDisable(!textAvailable);
-        italicButton.setDisable(!textAvailable);
-        textSizeButton.setDisable(!textAvailable);
+        colorButton.setVisible(activeGeoList.stream().anyMatch(geo -> !geo.isGeoImage()));
+        lineButton.setVisible(activeGeoList.stream()
+                .allMatch(geo -> geo.getGeoElementForPropertiesDialog().showLineProperties()));
+        if (lineButton.isVisible()) {
+            int index = EuclidianStyleConstants.lineStyleList.indexOf(first.getLineType());
+            updatePreview(lineButton, EuclidianStyleConstants.lineStyleIcons.get(Math.max(0, index)),
+                    first.getLineThickness());
+        }
+        pointButton.setVisible(activeGeoList.stream()
+                .allMatch(geo -> geo instanceof PointProperties point && point.showPointProperties()));
+        if (pointButton.isVisible() && first instanceof PointProperties point) {
+            int index = POINT_STYLES.indexOf(point.getPointStyle());
+            updatePreview(pointButton, POINT_ICONS.get(Math.max(0, index)), point.getPointSize());
+        }
+        labelButton.setVisible(EuclidianStyleBarStatic.checkGeosForCaptionStyle(activeGeoList) != null);
+        fixButton.setVisible(EuclidianStyleBarStatic.checkGeosForFixObject(activeGeoList));
+        boolean locked = activeGeoList.stream().allMatch(GeoElement::isLocked);
+        fixButton.setSelected(locked);
+        if (!Boolean.valueOf(locked).equals(fixButton.getUserData())) {
+            fixButton.setUserData(locked);
+            fixButton.setGraphic(GfvIcon.stylingbarView(
+                    locked ? "stylingbar_object_fixed" : "stylingbar_object_unfixed"));
+        }
+        boolean textAvailable = activeGeoList.stream().allMatch(geo -> !geo.isGeoInputBox()
+                && geo.getGeoElementForPropertiesDialog() instanceof TextProperties);
+        boldButton.setVisible(textAvailable);
+        italicButton.setVisible(textAvailable);
+        textSizeButton.setVisible(textAvailable);
         int fontStyle = EuclidianStyleBarStatic.getFontStyle(activeGeoList);
         boldButton.setSelected((fontStyle & GFont.BOLD) != 0);
         italicButton.setSelected((fontStyle & GFont.ITALIC) != 0);
@@ -868,14 +1042,15 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         updateTextAlignmentControls();
         updateTableTextControls();
 
-        deleteButton.setDisable(first.isProtected(com.bingbaihanji.geo.common.plugin.EventType.REMOVE));
+        deleteButton.setVisible(canDeleteSelection());
+        deleteButton.setDisable(activeGeoList.stream().allMatch(
+                geo -> geo.isProtected(com.bingbaihanji.geo.common.plugin.EventType.REMOVE)));
     }
 
     private void updateAngleIntervalControls() {
         GeoElement angleGeo = EuclidianStyleBarStatic.checkGeosForAngleInterval(activeGeoList);
         boolean angleAvailable = angleGeo != null;
         angleButton.setVisible(angleAvailable);
-        angleButton.setManaged(angleAvailable);
         if (angleAvailable) {
             updateAngleIntervalMenuSelection();
         }
@@ -890,7 +1065,6 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
             }
         }
         textAlignButton.setVisible(textAvailable);
-        textAlignButton.setManaged(textAvailable);
         if (textAvailable) {
             updateTextAlignmentMenuSelection();
         }
@@ -948,12 +1122,12 @@ public class GfvEuclidianStyleBar extends HBox implements EuclidianStyleBar {
         updateStyleBar();
     }
 
-    /**
-     * 内部辅助: 点样式数量, 避免直接依赖 EuclidianView 静态方法时引入未用变量.
-     */
-    private static final class EquidViewStatics {
-        static int pointStyleCount() {
-            return EuclidianView.getPointStyleLength();
+    // 尺寸变化只更新数字, 避免重复创建图标和画布.
+    private static void updatePreview(MenuButton button, PropertyResource icon, int size) {
+        if (button.getUserData() != icon) {
+            button.setUserData(icon);
+            button.setGraphic(GfvPropertyIcons.create(icon));
         }
+        button.setText(Integer.toString(size));
     }
 }

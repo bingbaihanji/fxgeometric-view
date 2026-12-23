@@ -61,17 +61,17 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 		implements EuclidianViewForPlaneCompanionInterface {
 
 	private ViewCreator plane;
-	private CoordMatrix4x4 transform;
+	private CoordMatrix4x4 transform = CoordMatrix4x4.IDENTITY;
 
 	private boolean initViewJustCreated = false;
 	private final Coords tmpCoords = new Coords(4);
 
-	private CoordMatrix4x4 planeMatrix;
-	private CoordMatrix4x4 transformedMatrix;
-	private CoordMatrix inverseTransformedMatrix;
+	private CoordMatrix4x4 planeMatrix = CoordMatrix4x4.IDENTITY;
+	private CoordMatrix4x4 transformedMatrix = CoordMatrix4x4.IDENTITY;
+	private CoordMatrix inverseTransformedMatrix = CoordMatrix4x4.IDENTITY;
 
-	private int transformMirror;
-	private int transformRotate;
+	private int transformMirror = 1;
+	private int transformRotate = 0;
 
 	private DockPanel panel;
 	private int id;
@@ -97,7 +97,7 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 		if (settingsFromLoadFile) {
 			initViewJustCreated = false;
 			// view is created from file, only update matrices
-			updateOtherMatrices();
+			updateMatrix();
 		} else {
 			initViewJustCreated = true;
 			// view is created from scratch
@@ -130,7 +130,12 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 	 */
 	public void updateScaleRegardingView() {
 
-		double newScale = view.getApplication().getEuclidianView3D().getXscale();
+		EuclidianView3DInterface view3D = view.getApplication().getEuclidianView3D();
+		if (view3D == null) {
+			// 3D 视图不可用时保留当前平面视图缩放
+			return;
+		}
+		double newScale = view3D.getXscale();
 		double w = view.getWidth() / 2.0;
 		double h = view.getHeight() / 2.0;
 		double dx = (w - view.getXZero()) * newScale / view.getXscale();
@@ -166,6 +171,15 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 		updateMatrix();
 
 		EuclidianView3DInterface view3D = view.getApplication().getEuclidianView3D();
+		if (!(view3D instanceof EuclidianView3D)) {
+			// 无公共 3D 视图时把平面局部坐标原点放在视图中心
+			setCoordSystem(
+					view.getWidth() / 2d,
+					view.getHeight() / 2d,
+					view.getXscale(),
+					view.getYscale());
+			return;
+		}
 
 		// coords of the bounding box center in the 3D view
 		Coords c = new Coords(-view3D.getXZero(), -view3D.getYZero(), -view3D.getZZero(), 1);
@@ -198,7 +212,7 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 	@Override
 	public void updateMatrix() {
 
-		if (!plane.isDefined()) {
+		if (plane == null || !plane.isDefined()) {
 			// force plane matrix for Drawables creation
 			planeMatrix = CoordMatrix4x4.IDENTITY;
 			transformedMatrix = CoordMatrix4x4.IDENTITY;
@@ -240,11 +254,19 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 
 	@Override
 	public void setTransformRegardingView() {
-		// TODO allow this even when 3d not inited
-		Coords directionView3D =
-				((EuclidianView3D) view.getApplication().getEuclidianView3D()).getViewDirection();
-		CoordMatrix toScreenMatrix =
-				((EuclidianView3D) view.getApplication().getEuclidianView3D()).getToScreenMatrix();
+		EuclidianView3DInterface view3D = view.getApplication().getEuclidianView3D();
+		if (!(view3D instanceof EuclidianView3D)) {
+			// 无公共 3D 视图时沿用平面局部正交坐标, 不随 3D 相机旋转
+			transform = CoordMatrix4x4.IDENTITY;
+			transformMirror = 1;
+			transformRotate = 0;
+			updateMatrix();
+			view.updateAllDrawables(true);
+			return;
+		}
+		EuclidianView3D view3DImpl = (EuclidianView3D) view3D;
+		Coords directionView3D = view3DImpl.getViewDirection();
+		CoordMatrix toScreenMatrix = view3DImpl.getToScreenMatrix();
 
 		// front or back view
 		double p = plane.getCoordSys().getNormal().dotproduct(directionView3D);
@@ -328,8 +350,9 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 	@Override
 	public void settingsChanged(EuclidianSettings settings) {
 		super.settingsChanged(settings);
-		assert settings instanceof EuclidianSettingsForPlane;
-		EuclidianSettingsForPlane evs = (EuclidianSettingsForPlane) settings;
+		if (!(settings instanceof EuclidianSettingsForPlane evs)) {
+			return;
+		}
 
 		// transform
 		transformMirror = 1;
@@ -509,12 +532,14 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 
 	@Override
 	public void getXMLid(XMLStringBuilder sbxml) {
-		sbxml.startTag("viewId").attr("plane", plane.getLabelSimple()).endTag();
+		sbxml.startTag("viewId")
+				.attr("plane", plane == null ? "" : plane.getLabelSimple())
+				.endTag();
 	}
 
 	@Override
 	public void paint(GGraphics2D g2) {
-		if (!plane.isDefined()) {
+		if (plane == null || !plane.isDefined()) {
 			// draws the view in gray
 			g2.setColor(GColor.LIGHT_GRAY);
 			g2.fillRect(0, 0, view.getWidth(), view.getHeight());
@@ -554,7 +579,7 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 	 */
 	public void setDockPanel(DockPanel panel) {
 		this.panel = panel;
-		this.id = panel.getViewId();
+		this.id = panel == null ? 0 : panel.getViewId();
 	}
 
 	/**
@@ -562,7 +587,7 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 	 * @return true if the panel is visible
 	 */
 	public boolean isPanelVisible() {
-		return panel.isVisible();
+		return panel != null && panel.isVisible();
 	}
 
 	@Override
@@ -584,8 +609,15 @@ public class EuclidianViewForPlaneCompanion extends EuclidianViewFor3DCompanion
 	 * remove panel from gui and view from kernel
 	 */
 	public void removeFromGuiAndKernel() {
-		panel.closePanel();
-		view.getApplication().getGuiManager().getLayout().getDockManager().unRegisterPanel(panel);
+		if (panel != null) {
+			panel.closePanel();
+			if (view.getApplication() != null
+					&& view.getApplication().getGuiManager() != null
+					&& view.getApplication().getGuiManager().getLayout() != null
+					&& view.getApplication().getGuiManager().getLayout().getDockManager() != null) {
+				view.getApplication().getGuiManager().getLayout().getDockManager().unRegisterPanel(panel);
+			}
+		}
 		view.getKernel().detach(view);
 	}
 

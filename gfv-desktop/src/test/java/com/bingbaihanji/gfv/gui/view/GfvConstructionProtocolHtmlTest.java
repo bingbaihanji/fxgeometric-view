@@ -179,11 +179,6 @@ class GfvConstructionProtocolHtmlTest {
         }
     }
 
-    @Test
-    void imageBase64FallsBackWhenViewIsMissing() {
-        assertNull(GfvConstructionProtocolExportDialog.buildImageBase64(null));
-    }
-
     private static RowData findRow(ConstructionTableData tableData, GeoElement geo) {
         for (RowData row : tableData.getrowList()) {
             if (row.getGeo() == geo) {

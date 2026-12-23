@@ -10,7 +10,6 @@ import com.bingbaihanji.geo.common.util.AsyncOperation;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.dialog.GfvAboutDialog;
-import com.bingbaihanji.gfv.gui.dialog.GfvLayoutDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvPrintPreviewDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvToolCreationDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvToolManagerDialog;
@@ -75,11 +74,20 @@ public class GfvDialogActions {
      */
     public GfvPropertiesDialog showPropertiesForGeos(List<GeoElement> geos, OptionType type) {
         if (!Platform.isFxApplicationThread()) {
-            Platform.runLater(() -> showPropertiesForGeos(geos, type));
+            List<GeoElement> copy = geos == null ? null : new ArrayList<>(geos);
+            Platform.runLater(() -> showPropertiesForGeos(copy, type));
+            return null;
+        }
+        if (geos == null || geos.isEmpty()) {
             return null;
         }
         try {
-            GfvPropertiesDialog dialog = GfvPropertiesDialog.openForObjects(app, gui, geos, type);
+            GfvPropertiesDialog dialog = getLastPropertyDialog();
+            if (dialog != null) {
+                dialog.showObjects(geos, type);
+            } else {
+                dialog = GfvPropertiesDialog.openForObjects(app, gui, geos, type);
+            }
             registerPropertyDialog(dialog);
             return dialog;
         } catch (RuntimeException e) {
@@ -105,7 +113,12 @@ public class GfvDialogActions {
             return null;
         }
         try {
-            GfvPropertiesDialog dialog = GfvPropertiesDialog.openSettings(app, gui, type);
+            GfvPropertiesDialog dialog = getLastPropertyDialog();
+            if (dialog != null) {
+                dialog.showSettings(type);
+            } else {
+                dialog = GfvPropertiesDialog.openSettings(app, gui, type);
+            }
             registerPropertyDialog(dialog);
             return dialog;
         } catch (RuntimeException e) {
@@ -119,16 +132,27 @@ public class GfvDialogActions {
         }
     }
 
+    /** 关闭统一属性停靠并释放当前选择器监听. */
+    public void closeSettings() {
+        GfvPropertiesDialog dialog = getLastPropertyDialog();
+        if (dialog != null) {
+            dialog.close();
+        }
+        propertyDialogs.removeIf(GfvPropertiesDialog::isClosed);
+        gui.closePropertiesViewIfShowing();
+    }
+
     /**
-     * 登记属性对话框并清理已关闭项.
+     * 登记统一属性停靠句柄并清理已关闭项.
      *
-     * @param dialog 属性对话框
+     * @param dialog 属性停靠句柄
      */
     private void registerPropertyDialog(GfvPropertiesDialog dialog) {
         if (dialog == null) {
             return;
         }
         propertyDialogs.removeIf(GfvPropertiesDialog::isClosed);
+        propertyDialogs.remove(dialog);
         propertyDialogs.add(dialog);
     }
 
@@ -160,6 +184,9 @@ public class GfvDialogActions {
         propertyDialogs.clear();
         for (GfvPropertiesDialog dialog : copy) {
             dialog.close();
+        }
+        if (gui != null) {
+            gui.closePropertiesViewIfShowing();
         }
     }
 
@@ -263,14 +290,14 @@ public class GfvDialogActions {
     }
 
     /**
-     * 打开布局对话框.
+     * 打开布局设置面板, 与 GeoGebra desktop 的 View &gt; Layout... 一致停靠到属性视图.
      */
     public void showLayoutDialog() {
         if (!Platform.isFxApplicationThread()) {
             Platform.runLater(this::showLayoutDialog);
             return;
         }
-        GfvLayoutDialog.show(app, gui);
+        showSettingsDialog(OptionType.LAYOUT);
     }
 
     /**

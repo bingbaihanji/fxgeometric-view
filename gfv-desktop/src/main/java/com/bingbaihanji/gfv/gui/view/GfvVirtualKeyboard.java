@@ -16,6 +16,7 @@ import com.bingbaihanji.geo.keyboard.base.model.KeyboardModel;
 import com.bingbaihanji.geo.keyboard.base.model.Row;
 import com.bingbaihanji.geo.keyboard.base.model.WeightedButton;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.GfvKeyboardSettings;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.algebra.GfvMathField;
 import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
@@ -47,6 +48,9 @@ public final class GfvVirtualKeyboard extends VBox {
     private static final double KEY_SPACING = 3.0;
     private static final double KEY_HEIGHT = 28.0;
     private static final double KEY_UNIT_WIDTH = 42.0;
+    // 模式切换行与内外边距的固定高度估算, 用于按设置高度缩放按键行.
+    private static final double MODE_ROW_HEIGHT = 26.0;
+    private static final double VERTICAL_PADDING = 6.0;
 
     private final LocalizationI loc;
     private final GfvAlgebraInput algebraInput;
@@ -61,6 +65,8 @@ public final class GfvVirtualKeyboard extends VBox {
 
     private Keyboard currentKeyboard;
     private int keyButtonCount;
+    // 设置的键盘总高度, 0 表示使用默认行高.
+    private double configuredHeight;
 
     /**
      * 创建 GFV 虚拟键盘.
@@ -195,8 +201,9 @@ public final class GfvVirtualKeyboard extends VBox {
             return;
         }
         KeyboardModel model = currentKeyboard.getModel();
+        double rowHeight = resolveRowHeight(model.getRows().size());
         for (Row row : model.getRows()) {
-            WeightedRowPane rowPane = new WeightedRowPane();
+            WeightedRowPane rowPane = new WeightedRowPane(rowHeight);
             for (WeightedButton modelButton : row.getButtons()) {
                 Node keyNode = createKeyNode(modelButton);
                 rowPane.addSlot(keyNode, modelButton.getWeight());
@@ -463,16 +470,48 @@ public final class GfvVirtualKeyboard extends VBox {
     }
 
     /**
+     * 应用虚拟键盘设置, 同步宽度, 高度, 透明度与按键行高.
+     *
+     * @param settings 虚拟键盘设置, 为 null 时忽略
+     */
+    public void applyKeyboardSettings(GfvKeyboardSettings settings) {
+        if (settings == null) {
+            return;
+        }
+        configuredHeight = Math.max(80.0, settings.getKeyboardHeight());
+        double width = Math.max(120.0, settings.getKeyboardWidth());
+        setPrefWidth(width);
+        setMinWidth(0.0);
+        setMaxWidth(width);
+        setPrefHeight(configuredHeight);
+        setOpacity(Math.max(0.05, Math.min(1.0, settings.getKeyboardOpacity())));
+        renderRows();
+    }
+
+    // 根据设置高度与行数计算单行按键高度.
+    private double resolveRowHeight(int rowCount) {
+        if (configuredHeight <= 0 || rowCount <= 0) {
+            return KEY_HEIGHT;
+        }
+        double fixed = VERTICAL_PADDING + MODE_ROW_HEIGHT + 2 * KEY_SPACING
+                + KEY_SPACING * (rowCount - 1);
+        double available = configuredHeight - fixed;
+        return Math.max(16.0, available / rowCount);
+    }
+
+    /**
      * 按权重分配宽度的键盘行容器.
      */
     private static final class WeightedRowPane extends Pane {
 
         private final List<RowSlot> slots = new ArrayList<>();
+        private final double rowHeight;
         private double weightSum;
 
-        WeightedRowPane() {
-            setMinHeight(KEY_HEIGHT);
-            setPrefHeight(KEY_HEIGHT);
+        WeightedRowPane(double rowHeight) {
+            this.rowHeight = rowHeight;
+            setMinHeight(rowHeight);
+            setPrefHeight(rowHeight);
             setMaxWidth(Double.MAX_VALUE);
         }
 
@@ -519,7 +558,7 @@ public final class GfvVirtualKeyboard extends VBox {
         @Override
         protected double computePrefHeight(double width) {
             Insets insets = getInsets();
-            return KEY_HEIGHT + insets.getTop() + insets.getBottom();
+            return rowHeight + insets.getTop() + insets.getBottom();
         }
 
         @Override

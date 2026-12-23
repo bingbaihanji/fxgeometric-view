@@ -13,7 +13,6 @@ import java.io.ByteArrayOutputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Base64;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
@@ -51,7 +50,6 @@ import com.himamis.retex.renderer.share.platform.graphics.Insets;
 import com.itextpdf.text.pdf.PdfDictionary;
 import com.itextpdf.text.pdf.PdfName;
 import com.itextpdf.text.pdf.PdfReader;
-import com.itextpdf.text.pdf.PRStream;
 
 import javafx.application.Platform;
 import javafx.scene.Node;
@@ -60,7 +58,7 @@ import javafx.scene.image.ImageView;
 import javafx.scene.image.WritableImage;
 
 /**
- * JavaFX LaTeX 导出集成回归测试: 验证导出 SVG/PDF/PNG 内嵌公式图像, 缓存键区分, 线程降级与 Label 回退.
+ * JavaFX LaTeX 导出集成回归测试: 验证导出 SVG/PDF 输出公式矢量路径, PNG 编码公式图像, 缓存键区分, 线程降级与 Label 回退.
  */
 class GfvLatexExportIntegrationTest {
 
@@ -95,7 +93,7 @@ class GfvLatexExportIntegrationTest {
     }
 
     @Test
-    void drawEquationEmbedsPngImagesIntoVectorExportsOffFxThread() throws Exception {
+    void drawEquationExportsVectorPathsIntoVectorExportsOffFxThread() throws Exception {
         DrawEquationFx drawEquation = new DrawEquationFx();
         drawEquation.checkFirstCall();
         assertTrue(FactoryProvider.getInstance() instanceof FactoryProviderJavaFx,
@@ -110,15 +108,9 @@ class GfvLatexExportIntegrationTest {
                 "公式渲染尺寸应大于 0");
         String svgText = svg.toSvg();
         assertTrue(svgText.contains("<svg"), "应输出 SVG 文档");
-        assertTrue(svgText.contains("<image"), "SVG 应包含公式图像元素");
-        String svgPrefix = "data:image/png;base64,";
-        int marker = svgText.indexOf(svgPrefix);
-        assertTrue(marker >= 0, "SVG 公式图像应为 PNG data URI");
-        int start = marker + svgPrefix.length();
-        int end = svgText.indexOf('"', start);
-        assertTrue(end > start, "SVG 图像 data URI 应完整闭合");
-        byte[] svgPng = Base64.getDecoder().decode(svgText.substring(start, end));
-        assertPngNonEmpty(svgPng, "SVG 嵌入公式 PNG");
+        assertTrue(svgText.contains("<path"), "SVG 公式应输出为矢量路径");
+        assertFalse(svgText.contains("<image"), "SVG 公式不应包含图像元素");
+        assertFalse(svgText.contains("data:image/"), "SVG 公式不应包含图像数据 URI");
         assertTrue(svgText.contains("viewBox"), "SVG 应包含视口信息");
 
         ByteArrayOutputStream pdfOut = new ByteArrayOutputStream();
@@ -136,25 +128,22 @@ class GfvLatexExportIntegrationTest {
         PdfReader reader = new PdfReader(pdfBytes);
         try {
             String content = new String(reader.getPageContent(1), StandardCharsets.ISO_8859_1);
-            assertTrue(hasOperator(content, "Do"), "PDF 内容流应包含图像绘制操作");
+            assertTrue(hasOperator(content, "m"), "PDF 内容流应包含路径移动操作");
+            assertTrue(hasOperator(content, "f"), "PDF 内容流应包含路径填充操作");
+            assertFalse(hasOperator(content, "Do"), "PDF 公式不应包含图像绘制操作");
             PdfDictionary page = reader.getPageN(1);
             PdfDictionary resources = (PdfDictionary) PdfReader.getPdfObject(
                     page.get(PdfName.RESOURCES));
             assertNotNull(resources, "PDF 页面应包含资源字典");
             PdfDictionary xobjects = (PdfDictionary) PdfReader.getPdfObject(
                     resources.get(PdfName.XOBJECT));
-            assertNotNull(xobjects, "PDF 页面应包含 XObject 字典");
-            boolean hasImage = false;
-            for (PdfName key : xobjects.getKeys()) {
-                PdfDictionary image = (PdfDictionary) PdfReader.getPdfObject(xobjects.get(key));
-                if (image != null && PdfName.IMAGE.equals(image.getAsName(PdfName.SUBTYPE))) {
-                    byte[] imageData = PdfReader.getStreamBytes((PRStream) image);
-                    if (imageData != null && imageData.length > 0) {
-                        hasImage = true;
-                    }
+            if (xobjects != null) {
+                for (PdfName key : xobjects.getKeys()) {
+                    PdfDictionary image = (PdfDictionary) PdfReader.getPdfObject(xobjects.get(key));
+                    assertFalse(image != null && PdfName.IMAGE.equals(image.getAsName(PdfName.SUBTYPE)),
+                            "PDF 公式不应包含图像 XObject");
                 }
             }
-            assertTrue(hasImage, "PDF 应包含非空图像 XObject");
         } finally {
             reader.close();
         }

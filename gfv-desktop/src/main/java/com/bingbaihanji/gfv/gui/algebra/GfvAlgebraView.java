@@ -2,14 +2,16 @@ package com.bingbaihanji.gfv.gui.algebra;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraItem;
+import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraOutputOperator;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraView;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraViewItem;
 import com.bingbaihanji.geo.common.gui.view.algebra.AlgebraViewItems;
@@ -29,16 +31,21 @@ import com.bingbaihanji.geo.common.kernel.geos.GProperty;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GeoNumeric;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoElementND;
+import com.bingbaihanji.geo.common.kernel.kernelND.ViewCreator;
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.geo.common.main.settings.AlgebraSettings;
+import com.bingbaihanji.geo.common.main.settings.AlgebraStyle;
 import com.bingbaihanji.geo.common.main.settings.SettingListener;
 import com.bingbaihanji.geo.common.scientific.LabelController;
 import com.bingbaihanji.geo.common.util.AsyncOperation;
+import com.bingbaihanji.geo.common.util.IndexHTMLBuilder;
 import com.bingbaihanji.geo.common.util.debug.Log;
+import com.bingbaihanji.geo.javafx.awt.FxColorUtil;
 import com.bingbaihanji.geo.editor.share.event.MathFieldListener;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
@@ -71,7 +78,6 @@ import javafx.scene.shape.Circle;
 public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDelegate,
         AlgebraViewItems.Listener, SettingListener<AlgebraSettings> {
 
-
     private final GfvApp app;
     private final GfvGuiManager gui;
     private final Localization loc;
@@ -90,7 +96,12 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     private GeoElement editingGeo;
     private GfvMathField editor;
 
+    // 同一轮内核通知只提交一次界面更新, 编辑和隐藏期间保留待刷新标记.
+    private final Map<Integer, AlgebraViewItem> pendingItems = new HashMap<>();
+    private final Set<String> collapsedSections = new HashSet<>();
     private boolean rebuildScheduled;
+    private boolean structureDirty;
+    private boolean refreshAll;
 
     public GfvAlgebraView(GfvApp app, GfvGuiManager gui) {
         this.app = app;
@@ -107,7 +118,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         this.helperBar = new GfvAlgebraHelperBar(app, gui);
         this.scrollPane = new ScrollPane(rowsBox);
         scrollPane.setFitToWidth(true);
-        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        scrollPane.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         scrollPane.setStyle("-fx-background: white; -fx-background-color: white;");
         rowsBox.getStyleClass().add("gfv-algebra-rows");
 
@@ -126,10 +137,15 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         return this;
     }
 
+    /** 隐藏时保持模型同步, 重新打开时再渲染积压的变动. */
     public void setShowingVisible(boolean visible) {
-        this.showingVisible = visible;
-        if (!visible) {
-            // 保持 adapter 可见以继续维护 items; 仅在 UI 状态上反映隐藏
+        showingVisible = visible;
+        if (visible) {
+            runOnFx(this::flushChanges);
+        } else {
+            pendingItems.clear();
+            structureDirty = true;
+            refreshAll = true;
         }
     }
 
@@ -144,7 +160,9 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             } catch (RuntimeException e) {
                 Log.debug(e);
             }
-            rebuildRowsNow();
+            refreshAll = true;
+            structureDirty = true;
+            flushChanges();
             helperBar.updateLabels();
         });
     }
@@ -161,6 +179,9 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
      * @return 当前显示的对象行数 (用于冒烟测试/诊断)
      */
     public int getRowCount() {
+        if (Platform.isFxApplicationThread()) {
+            flushChanges();
+        }
         return rowsById.size();
     }
 
@@ -175,11 +196,17 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     // AlgebraViewItems.Listener
     // ------------------------------------------------------------------
 
+    /** 增删只需调整行顺序, 全局显示格式改变时才重绘全部内容. */
     @Override
     public void itemsChanged(boolean forceReload) {
-        scheduleRebuild();
+        runOnFx(() -> {
+            structureDirty = true;
+            refreshAll |= forceReload;
+            queueUpdate();
+        });
     }
 
+    /** 按对象编号合并连续拖动和动画产生的重复通知. */
     @Override
     public void itemChanged(AlgebraViewItem item) {
         if (item == null || item.getId() == null) {
@@ -187,19 +214,15 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             return;
         }
         runOnFx(() -> {
+            if (!showingVisible) {
+                return;
+            }
             RowNode row = rowsById.get(item.getId());
-            if (row == null) {
-                scheduleRebuild();
-                return;
+            if (row == null ? !collapsedSections.isEmpty() : row.hasMoved()) {
+                structureDirty = true;
             }
-            if (row.isBlockingUpdates()) {
-                return;
-            }
-            if (editActive && editingRow == row) {
-                return;
-            }
-            row.refreshContent(item);
-            syncSelectionHighlight();
+            pendingItems.put(item.getId(), item);
+            queueUpdate();
         });
     }
 
@@ -214,8 +237,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
 
     @Override
     public void updatePreviewFromInputBar(GeoElement[] geos, GeoElement original) {
-        // 预览行由输入栏处理; 代数区刷新现有对象
-        scheduleRebuild();
+        // 预览由输入栏处理, 已提交的对象由适配器通知更新.
     }
 
     // ------------------------------------------------------------------
@@ -231,7 +253,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 app.setShowAuxiliaryObjects(settings.getShowAuxiliaryObjects());
             }
             adapter.reload();
-            rebuildRowsNow();
+            scheduleRebuild();
             helperBar.updateLabels();
         });
     }
@@ -240,32 +262,47 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     // 行构建
     // ------------------------------------------------------------------
 
+    // 显式刷新用于字号, 语言或全局样式变化.
     private void scheduleRebuild() {
-        if (rebuildScheduled) {
+        itemsChanged(true);
+    }
+
+    // 不在内核回调中同步重建, 避免批量加载时反复排序和编辑期间递归调用.
+    private void queueUpdate() {
+        if (rebuildScheduled || editActive || !showingVisible) {
             return;
         }
         rebuildScheduled = true;
-        runOnFx(() -> {
+        Platform.runLater(() -> {
             rebuildScheduled = false;
-            rebuildRowsNow();
-            syncSelectionHighlight();
+            flushChanges();
         });
     }
 
-    private void rebuildRowsNow() {
-        if (!Platform.isFxApplicationThread()) {
-            Platform.runLater(this::rebuildRowsNow);
+    // 结构不变时仅更新发生变化的行, 不重建滚动区和其他公式节点.
+    private void flushChanges() {
+        if (!showingVisible || editActive) {
             return;
         }
-        if (editActive) {
-            // 延迟到编辑结束后重建
-            scheduleRebuild();
-            return;
+        if (structureDirty) {
+            rebuildRowsNow();
+        } else {
+            for (AlgebraViewItem item : pendingItems.values()) {
+                RowNode row = rowsById.get(item.getId());
+                if (row != null && !row.isBlockingUpdates()) {
+                    row.refreshContent(item);
+                }
+            }
         }
-        rowsBox.getChildren().clear();
-        rowsById.clear();
-        visibleOrder.clear();
+        pendingItems.clear();
+        structureDirty = false;
+        refreshAll = false;
+    }
 
+    // 复用已有行和公式, 按最终分组顺序一次性提交节点列表.
+    private void rebuildRowsNow() {
+        List<Node> children = new ArrayList<>();
+        visibleOrder.clear();
         List<AlgebraViewItem> all = new ArrayList<>();
         int count = items.getNumberOfItems();
         for (int i = 0; i < count; i++) {
@@ -286,92 +323,60 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         SortMode mode = app.getSettings().getAlgebra().getTreeMode();
         if (mode == SortMode.ORDER) {
             for (AlgebraViewItem item : all) {
-                addRow(item);
+                addRow(children, item);
             }
         } else {
             Map<String, List<AlgebraViewItem>> groups = new LinkedHashMap<>();
             if (mode == SortMode.DEPENDENCY) {
-                // 固定分组顺序
                 groups.put(loc.getMenu("FreeObjects"), new ArrayList<>());
                 groups.put(loc.getMenu("DependentObjects"), new ArrayList<>());
                 groups.put(loc.getMenu("AuxiliaryObjects"), new ArrayList<>());
             }
             for (AlgebraViewItem item : all) {
-                GeoElement geo = item.geo;
-                String key;
-                switch (mode) {
-                    case DEPENDENCY:
-                        if (geo.isAuxiliaryObject()) {
-                            key = loc.getMenu("AuxiliaryObjects");
-                        } else if (geo.isIndependent()) {
-                            key = loc.getMenu("FreeObjects");
-                        } else {
-                            key = loc.getMenu("DependentObjects");
-                        }
-                        break;
-                    case TYPE:
-                        String type = geo.translatedTypeStringForAlgebraView();
-                        key = type == null || type.isEmpty() ? geo.getTypeStringForAlgebraView() : type;
-                        break;
-                    case LAYER:
-                    default:
-                        key = loc.getMenu("Layer") + " " + geo.getLayer();
-                        break;
-                }
-                groups.computeIfAbsent(key, k -> new ArrayList<>()).add(item);
+                groups.computeIfAbsent(groupTitle(item.geo), key -> new ArrayList<>()).add(item);
             }
-            if (mode == SortMode.DEPENDENCY) {
-                // DEPENDENCY 以固定顺序输出
-                for (String fixed : new String[] {loc.getMenu("FreeObjects"),
-                        loc.getMenu("DependentObjects"), loc.getMenu("AuxiliaryObjects")}) {
-                    List<AlgebraViewItem> list = groups.get(fixed);
-                    if (list == null || list.isEmpty()) {
-                        continue;
-                    }
-                    list.sort((a, b) -> compareLabels(a.geo, b.geo));
-                    addSection(fixed);
-                    for (AlgebraViewItem item : list) {
-                        addRow(item);
-                    }
+            List<String> titles = new ArrayList<>(groups.keySet());
+            if (mode == SortMode.TYPE) {
+                titles.sort(String::compareTo);
+            } else if (mode == SortMode.LAYER) {
+                titles.sort((a, b) -> Integer.compare(parseLayer(a), parseLayer(b)));
+            }
+            for (String title : titles) {
+                List<AlgebraViewItem> group = groups.get(title);
+                if (group.isEmpty()) {
+                    continue;
                 }
-            } else if (mode == SortMode.TYPE) {
-                List<String> keys = new ArrayList<>(groups.keySet());
-                keys.sort(String::compareTo);
-                for (String key : keys) {
-                    List<AlgebraViewItem> list = groups.get(key);
-                    list.sort((a, b) -> compareLabels(a.geo, b.geo));
-                    addSection(key);
-                    for (AlgebraViewItem item : list) {
-                        addRow(item);
-                    }
-                }
-            } else {
-                // LAYER 按层号升序
-                List<Integer> layers = new ArrayList<>();
-                for (String key : groups.keySet()) {
-                    layers.add(parseLayer(key));
-                }
-                layers.sort(Integer::compareTo);
-                for (Integer layer : layers) {
-                    String key = loc.getMenu("Layer") + " " + layer;
-                    List<AlgebraViewItem> list = groups.get(key);
-                    if (list == null) {
-                        continue;
-                    }
-                    list.sort((a, b) -> compareLabels(a.geo, b.geo));
-                    addSection(key);
-                    for (AlgebraViewItem item : list) {
-                        addRow(item);
+                addSection(children, title);
+                if (!collapsedSections.contains(title)) {
+                    group.sort((a, b) -> compareLabels(a.geo, b.geo));
+                    for (AlgebraViewItem item : group) {
+                        addRow(children, item);
                     }
                 }
             }
         }
-        if (rowsBox.getChildren().isEmpty()) {
-            Label empty = new Label();
-            empty.getStyleClass().add("gfv-alg-empty");
-            rowsBox.getChildren().add(empty);
+        rowsById.clear();
+        for (Node child : children) {
+            if (child instanceof RowNode row) {
+                rowsById.put(row.item.getId(), row);
+            }
         }
-        rowsBox.requestLayout();
+        rowsBox.getChildren().setAll(children);
+        syncSelectionHighlight();
+    }
+
+    // 使用与分组显示一致的键判断对象改名或换层后是否需要重新排序.
+    private String groupTitle(GeoElement geo) {
+        return switch (app.getSettings().getAlgebra().getTreeMode()) {
+            case TYPE -> {
+                String type = geo.translatedTypeStringForAlgebraView();
+                yield type == null || type.isEmpty() ? geo.getTypeStringForAlgebraView() : type;
+            }
+            case DEPENDENCY -> loc.getMenu(geo.isAuxiliaryObject() ? "AuxiliaryObjects"
+                    : geo.isIndependent() ? "FreeObjects" : "DependentObjects");
+            case LAYER -> loc.getMenu("Layer") + " " + geo.getLayer();
+            default -> "";
+        };
     }
 
     private int parseLayer(String key) {
@@ -393,33 +398,58 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 b.getLabel(StringTemplate.defaultTemplate));
     }
 
-    private void addSection(String title) {
-        Label header = new Label(title);
+    // 点击分组标题切换展开状态, 不修改对象本身的显隐状态.
+    private void addSection(List<Node> children, String title) {
+        boolean collapsed = collapsedSections.contains(title);
+        Button header = new Button((collapsed ? "▸  " : "▾  ") + title);
         header.getStyleClass().add("gfv-alg-section-header");
         header.setMaxWidth(Double.MAX_VALUE);
-        header.setPadding(new Insets(4, 6, 2, 6));
-        rowsBox.getChildren().add(header);
+        header.setAlignment(Pos.CENTER_LEFT);
+        header.setOnAction(event -> {
+            if (collapsed) {
+                collapsedSections.remove(title);
+            } else {
+                collapsedSections.add(title);
+            }
+            itemsChanged(false);
+        });
+        children.add(header);
     }
 
-    private void addRow(AlgebraViewItem item) {
-        RowNode row = new RowNode(item);
-        rowsById.put(item.getId(), row);
+    // 仅新对象创建控件, 已有对象按需更新内容.
+    private void addRow(List<Node> children, AlgebraViewItem item) {
+        RowNode row = rowsById.get(item.getId());
+        if (row == null) {
+            row = new RowNode(item);
+        } else if (refreshAll || pendingItems.containsKey(item.getId())) {
+            row.refreshContent(item);
+        }
         visibleOrder.add(item.geo);
-        rowsBox.getChildren().add(row);
+        children.add(row);
     }
 
     // ------------------------------------------------------------------
     // 选择同步
     // ------------------------------------------------------------------
 
+    // 隐藏时不遍历所有行, 再次显示时统一同步选择状态.
     private void syncSelectionHighlight() {
+        if (!showingVisible) {
+            return;
+        }
         for (RowNode row : rowsById.values()) {
             row.updateSelectionStyle();
         }
     }
 
+    // 绘图模式将代数对象交给当前工具, 移动模式保留单选和范围选择.
     private void selectRow(RowNode row, boolean ctrl, boolean shift) {
         GeoElement geo = row.item.geo;
+        if (!EuclidianConstants.isMoveOrSelectionMode(app.getMode())) {
+            app.getActiveEuclidianView().clickedGeo(geo, ctrl);
+            gui.updateStyleBar();
+            return;
+        }
         com.bingbaihanji.geo.common.main.SelectionManager selection = app.getSelectionManager();
         if (ctrl) {
             selection.toggleSelectedGeo(geo);
@@ -434,13 +464,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             selection.clearSelectedGeos(false);
             selection.addSelectedGeo(geo);
             lastSelectedGeo = geo;
-            euclidianViewClicked(geo, row);
         }
-        syncSelectionHighlight();
-    }
-
-    private void euclidianViewClicked(GeoElement geo, RowNode row) {
-        // M2 仅选择同步; 模式点击在后续阶段补全
     }
 
     private ArrayList<GeoElement> geosBetween(GeoElement a, GeoElement b) {
@@ -476,16 +500,17 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             gui.showPropertiesPlaceholder();
             return;
         }
+        cancelEditing();
         RowNode row = findRow(geo);
         if (row == null) {
-            // 可能被分组过滤, 重新定位
+            // 外部请求编辑时展开对应分组.
+            collapsedSections.remove(groupTitle(geo));
             rebuildRowsNow();
             row = findRow(geo);
         }
         if (row == null) {
             return;
         }
-        cancelEditing();
         String text;
         if ((geo.isPointOnPath() || geo.isPointInRegion()) && geo.isChangeable()) {
             text = geo.toString(StringTemplate.defaultTemplate);
@@ -582,6 +607,9 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         if (row != null) {
             row.hideEditor();
         }
+        if (structureDirty || !pendingItems.isEmpty()) {
+            queueUpdate();
+        }
     }
 
     @Override
@@ -636,6 +664,12 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                     entry.getLocalizedTitle(loc).toString());
             item.setOnAction(e -> handleContextMenuAction(entry, geo));
             menu.getItems().add(item);
+        }
+        if (geo instanceof ViewCreator creator) {
+            MenuItem planeViewItem = new MenuItem(
+                    loc.getPlain("ShowAAs2DView", geo.getLabelSimple()));
+            planeViewItem.setOnAction(e -> creator.setView2DVisible(true));
+            menu.getItems().add(planeViewItem);
         }
         return menu;
     }
@@ -822,8 +856,37 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
         scheduleRebuild();
     }
 
-    private int latexFontSize() {
-        return Math.max(10, app.getFontSize() + 3);
+    // 沿用桌面版的单行描述规则, 仅值模式下的可绘制公式需要生成图像.
+    private Node renderDescription(GeoElement geo) {
+        AlgebraStyle style = app.getAlgebraStyle();
+        if (style == AlgebraStyle.VALUE && geo.isDefined() && geo.isLaTeXDrawableGeo()) {
+            String latex = geo.getLaTeXAlgebraDescription(true, StringTemplate.latexTemplate);
+            if (latex != null && !latex.isBlank()) {
+                Image image = LatexRenderer.renderImage(app, latex, Math.max(10, app.getFontSize() - 1),
+                        geo.getAlgebraColor(), true, false);
+                if (image != null) {
+                    return new ImageView(image);
+                }
+            }
+        }
+        IndexHTMLBuilder builder = new IndexHTMLBuilder(true);
+        String description;
+        if ((!geo.isIndependent() || geo.getDefinition() != null)
+                && (style == AlgebraStyle.DESCRIPTION || style == AlgebraStyle.DEFINITION)) {
+            String definition = style == AlgebraStyle.DESCRIPTION
+                    ? geo.getDefinitionDescription(StringTemplate.defaultTemplate)
+                    : geo.getDefinition(StringTemplate.defaultTemplate);
+            geo.addLabelTextOrHTML(definition, builder);
+            description = builder.toString();
+        } else {
+            description = geo.getAlgebraDescriptionTextOrHTMLDefault(builder);
+        }
+        String text = description != null && description.startsWith("<html>")
+                ? GfvIcon.toPlainText(description) : description;
+        Label label = new Label(text);
+        label.setTextFill(FxColorUtil.toFxColor(geo.getAlgebraColor()));
+        label.setStyle("-fx-font-weight: bold; -fx-font-size: " + app.getFontSize() + "px;");
+        return label;
     }
 
     private static void runOnFx(Runnable runnable) {
@@ -838,13 +901,15 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
     // 行节点
     // ------------------------------------------------------------------
 
+    /** 可复用的对象行, 保留选择和编辑状态. */
     private final class RowNode extends HBox {
         private final AlgebraViewItem item;
         private final Button marbleButton;
         private final VBox contentBox = new VBox();
-        private Node inputRowNode;
-        private Node outputRowNode;
-        private Node sliderRowNode;
+        private final Circle marble = new Circle(5.5);
+        private String lastLabel;
+        private String lastGroup;
+        private Slider slider;
         private boolean updatingSlider;
         private boolean editing;
 
@@ -862,7 +927,7 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             marbleButton.setMinSize(20, 20);
             marbleButton.setPrefSize(20, 20);
             marbleButton.setMaxSize(20, 20);
-            marbleButton.setTooltip(new Tooltip(loc.getMenu("ShowObject")));
+            marbleButton.setTooltip(GfvTooltips.create(loc.getMenu("ShowObject")));
             marbleButton.setOnAction(e -> {
                 if (item.geo == null) {
                     return;
@@ -880,7 +945,8 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 // 阻止点击大理石触发整行选择
                 e.consume();
             });
-            updateMarbleGraphic();
+            marble.setStrokeWidth(1.2);
+            marbleButton.setGraphic(marble);
 
             contentBox.setSpacing(0);
             HBox.setHgrow(contentBox, Priority.ALWAYS);
@@ -892,13 +958,8 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 if (editing) {
                     return;
                 }
-                if (e.getButton() == MouseButton.SECONDARY) {
-                    showContextMenuFor(item.geo);
-                    e.consume();
-                    return;
-                }
                 if (e.getButton() == MouseButton.PRIMARY) {
-                    if (e.getClickCount() == 2) {
+                    if (e.getClickCount() == 2 && EuclidianConstants.isMoveOrSelectionMode(app.getMode())) {
                         startEditItem(item.geo);
                         e.consume();
                         return;
@@ -911,33 +972,38 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 showContextMenuFor(item.geo);
                 e.consume();
             });
-            updateSelectionStyle();
         }
 
+        // 判断当前行所属的分组或组内顺序是否已变化.
+        boolean hasMoved() {
+            return !Objects.equals(lastLabel, item.geo.getLabelSimple())
+                    || !Objects.equals(lastGroup, groupTitle(item.geo));
+        }
+
+        // 拖动滑块时保留鼠标捕获, 释放后再重绘公式.
         boolean isBlockingUpdates() {
-            return updatingSlider || editing;
+            return updatingSlider || editing || slider != null && slider.isValueChanging();
         }
 
+        // 复用显隐圆点, 禁用不支持显示在绘图区的对象.
         void updateMarbleGraphic() {
             AlgebraViewItem.HeaderState header = item.getHeader();
             AlgebraViewItem.MarbleState state = header.getMarbleState();
             int fillArgb = header.getMarbleFillColorARGB();
             int outlineArgb = header.getMarbleOutlineColorARGB();
-            Circle circle = new Circle(5.5);
+            marbleButton.setDisable(state == AlgebraViewItem.MarbleState.DISABLED);
             Color outline = argbToColor(outlineArgb, 1.0);
             Color fill = argbToColor(fillArgb, 1.0);
             if (state == AlgebraViewItem.MarbleState.ACTIVE) {
-                circle.setFill(fill);
-                circle.setStroke(outline);
+                marble.setFill(fill);
+                marble.setStroke(outline);
             } else if (state == AlgebraViewItem.MarbleState.ENABLED) {
-                circle.setFill(Color.TRANSPARENT);
-                circle.setStroke(outline);
+                marble.setFill(Color.TRANSPARENT);
+                marble.setStroke(outline);
             } else {
-                circle.setFill(Color.TRANSPARENT);
-                circle.setStroke(Color.rgb(190, 190, 190));
+                marble.setFill(Color.TRANSPARENT);
+                marble.setStroke(Color.rgb(190, 190, 190));
             }
-            circle.setStrokeWidth(1.2);
-            marbleButton.setGraphic(circle);
         }
 
         private Color argbToColor(int argb, double alphaMul) {
@@ -949,37 +1015,28 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             return Color.rgb(r, g, b, alpha);
         }
 
+        // 根据当前模型刷新公式和交互控件.
         void refreshContent(AlgebraViewItem freshItem) {
             updateMarbleGraphic();
             contentBox.getChildren().clear();
-            inputRowNode = null;
-            outputRowNode = null;
-            sliderRowNode = null;
+            lastLabel = item.geo.getLabelSimple();
+            lastGroup = groupTitle(item.geo);
+            slider = null;
 
-            AlgebraViewItem.InputRowState inputState = freshItem.getInputRow();
-            if (inputState.isVisible()) {
-                HBox row = new HBox(2);
+            Node description = renderDescription(freshItem.geo);
+            AlgebraViewItem.OutputRowState output = freshItem.getOutputRow();
+            if (output.isVisible() && output.getNextOutputFormat() != null) {
+                String symbol = output.getOutputFormat() == AlgebraOutputOperator.APPROXIMATELY_EQUALS ? "≈" : "=";
+                Button toggle = new Button(symbol);
+                toggle.getStyleClass().add("gfv-alg-format-toggle");
+                toggle.setFocusTraversable(false);
+                toggle.setOnAction(e -> items.outputFormatToggleButtonPressed(freshItem));
+                toggle.setOnMouseClicked(e -> e.consume());
+                HBox row = new HBox(4, description, toggle);
                 row.setAlignment(Pos.CENTER_LEFT);
-                row.getStyleClass().add("gfv-alg-input-row");
-                Node latex = LatexRenderer.render(app,
-                        inputState.getPreviewLaTex(), latexFontSize(), GColor.BLACK, false, false);
-                row.getChildren().add(latex);
-                if (inputState.isMoreButtonVisible()) {
-                    Button more = new Button("⋯");
-                    more.getStyleClass().add("gfv-alg-more");
-                    more.setFocusTraversable(false);
-                    more.setMinSize(18, 18);
-                    more.setPrefSize(18, 18);
-                    more.setOnAction(e -> {
-                        ContextMenu menu = buildContextMenu(freshItem.geo);
-                        menu.show(more, javafx.geometry.Side.BOTTOM, 0, 0);
-                    });
-                    more.setOnMouseClicked(e -> e.consume());
-                    HBox.setMargin(more, new Insets(0, 0, 0, 4));
-                    row.getChildren().add(more);
-                }
-                inputRowNode = row;
                 contentBox.getChildren().add(row);
+            } else {
+                contentBox.getChildren().add(description);
             }
 
             AlgebraViewItem.SliderRowState sliderState = freshItem.getSliderRow();
@@ -987,7 +1044,14 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 HBox row = new HBox(4);
                 row.setAlignment(Pos.CENTER_LEFT);
                 row.getStyleClass().add("gfv-alg-slider-row");
-                Slider slider = new Slider(sliderState.getMin(), sliderState.getMax(), sliderState.getValue());
+                slider = new Slider(sliderState.getMin(), sliderState.getMax(), sliderState.getValue());
+                slider.valueChangingProperty().addListener((obs, wasChanging, changing) -> {
+                    if (!changing) {
+                        app.storeUndoInfo();
+                        itemChanged(item);
+                    }
+                });
+                slider.setOnMouseClicked(event -> event.consume());
                 double step = sliderState.getStep();
                 if (step > 0 && Double.isFinite(step)) {
                     slider.setMajorTickUnit(step);
@@ -1005,6 +1069,9 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                     updatingSlider = true;
                     try {
                         items.sliderValueChanged(freshItem, newV.doubleValue());
+                        if (!slider.isValueChanging()) {
+                            app.storeUndoInfo();
+                        }
                     } finally {
                         updatingSlider = false;
                     }
@@ -1024,29 +1091,11 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
                 play.setOnAction(e -> items.playButtonPressed(freshItem));
                 play.setOnMouseClicked(e -> e.consume());
                 row.getChildren().addAll(slider, play);
-                sliderRowNode = row;
                 contentBox.getChildren().add(row);
-            }
-
-            AlgebraViewItem.OutputRowState outputState = freshItem.getOutputRow();
-            if (outputState.isVisible()) {
-                HBox row = new HBox(2);
-                row.setAlignment(Pos.CENTER_LEFT);
-                row.getStyleClass().add("gfv-alg-output-row");
-                AlgebraOutputFormat_next next = new AlgebraOutputFormat_next(outputState, freshItem, row);
-                next.build();
-                outputRowNode = row;
-                contentBox.getChildren().add(row);
-            }
-
-            if (contentBox.getChildren().isEmpty()) {
-                Node latex = LatexRenderer.render(app,
-                        AlgebraItem.getPreviewLatexForGeoElement(freshItem.geo),
-                        latexFontSize(), GColor.BLACK, false, false);
-                contentBox.getChildren().add(latex);
             }
         }
 
+        // 用行内编辑器临时替代描述.
         void showEditor(Node field) {
             editing = true;
             contentBox.getChildren().setAll(field);
@@ -1068,45 +1117,6 @@ public class GfvAlgebraView extends VBox implements AlgebraView, AlgebraViewUIDe
             } else {
                 getStyleClass().remove("gfv-alg-selected");
             }
-        }
-    }
-
-    /**
-     * 输出行辅助: 输出格式符号与切换按钮.
-     */
-    private final class AlgebraOutputFormat_next {
-        private final AlgebraViewItem.OutputRowState state;
-        private final AlgebraViewItem item;
-        private final HBox row;
-
-        AlgebraOutputFormat_next(AlgebraViewItem.OutputRowState state, AlgebraViewItem item, HBox row) {
-            this.state = state;
-            this.item = item;
-            this.row = row;
-        }
-
-        void build() {
-            String symbol = "=";
-            if (state.getOutputFormat() == com.bingbaihanji.geo.common.gui.view.algebra.AlgebraOutputOperator.APPROXIMATELY_EQUALS) {
-                symbol = "≈";
-            }
-            if (state.getNextOutputFormat() != null) {
-                Button toggle = new Button(symbol);
-                toggle.getStyleClass().add("gfv-alg-format-toggle");
-                toggle.setFocusTraversable(false);
-                toggle.setPadding(new Insets(0, 3, 0, 3));
-                toggle.setOnAction(e -> items.outputFormatToggleButtonPressed(item));
-                toggle.setOnMouseClicked(e -> e.consume());
-                row.getChildren().add(toggle);
-            } else if (state.getOutputFormat() != null
-                    && state.getOutputFormat() != com.bingbaihanji.geo.common.gui.view.algebra.AlgebraOutputOperator.EQUALS) {
-                Label label = new Label(symbol);
-                label.getStyleClass().add("gfv-alg-format-label");
-                row.getChildren().add(label);
-            }
-            Node latex = LatexRenderer.render(app, state.getLaTeX(), latexFontSize(),
-                    GColor.newColor(80, 80, 80), false, false);
-            row.getChildren().add(latex);
         }
     }
 }

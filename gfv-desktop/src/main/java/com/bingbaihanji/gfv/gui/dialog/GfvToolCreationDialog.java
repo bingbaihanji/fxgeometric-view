@@ -12,6 +12,7 @@ import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.application.Platform;
@@ -198,13 +199,13 @@ public final class GfvToolCreationDialog {
         addRow.setAlignment(Pos.CENTER_LEFT);
 
         Button upButton = new Button("▲");
-        upButton.setTooltip(new Tooltip(loc.getMenu("Up")));
+        upButton.setTooltip(GfvTooltips.create(loc.getMenu("Up")));
         upButton.setOnAction(e -> moveSelection(listView, output, true));
         Button downButton = new Button("▼");
-        downButton.setTooltip(new Tooltip(loc.getMenu("Down")));
+        downButton.setTooltip(GfvTooltips.create(loc.getMenu("Down")));
         downButton.setOnAction(e -> moveSelection(listView, output, false));
         Button removeButton = new Button("✘");
-        removeButton.setTooltip(new Tooltip(loc.getMenu("Remove")));
+        removeButton.setTooltip(GfvTooltips.create(loc.getMenu("Remove")));
         removeButton.setOnAction(e -> removeSelection(listView, output));
         VBox actionButtons = new VBox(6, upButton, downButton, removeButton);
 

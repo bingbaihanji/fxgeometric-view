@@ -6,11 +6,14 @@ import java.util.List;
 import java.util.Objects;
 
 import com.bingbaihanji.geo.common.awt.GColor;
+import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.geo.common.properties.PropertyResource;
 import com.bingbaihanji.geo.common.properties.PropertyView;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.MyImageFx;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -34,6 +37,7 @@ import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.paint.Color;
 import javafx.stage.FileChooser;
@@ -64,7 +68,7 @@ public final class GfvPropertyPanel {
             return null;
         }
         if (view instanceof PropertyView.TabbedPageSelector selector) {
-            return buildTabbedPageSelector(selector);
+            return buildTabbedPageSelector(selector, false);
         }
         if (view instanceof PropertyView.TabList tabList) {
             return buildTabList(tabList);
@@ -136,14 +140,42 @@ public final class GfvPropertyPanel {
     // 容器
     // ------------------------------------------------------------------
 
-    private Node buildTabbedPageSelector(PropertyView.TabbedPageSelector selector) {
+    // 停靠区设置与对象属性统一使用桌面端分区布局与页签样式.
+    TabPane renderSettings(PropertyView.TabbedPageSelector selector) {
+        TabPane pane = buildTabbedPageSelector(selector, true);
+        pane.getStyleClass().add("gfv-settings");
+        pane.setMinWidth(0);
+        return pane;
+    }
+
+    // 渲染设置选择器中的单个设置页, 供停靠设置视图按选项类型切换.
+    Node renderSettingsPage(PropertyView.TabbedPageSelector selector, int pageIndex) {
+        StackPane wrapper = new StackPane();
+        wrapper.getStyleClass().addAll("gfv-settings", "gfv-settings-page");
+        if (selector == null) {
+            return wrapper;
+        }
+        List<String> titles = selector.getTabTitles();
+        if (pageIndex < 0 || pageIndex >= titles.size()) {
+            return wrapper;
+        }
+        Node page = buildSettingsPage(titles.get(pageIndex), selector.getPageContents(pageIndex));
+        if (page != null) {
+            wrapper.getChildren().add(page);
+        }
+        return wrapper;
+    }
+
+    // 保持界面选中页和公共属性模型双向同步.
+    private TabPane buildTabbedPageSelector(PropertyView.TabbedPageSelector selector, boolean settings) {
         TabPane pane = new TabPane();
         pane.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         pane.getStyleClass().add("gfv-prop-tabs");
         List<String> titles = selector.getTabTitles();
         for (int i = 0; i < titles.size(); i++) {
             Tab tab = new Tab(titles.get(i));
-            tab.setContent(scrollWrap(buildList(selector.getPageContents(i))));
+            List<PropertyView> page = selector.getPageContents(i);
+            tab.setContent(settings ? buildSettingsPage(tab.getText(), page) : scrollWrap(buildList(page)));
             pane.getTabs().add(tab);
         }
         boolean[] guard = {false};
@@ -167,6 +199,118 @@ public final class GfvPropertyPanel {
         bindVisibility(selector, pane);
         refresh.run();
         return pane;
+    }
+
+    // 绘图区使用基础, 各坐标轴和网格子页, 其他设置直接展示所有分区.
+    private Node buildSettingsPage(String title, List<PropertyView> page) {
+        Localization loc = app.getLocalization();
+        if (!title.equals(loc.getMenu("DrawingPad")) && !title.equals(loc.getMenu("DrawingPad2"))) {
+            if (title.equals(loc.getMenu("Algebra"))) {
+                // 代数区设置按 desktop 顺序先显示辅助对象开关, 再显示排序方式与代数描述.
+                List<PropertyView> ordered = new ArrayList<>(page);
+                ordered.sort((left, right) -> Boolean.compare(
+                        !(left instanceof PropertyView.Checkbox),
+                        !(right instanceof PropertyView.Checkbox)));
+                return settingsPage(ordered, title);
+            }
+            return settingsPage(page, title);
+        }
+        List<String> subTitles = List.of(loc.getMenu("xAxis"), loc.getMenu("yAxis"), loc.getMenu("Grid"));
+        List<PropertyView> basic = new ArrayList<>();
+        TabPane tabs = new TabPane();
+        tabs.getStyleClass().add("gfv-prop-subtabs");
+        tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
+        for (PropertyView view : page) {
+            if (view instanceof PropertyView.ExpandableList group && subTitles.contains(group.getTitle())) {
+                tabs.getTabs().add(new Tab(group.getTitle(), settingsPage(List.of(group), title)));
+            } else if (view instanceof PropertyView.ExpandableList group
+                    && group.getTitle().equals(loc.getMenu("Dimensions"))) {
+                basic.add(0, view);
+            } else {
+                basic.add(view);
+            }
+        }
+        tabs.getTabs().sort((left, right) -> Integer.compare(
+                subTitles.indexOf(left.getText()), subTitles.indexOf(right.getText())));
+        tabs.getTabs().add(0, new Tab(loc.getMenu("Properties.Basic"), settingsPage(basic, title)));
+        tabs.getSelectionModel().selectFirst();
+        return tabs;
+    }
+
+    // 以静态分区代替折叠标题, 浏览设置不会切换网格或坐标轴的可见性.
+    private Node settingsPage(List<PropertyView> views, String pageTitle) {
+        VBox page = new VBox(8);
+        page.getStyleClass().add("gfv-prop-page");
+        page.setPadding(new Insets(10));
+        for (PropertyView view : views) {
+            if (view instanceof PropertyView.ExpandableList group) {
+                addSettingsGroup(page, group);
+            } else {
+                Node control = buildSettingsItem(view, pageTitle);
+                if (control != null) {
+                    page.getChildren().add(control);
+                }
+            }
+        }
+        ScrollPane scroll = scrollWrap(page);
+        scroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        return scroll;
+    }
+
+    // 代数区设置页沿用 desktop 的"代数描述"标签, 其余控件保持通用构建.
+    private Node buildSettingsItem(PropertyView view, String pageTitle) {
+        Localization loc = app.getLocalization();
+        if (view instanceof PropertyView.Dropdown dropdown && pageTitle != null
+                && pageTitle.equals(loc.getMenu("Algebra"))
+                && loc.getMenu("Display").equals(dropdown.getLabel())) {
+            return buildDropdown(dropdown, loc.getMenu("AlgebraDescriptions"));
+        }
+        return build(view);
+    }
+
+    // 范围编辑器自带标题, 导航栏从公共高级组中单独提取到其他设置之前.
+    private void addSettingsGroup(VBox page, PropertyView.ExpandableList group) {
+        Localization loc = app.getLocalization();
+        List<PropertyView> items = new ArrayList<>(group.getItems());
+        String title = group.getTitle();
+        if (title.equals(loc.getMenu("Dimensions"))) {
+            items.sort((left, right) -> Boolean.compare(left instanceof PropertyView.DimensionRatioEditor,
+                    right instanceof PropertyView.DimensionRatioEditor));
+            title = "";
+        } else if (title.equals(loc.getMenu("Advanced"))) {
+            for (PropertyView item : group.getItems()) {
+                if (item instanceof PropertyView.RelatedPropertyViewCollection related
+                        && related.getPropertyViews().stream().anyMatch(child ->
+                                child instanceof PropertyView.Checkbox box
+                                        && loc.getMenu("ConstructionProtocolNavigation").equals(box.getLabel()))) {
+                    page.getChildren().add(buildRelatedCollection(related));
+                    items.remove(item);
+                }
+            }
+            title = loc.getMenu("Other");
+        }
+        VBox section = new VBox(6);
+        section.getStyleClass().add("gfv-settings-section");
+        if (!title.isEmpty()) {
+            Label heading = new Label(title);
+            heading.getStyleClass().add("gfv-prop-subtitle");
+            section.getChildren().add(heading);
+        }
+        if (group.getCheckbox() != null) {
+            section.getChildren().add(buildCheckbox(group.getCheckbox()));
+        }
+        for (PropertyView item : items) {
+            if (item instanceof PropertyView.ExpandableList nested) {
+                addSettingsGroup(section, nested);
+                continue;
+            }
+            Node node = build(item);
+            if (node != null) {
+                section.getChildren().add(node);
+            }
+        }
+        bindVisibility(group, section);
+        page.getChildren().add(section);
     }
 
     private Node buildTabList(PropertyView.TabList tabList) {
@@ -354,7 +498,7 @@ public final class GfvPropertyPanel {
         for (PropertyView.MultiSelectionIconRow.ToggleableIcon icon : multi.getToggleableIcons()) {
             ToggleButton button = new ToggleButton();
             button.setGraphic(GfvPropertyIcons.create(icon.getIcon()));
-            button.setTooltip(new Tooltip(icon.getTooltipLabel()));
+            button.setTooltip(GfvTooltips.create(icon.getTooltipLabel()));
             button.getStyleClass().add("gfv-prop-icon-toggle");
             boolean[] guard = {false};
             Runnable refresh = () -> withGuard(guard, () -> {
@@ -376,6 +520,7 @@ public final class GfvPropertyPanel {
         return box;
     }
 
+    // 使用现有锁定图标反馈坐标轴比例的实际状态.
     private Node buildDimensionRatioEditor(PropertyView.DimensionRatioEditor editor) {
         VBox box = new VBox(4);
         Label label = new Label(editor.getLabel());
@@ -385,11 +530,15 @@ public final class GfvPropertyPanel {
         Node leading = build(editor.getLeadingTextField());
         Node trailing = build(editor.getTrailingTextField());
         Label colon = new Label(":");
-        ToggleButton lock = new ToggleButton("🔒");
+        ToggleButton lock = new ToggleButton();
         lock.getStyleClass().add("gfv-prop-icon-toggle");
         boolean[] guard = {false};
         Runnable refresh = () -> withGuard(guard, () -> {
             lock.setSelected(editor.isLocked());
+            lock.setGraphic(GfvIcon.stylingbarView(
+                    editor.isLocked() ? "stylingbar_object_fixed" : "stylingbar_object_unfixed"));
+            String lockAction = editor.isLocked() ? "UnlockRatio" : "LockRatio";
+            lock.setTooltip(GfvTooltips.create(app.getLocalization().getMenu(lockAction)));
             lock.setDisable(!editor.isEnabled());
         });
         lock.setOnAction(e -> {
@@ -429,7 +578,8 @@ public final class GfvPropertyPanel {
         return box;
     }
 
-    private Node scrollWrap(Node content) {
+    // 将属性页装入随面板宽度调整的滚动容器.
+    private ScrollPane scrollWrap(Node content) {
         ScrollPane pane = new ScrollPane(content);
         pane.setFitToWidth(true);
         pane.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
@@ -465,6 +615,10 @@ public final class GfvPropertyPanel {
     }
 
     private Node buildDropdown(PropertyView.Dropdown view) {
+        return buildDropdown(view, view.getLabel());
+    }
+
+    private Node buildDropdown(PropertyView.Dropdown view, String labelText) {
         ComboBox<String> combo = new ComboBox<>();
         combo.setMaxWidth(Double.MAX_VALUE);
         combo.getStyleClass().add("gfv-prop-combo");
@@ -494,7 +648,7 @@ public final class GfvPropertyPanel {
             }
         });
         view.setConfigurationUpdateDelegate(() -> refresh.run());
-        HBox row = labeledRow(view.getLabel(), combo);
+        HBox row = labeledRow(labelText, combo);
         bindVisibility(view, row);
         refresh.run();
         return row;
@@ -725,7 +879,7 @@ public final class GfvPropertyPanel {
             button.setToggleGroup(group);
             button.setGraphic(GfvPropertyIcons.create(resources.get(i)));
             if (tooltips != null && i < tooltips.length && tooltips[i] != null) {
-                button.setTooltip(new Tooltip(app.getLocalization().getMenu(tooltips[i])));
+                button.setTooltip(GfvTooltips.create(app.getLocalization().getMenu(tooltips[i])));
             }
             button.getStyleClass().add("gfv-prop-icon-toggle");
             button.setOnAction(e -> {
@@ -779,7 +933,7 @@ public final class GfvPropertyPanel {
             button.setMinSize(20, 20);
             button.setPrefSize(20, 20);
             button.getStyleClass().add("gfv-prop-swatch");
-            button.setTooltip(new Tooltip(String.format("#%02X%02X%02X",
+            button.setTooltip(GfvTooltips.create(String.format("#%02X%02X%02X",
                     color.getRed(), color.getGreen(), color.getBlue())));
             button.setOnAction(e -> {
                 if (guard[0]) {
@@ -992,7 +1146,7 @@ public final class GfvPropertyPanel {
             if (resource != null) {
                 button.setGraphic(GfvPropertyIcons.create(resource));
             }
-            button.setTooltip(new Tooltip(view.getTitle(index)));
+            button.setTooltip(GfvTooltips.create(view.getTitle(index)));
             button.getStyleClass().add("gfv-prop-icon-button");
             button.setOnAction(e -> {
                 if (guard[0]) {
@@ -1135,12 +1289,14 @@ public final class GfvPropertyPanel {
     // 工具方法
     // ------------------------------------------------------------------
 
+    // 允许标签在窄面板内换行, 为对应输入框保留空间.
     private HBox labeledRow(String labelText, Node control) {
         Label label = new Label(labelText == null ? "" : labelText);
         label.getStyleClass().add("gfv-prop-label");
-        label.setMinWidth(140);
-        label.setPrefWidth(140);
-        label.setMaxWidth(140);
+        double labelWidth = label.getText().isBlank() ? 0 : 140;
+        label.setMinWidth(0);
+        label.setPrefWidth(labelWidth);
+        label.setMaxWidth(labelWidth);
         label.setWrapText(true);
         label.setAlignment(Pos.TOP_LEFT);
         if (control instanceof Region region) {

@@ -58,9 +58,10 @@ import javafx.scene.text.TextBoundsType;
  * 矢量 PDF 图形上下文: 实现 {@link GGraphics2D}, 通过 iText 5 底层接口输出矢量路径、文字与内嵌图像.
  * <p>
  * 文字使用 Base-14 字体与 WinAnsi 编码; 含非 WinAnsi 字符时在 JavaFX 线程上栅格化为图像嵌入.
- * 图像与 LaTeX 公式标签以 PNG 形式内嵌; 渐变等非纯色画笔退化为当前纯色.
+ * 内置字体 LaTeX 公式输出为矢量路径, 无法矢量化的公式与普通图像以 PNG 形式内嵌;
+ * 渐变等非纯色画笔退化为当前纯色.
  */
-public final class GfvPdfGraphics2D implements GGraphics2D {
+public final class GfvPdfGraphics2D implements GGraphics2D, GfvVectorFormulaTarget {
 
     // iText WinAnsi 编码对应的字符集
     private static final Charset WIN_ANSI = Charset.forName("windows-1252");
@@ -612,6 +613,11 @@ public final class GfvPdfGraphics2D implements GGraphics2D {
         if (s != null) {
             stroke = s;
         }
+    }
+
+    @Override
+    public GBasicStroke getStroke() {
+        return stroke;
     }
 
     @Override

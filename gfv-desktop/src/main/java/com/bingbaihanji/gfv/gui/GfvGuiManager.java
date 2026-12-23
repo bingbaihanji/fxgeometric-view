@@ -4,11 +4,14 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.bingbaihanji.geo.common.awt.AwtFactory;
+import com.bingbaihanji.geo.common.awt.GDimension;
 import com.bingbaihanji.geo.common.awt.GPoint;
 import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
 import com.bingbaihanji.geo.common.euclidian.EuclidianView;
 import com.bingbaihanji.geo.common.euclidian.EuclidianViewInterfaceCommon;
 import com.bingbaihanji.geo.common.euclidian.event.AbstractEvent;
+import com.bingbaihanji.geo.common.geogebra3D.euclidianForPlane.EuclidianViewForPlaneCompanion;
 import com.bingbaihanji.geo.common.gui.GuiManager;
 import com.bingbaihanji.geo.common.gui.Layout;
 import com.bingbaihanji.geo.common.gui.toolbar.ToolBar;
@@ -17,10 +20,16 @@ import com.bingbaihanji.geo.common.io.XMLStringBuilder;
 import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GeoPoint;
+import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.OptionType;
+import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.GfvApp3DCompanion;
 import com.bingbaihanji.gfv.GfvFrame;
+import com.bingbaihanji.gfv.GfvKeyboardSettings;
+import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
+import com.bingbaihanji.gfv.euclidian.GfvEuclidianViewForPlaneFx;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.gui.algebra.GfvAlgebraView;
 import com.bingbaihanji.gfv.gui.contextmenu.GfvContextMenuChooseGeo;
@@ -30,6 +39,7 @@ import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
 import com.bingbaihanji.gfv.gui.inputbar.GfvAlgebraInput;
 import com.bingbaihanji.gfv.gui.inputbar.GfvInputHelpPanel;
 import com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog;
+import com.bingbaihanji.gfv.gui.property.GfvPropertiesView;
 import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidianStyleBar;
 import com.bingbaihanji.gfv.gui.view.GfvCasView;
 import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolNavigation;
@@ -39,6 +49,7 @@ import com.bingbaihanji.gfv.gui.view.GfvProbabilityCalculatorView;
 import com.bingbaihanji.gfv.gui.view.GfvSpreadsheetView;
 import com.bingbaihanji.gfv.gui.view.GfvVirtualKeyboard;
 
+import javafx.application.Platform;
 import javafx.scene.Node;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.image.Image;
@@ -62,7 +73,10 @@ public class GfvGuiManager extends GuiManager {
     private GfvAlgebraInput algebraInput;
     private GfvInputHelpPanel inputHelpPanel;
     private GfvEuclidianStyleBar styleBar;
+    private EuclidianViewFx euclidianView2;
+    private GfvEuclidianStyleBar styleBar2;
     private GfvDialogManager dialogManager;
+    private GfvPropertiesView propertiesView;
     private GfvVirtualKeyboard virtualKeyboard;
     private String toolbarDefinition;
     private ContextMenu openContextMenu;
@@ -118,6 +132,15 @@ public class GfvGuiManager extends GuiManager {
         return styleBar;
     }
 
+    /**
+     * 获取第二绘图区样式栏, EV2 尚未创建时返回 null.
+     *
+     * @return 第二样式栏
+     */
+    public GfvEuclidianStyleBar getStyleBar2() {
+        return styleBar2;
+    }
+
     public GfvMenuBar getGfvMenuBar() {
         return menuBar;
     }
@@ -149,7 +172,29 @@ public class GfvGuiManager extends GuiManager {
         layout.setInputBarNode(algebraInput);
         layout.setInputHelpPanel(inputHelpPanel);
         layout.setVirtualKeyboardNode(virtualKeyboard);
+        applyKeyboardSettings();
         layout.updateVisibility();
+        ensurePropertiesView();
+    }
+
+    /**
+     * 确保统一属性停靠视图已创建并注册到应用.
+     *
+     * @return 属性停靠视图
+     */
+    public GfvPropertiesView ensurePropertiesView() {
+        if (propertiesView == null) {
+            propertiesView = new GfvPropertiesView(app, this);
+            app.setPropertiesView(propertiesView);
+        }
+        return propertiesView;
+    }
+
+    // 供对话框动作在句柄关闭后兜底隐藏未被句柄登记的直接打开停靠.
+    void closePropertiesViewIfShowing() {
+        if (propertiesView != null && propertiesView.isShowingAnywhere()) {
+            propertiesView.closeDock();
+        }
     }
 
     public GfvLayout getGfvLayout() {
@@ -192,17 +237,146 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public boolean showView(int viewID) {
+        if (isPlaneViewIdRange(viewID)) {
+            GfvPlaneViewDockPanel panel = getPlaneViewPanel(viewID);
+            if (panel == null || !panel.isVisible()) {
+                return false;
+            }
+            return layout == null || layout.isExtraViewShowing(viewID);
+        }
         return viewCoordinator.showView(viewID);
     }
 
     @Override
     public void setShowView(boolean visible, int viewId) {
-        viewCoordinator.setShowView(visible, viewId);
+        setShowView(visible, viewId, true);
     }
 
     @Override
     public void setShowView(boolean visible, int viewId, boolean isPermanent) {
+        if (isPlaneViewIdRange(viewId)) {
+            setPlaneViewVisible(visible, viewId, isPermanent);
+            return;
+        }
         viewCoordinator.setShowView(visible, viewId, isPermanent);
+    }
+
+    private static boolean isPlaneViewIdRange(int viewId) {
+        return viewId >= App.VIEW_EUCLIDIAN_FOR_PLANE_START
+                && viewId <= App.VIEW_EUCLIDIAN_FOR_PLANE_END;
+    }
+
+    private GfvApp3DCompanion get3DCompanion() {
+        if (app.getCompanion() instanceof GfvApp3DCompanion companion) {
+            return companion;
+        }
+        return null;
+    }
+
+    /**
+     * @param viewId 视图编号
+     * @return 平面视图实例, 不存在时返回 null
+     */
+    public EuclidianView getPlaneView(int viewId) {
+        GfvApp3DCompanion companion3D = get3DCompanion();
+        if (companion3D == null) {
+            return null;
+        }
+        EuclidianViewForPlaneCompanion companion = companion3D.getPlaneView(viewId);
+        return companion == null ? null : companion.getView();
+    }
+
+    /**
+     * @param viewId 视图编号
+     * @return 平面视图停靠面板, 不存在时返回 null
+     */
+    public GfvPlaneViewDockPanel getPlaneViewPanel(int viewId) {
+        GfvApp3DCompanion companion3D = get3DCompanion();
+        return companion3D == null ? null : companion3D.getPanel(viewId);
+    }
+
+    /**
+     * 显示平面视图页签.
+     *
+     * @param viewId 视图编号
+     * @return 显示成功返回 true
+     */
+    public boolean showPlaneView(int viewId) {
+        return setPlaneViewVisible(true, viewId, true);
+    }
+
+    /**
+     * 隐藏平面视图页签, 保留视图实例.
+     *
+     * @param viewId 视图编号
+     */
+    public void hidePlaneView(int viewId) {
+        setPlaneViewVisible(false, viewId, true);
+    }
+
+    private boolean setPlaneViewVisible(boolean visible, int viewId, boolean isPermanent) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> setPlaneViewVisible(visible, viewId, isPermanent));
+            return false;
+        }
+        GfvPlaneViewDockPanel panel = getPlaneViewPanel(viewId);
+        if (visible) {
+            if (panel == null || layout == null) {
+                return false;
+            }
+            GfvEuclidianViewForPlaneFx view = panel.getView();
+            panel.setVisible(true);
+            if (!panel.isVisible()) {
+                // 面板已永久关闭时不再创建页签
+                return false;
+            }
+            layout.showClosableExtraView(
+                    viewId,
+                    panel.getTitle(),
+                    panel.getContentNode(),
+                    () -> hidePlaneView(viewId));
+            if (view != null) {
+                view.updateSize();
+                view.updateAllDrawables(true);
+                view.repaint();
+            }
+            updateMenubar();
+            return true;
+        }
+        if (panel != null) {
+            panel.setVisible(false);
+        }
+        if (layout != null) {
+            layout.hideExtraView(viewId);
+        }
+        if (app.isActiveView(viewId)) {
+            app.setActiveView(App.VIEW_EUCLIDIAN);
+        }
+        updateMenubar();
+        return false;
+    }
+
+    /**
+     * 平面视图对应的创建对象被移除后清理页签与活动视图.
+     *
+     * @param viewId 视图编号
+     */
+    public void onPlaneViewPanelClosed(int viewId) {
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(() -> onPlaneViewPanelClosed(viewId));
+            return;
+        }
+        GfvPlaneViewDockPanel panel = getPlaneViewPanel(viewId);
+        if (panel != null) {
+            panel.setVisible(false);
+        }
+        if (layout != null) {
+            layout.hideExtraView(viewId);
+        }
+        if (app.isActiveView(viewId)) {
+            app.setActiveView(App.VIEW_EUCLIDIAN);
+        }
+        updateMenubar();
     }
 
     public GfvSpreadsheetView getSpreadsheetView() {
@@ -247,6 +421,23 @@ public class GfvGuiManager extends GuiManager {
         return layout != null && layout.isVirtualKeyboardVisible();
     }
 
+    /**
+     * 将虚拟键盘设置中的宽度, 高度与透明度应用到键盘视图.
+     */
+    public void applyKeyboardSettings() {
+        if (virtualKeyboard == null || app == null) {
+            return;
+        }
+        GfvKeyboardSettings settings = app.getGfvKeyboardSettings();
+        if (settings == null) {
+            return;
+        }
+        virtualKeyboard.applyKeyboardSettings(settings);
+        if (layout != null) {
+            layout.updateVisibility();
+        }
+    }
+
     public boolean isAlgebraViewVisible() {
         return viewCoordinator.isAlgebraViewVisible();
     }
@@ -281,12 +472,24 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public EuclidianView getActiveEuclidianView() {
-        return app.getEuclidianView1();
+        return app.getActiveEuclidianView();
     }
 
     @Override
     public int getActiveToolbarId() {
-        return GfvApp.VIEW_EUCLIDIAN;
+        EuclidianView activeView = app.getActiveEuclidianView();
+        return activeView == null ? GfvApp.VIEW_EUCLIDIAN : activeView.getViewID();
+    }
+
+    /**
+     * 同步布局焦点视图编号, 由活动视图切换时调用.
+     *
+     * @param viewId 视图编号
+     */
+    public void onActiveViewChanged(int viewId) {
+        if (layout != null) {
+            layout.setFocusedViewId(viewId);
+        }
     }
 
     // ---- 工具栏 / 样式栏 / 菜单 ----
@@ -338,6 +541,9 @@ public class GfvGuiManager extends GuiManager {
     public void updateStyleBar() {
         if (styleBar != null) {
             styleBar.updateStyleBar();
+        }
+        if (styleBar2 != null) {
+            styleBar2.updateStyleBar();
         }
     }
 
@@ -452,7 +658,9 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void updateAlgebraInput() {
-        // JavaFX 输入栏无需重建
+        if (algebraInput != null) {
+            algebraInput.setShowHelpToggle(app.showInputHelpToggle());
+        }
     }
 
     public void clearInputbar() {
@@ -571,9 +779,33 @@ public class GfvGuiManager extends GuiManager {
         fileWorkflow.exitApplication();
     }
 
+    /**
+     * 确认保存后关闭当前窗口, 不触发应用退出.
+     *
+     * @return 窗口已关闭返回 true, 用户取消保存返回 false
+     */
+    public boolean closeCurrentWindow() {
+        return fileWorkflow.closeCurrentWindow();
+    }
+
+    /**
+     * 关闭全部已打开窗口, 任一窗口取消保存时停止后续关闭.
+     */
+    public void exitAllApplication() {
+        fileWorkflow.exitAllApplication();
+    }
+
     @Override
     public void updateGUIafterLoadFile(boolean success, boolean isMacroFile) {
         fileWorkflow.updateGUIafterLoadFile(success, isMacroFile);
+        if (styleBar2 != null) {
+            styleBar2.setLabels();
+            styleBar2.updateStyleBar();
+        }
+        if (euclidianView2 != null) {
+            euclidianView2.updateFonts();
+            euclidianView2.repaint();
+        }
     }
 
     // ---- 对话框 / 属性设置 (委派 GfvDialogActions) ----
@@ -592,6 +824,11 @@ public class GfvGuiManager extends GuiManager {
 
     public GfvPropertiesDialog showSettingsDialog(OptionType type) {
         return dialogActions.showSettingsDialog(type);
+    }
+
+    // 关闭统一属性停靠并释放属性监听.
+    void closeSettings() {
+        dialogActions.closeSettings();
     }
 
     public int getOpenPropertyDialogCount() {
@@ -666,9 +903,10 @@ public class GfvGuiManager extends GuiManager {
         exportActions.showPGFExport();
     }
 
+    /** 公共接口保留网页导出入口, 桌面端不再提供该功能. */
     @Override
     public void showWebpageExport() {
-        exportActions.showWebpageExport();
+        // 不打开导出窗口.
     }
 
     /** 把当前 2D 绘图区快照复制到系统剪贴板. */
@@ -695,6 +933,14 @@ public class GfvGuiManager extends GuiManager {
     @Override
     public void updateFonts() {
         uiRefresh.updateFonts();
+        if (styleBar2 != null) {
+            styleBar2.setLabels();
+        }
+        if (euclidianView2 != null) {
+            euclidianView2.updateFonts();
+            euclidianView2.repaint();
+        }
+        refreshPlaneViews(false);
     }
 
     /**
@@ -702,6 +948,34 @@ public class GfvGuiManager extends GuiManager {
      */
     public void onLanguageChanged() {
         uiRefresh.onLanguageChanged();
+        if (styleBar2 != null) {
+            styleBar2.setLabels();
+        }
+        refreshPlaneViews(true);
+    }
+
+    private void refreshPlaneViews(boolean updateTitles) {
+        GfvApp3DCompanion companion3D = get3DCompanion();
+        if (companion3D == null) {
+            return;
+        }
+        for (Integer viewId : companion3D.getPlaneViewIds()) {
+            GfvPlaneViewDockPanel panel = companion3D.getPanel(viewId);
+            if (panel == null) {
+                continue;
+            }
+            if (updateTitles) {
+                if (layout != null && layout.isExtraViewShowing(viewId)) {
+                    layout.setExtraViewTitle(viewId, panel.getTitle());
+                }
+            } else {
+                GfvEuclidianViewForPlaneFx view = panel.getView();
+                if (view != null) {
+                    view.updateFonts();
+                    view.repaint();
+                }
+            }
+        }
     }
 
     /**
@@ -709,6 +983,15 @@ public class GfvGuiManager extends GuiManager {
      */
     public void onSettingsRestored() {
         uiRefresh.onSettingsRestored();
+        if (styleBar2 != null) {
+            styleBar2.setLabels();
+            styleBar2.updateStyleBar();
+        }
+        if (euclidianView2 != null) {
+            euclidianView2.updateFonts();
+            euclidianView2.updateBackground();
+            euclidianView2.repaint();
+        }
     }
 
     /**
@@ -862,6 +1145,20 @@ public class GfvGuiManager extends GuiManager {
 
     // ---- 平台钩子与占位实现 ----
 
+    /** 将公共导航开关与主绘图区的底部控件同步. */
+    @Override
+    public void setShowConstructionProtocolNavigation(boolean show, int id) {
+        if (id == GfvApp.VIEW_EUCLIDIAN && show) {
+            viewCoordinator.ensureConstructionNavigation();
+        }
+        super.setShowConstructionProtocolNavigation(show, id);
+        if (id == GfvApp.VIEW_EUCLIDIAN && layout != null) {
+            GfvConstructionProtocolNavigation navigation =
+                    (GfvConstructionProtocolNavigation) getConstructionProtocolNavigation(id);
+            layout.setConstructionNavigation(show ? navigation.getNode() : null);
+        }
+    }
+
     @Override
     protected ConstructionProtocolNavigation newConstructionProtocolNavigation(int viewID) {
         return new GfvConstructionProtocolNavigation(app, viewID);
@@ -874,26 +1171,67 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public boolean hasEuclidianView2(int idx) {
-        return false;
+        return idx == 1 && euclidianView2 != null && layout != null
+                && layout.isGraphicsView2Visible();
     }
 
     @Override
     public boolean hasEuclidianView2EitherShowingOrNot(int idx) {
-        return false;
+        return idx == 1 && euclidianView2 != null;
     }
 
+    /**
+     * 懒创建并返回第二 2D 绘图区, 拥有独立控制器与样式栏.
+     *
+     * @param idx 第二视图索引, 仅支持 1
+     * @return EV2, 索引不支持时返回 null
+     */
     @Override
     public EuclidianView getEuclidianView2(int idx) {
-        return null;
+        if (idx != 1) {
+            return null;
+        }
+        if (euclidianView2 == null) {
+            EuclidianSettings settings2 = app.getSettings().getEuclidian(2);
+            GDimension preferred = settings2.getPreferredSize();
+            if (preferred == null || preferred.getWidth() <= 0 || preferred.getHeight() <= 0) {
+                settings2.setPreferredSizeNoFire(AwtFactory.getPrototype().newDimension(800, 600));
+            }
+            boolean[] showAxes = {true, true};
+            boolean showGrid = false;
+            EuclidianControllerFx controller = new EuclidianControllerFx(app, app.getKernel());
+            EuclidianViewFx view = new EuclidianViewFx(controller, showAxes, showGrid, 2, settings2);
+            euclidianView2 = view;
+            styleBar2 = new GfvEuclidianStyleBar(app, this, view);
+            view.updateFonts();
+        }
+        return euclidianView2;
     }
 
     @Override
     public void setFocusedPanel(AbstractEvent event, boolean updatePropertiesView) {
-        // 当前仅支持单个 2D 绘图区
+        EuclidianView activeView = app.getActiveEuclidianView();
+        int viewID = activeView == null ? GfvApp.VIEW_EUCLIDIAN : activeView.getViewID();
+        setFocusedPanel(viewID, updatePropertiesView);
     }
 
+    /**
+     * 切换焦点面板并通知活动视图/属性停靠.
+     *
+     * @param viewID 视图编号
+     * @param updatePropertiesView 是否刷新属性停靠
+     */
     public void setFocusedPanel(int viewID, boolean updatePropertiesView) {
-        // 当前仅支持单个 2D 绘图区
+        if (viewID == GfvApp.VIEW_EUCLIDIAN || viewID == GfvApp.VIEW_EUCLIDIAN2
+                || (isPlaneViewIdRange(viewID) && getPlaneViewPanel(viewID) != null)) {
+            app.setActiveView(viewID);
+        }
+        if (layout != null) {
+            layout.setFocusedViewId(viewID);
+        }
+        if (updatePropertiesView) {
+            updatePropertiesView();
+        }
     }
 
     @Override
@@ -909,22 +1247,37 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void updatePropertiesView() {
-        // 属性视图尚未接入
+        ensurePropertiesView().updatePropertiesView();
     }
 
     @Override
     public boolean hasPropertiesView() {
-        return false;
+        return propertiesView != null;
     }
 
     @Override
     public void attachPropertiesView() {
-        // 属性视图尚未接入
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::attachPropertiesView);
+            return;
+        }
+        GfvPropertiesView view = ensurePropertiesView();
+        view.attachView();
+        if (!view.isDockShowing()) {
+            showPropertiesForSelection();
+        }
     }
 
     @Override
     public void detachPropertiesView() {
-        // 属性视图尚未接入
+        if (!Platform.isFxApplicationThread()) {
+            Platform.runLater(this::detachPropertiesView);
+            return;
+        }
+        dialogActions.closeSettings();
+        if (propertiesView != null) {
+            propertiesView.detachView();
+        }
     }
 
     public Node getRootNode() {
@@ -950,18 +1303,22 @@ public class GfvGuiManager extends GuiManager {
     }
 
     @Override
-    public com.bingbaihanji.geo.common.kernel.View getPropertiesView() {
-        return null;
+    public GfvPropertiesView getPropertiesView() {
+        return ensurePropertiesView();
     }
 
     @Override
     public void mousePressedForPropertiesView() {
-        // 属性视图尚未接入
+        if (propertiesView != null) {
+            propertiesView.mousePressedForPropertiesView();
+        }
     }
 
     @Override
     public void mouseReleasedForPropertiesView(boolean creatorMode) {
-        // 属性视图尚未接入
+        if (propertiesView != null) {
+            propertiesView.mouseReleasedForPropertiesView(creatorMode);
+        }
     }
 
     @Override
@@ -978,7 +1335,7 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public int getEuclidianViewCount() {
-        return 1;
+        return hasEuclidianView2EitherShowingOrNot(1) ? 2 : 1;
     }
 
     @Override
@@ -989,6 +1346,8 @@ public class GfvGuiManager extends GuiManager {
 
     @Override
     public void updatePropertiesViewStylebar() {
-        // 属性视图尚未接入
+        if (propertiesView != null) {
+            propertiesView.updateStyleBar();
+        }
     }
 }

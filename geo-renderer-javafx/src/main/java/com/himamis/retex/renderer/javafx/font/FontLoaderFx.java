@@ -51,7 +51,7 @@ public class FontLoaderFx implements FontLoader {
             javafx.scene.text.Font loaded =
                     javafx.scene.text.Font.loadFont(input, PIXELS_PER_POINT * FONT_SCALE_FACTOR);
             if (loaded != null) {
-                return new FontFx(loaded);
+                return new FontFx(loaded, name);
             }
             LOGGER.warning("JavaFX 无法解析内置字体, 将使用系统字体降级: " + name);
             return null;

@@ -67,11 +67,11 @@ class GfvGuiManagerSplitTest {
             assertEquals(Arrays.asList(f1, f2, f3, f4, f5, f6, f7, f8), recent,
                     "最近文件应去重并保持原有顺序");
 
-            assertEquals(1000, gui.getPreferredWindowWidth());
-            assertEquals(700, gui.getPreferredWindowHeight());
+            assertEquals(1260, gui.getPreferredWindowWidth());
+            assertEquals(920, gui.getPreferredWindowHeight());
             gui.setPreferredWindowSize(399, 299);
-            assertEquals(1000, gui.getPreferredWindowWidth(), "低于下限的宽度应被忽略");
-            assertEquals(700, gui.getPreferredWindowHeight(), "低于下限的高度应被忽略");
+            assertEquals(1260, gui.getPreferredWindowWidth(), "低于下限的宽度应被忽略");
+            assertEquals(920, gui.getPreferredWindowHeight(), "低于下限的高度应被忽略");
             gui.setPreferredWindowSize(400, 300);
             assertEquals(400, gui.getPreferredWindowWidth());
             assertEquals(300, gui.getPreferredWindowHeight());
@@ -82,8 +82,8 @@ class GfvGuiManagerSplitTest {
             GfvViewCoordinator coordinator = new GfvViewCoordinator(app, gui);
             GfvFileWorkflow workflow = new GfvFileWorkflow(app, gui, coordinator);
             assertTrue(workflow.getRecentFiles().isEmpty(), "新协作者应持有独立最近文件列表");
-            assertEquals(1000, workflow.getPreferredWindowWidth());
-            assertEquals(700, workflow.getPreferredWindowHeight());
+            assertEquals(1260, workflow.getPreferredWindowWidth());
+            assertEquals(920, workflow.getPreferredWindowHeight());
             File directory = new File("recent-dir");
             workflow.setLastDirectory(directory);
             assertEquals(directory, workflow.getLastDirectory());
@@ -183,12 +183,28 @@ class GfvGuiManagerSplitTest {
             gui.closeAllDialogs();
             assertTrue(gui.noMenusOpen());
 
-            GfvPropertiesDialog settingsDialog = gui.showSettingsDialog(OptionType.GLOBAL);
+            GfvPropertiesDialog settingsDialog = gui.showSettingsDialog(OptionType.EUCLIDIAN);
             assertNotNull(settingsDialog, "设置对话框应在 JavaFX 线程打开");
             assertEquals(1, gui.getOpenPropertyDialogCount());
             assertEquals(settingsDialog, gui.getLastPropertyDialog());
+            assertTrue(gui.hasPropertiesView(), "属性停靠视图应已创建");
+            assertNotNull(gui.getPropertiesView());
+            assertFalse(gui.getPropertiesView().isObjectMode());
+            assertNotNull(settingsDialog.getSelector());
+            assertTrue(gui.showView(GfvApp.VIEW_PROPERTIES), "设置停靠页签应显示");
             settingsDialog.close();
+            assertTrue(settingsDialog.isClosed());
+            assertFalse(gui.showView(GfvApp.VIEW_PROPERTIES));
             assertEquals(0, gui.getOpenPropertyDialogCount());
+            assertNull(gui.getLastPropertyDialog());
+
+            // 隐藏状态下的属性视图钩子应安全无副作用
+            gui.updatePropertiesView();
+            gui.updatePropertiesViewStylebar();
+            gui.mousePressedForPropertiesView();
+            gui.mouseReleasedForPropertiesView(false);
+            gui.getPropertiesView().updatePropertiesView();
+            assertFalse(gui.showView(GfvApp.VIEW_PROPERTIES));
 
             gui.notifySettingsSaved(true);
             assertEquals(app.getLocalization().getMenu("Settings.Save") + " ✓",

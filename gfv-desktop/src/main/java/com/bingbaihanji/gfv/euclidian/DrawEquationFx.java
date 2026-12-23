@@ -17,6 +17,8 @@ import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.FxAwtFactory;
 import com.bingbaihanji.geo.javafx.awt.GDimensionFx;
 import com.bingbaihanji.geo.javafx.awt.MyImageFx;
+import com.bingbaihanji.gfv.export.GfvFormulaVectorRenderer;
+import com.bingbaihanji.gfv.export.GfvVectorFormulaTarget;
 import com.himamis.retex.renderer.javafx.FactoryProviderJavaFx;
 import com.himamis.retex.renderer.javafx.FxPlatform;
 import com.himamis.retex.renderer.javafx.IconHelperFx;
@@ -32,7 +34,8 @@ import javafx.scene.image.WritableImage;
 /**
  * JavaFX 平台的公式渲染实现 (对照 GeoGebra desktop 的 DrawEquationD 移植).
  * <p>
- * 通过 geo-renderer-javafx 的 JavaFX Canvas 渲染路径生成公式图像, 再绘制到
+ * 当目标图形上下文实现 {@link GfvVectorFormulaTarget} (SVG/PDF 导出) 时优先把公式记录并回放为矢量路径,
+ * 不支持的字形或操作回退到 geo-renderer-javafx 的 JavaFX Canvas 公式图像, 再绘制到
  * {@link com.bingbaihanji.geo.javafx.awt.GGraphics2DFx}.
  * 所有 JavaFX 访问统一派发到 FX 线程, 工具包不可用, 超时或异常时安全降级且不抛出.
  */
@@ -117,6 +120,16 @@ public class DrawEquationFx extends DrawEquation {
             int height = icon.getIconHeight();
             if (width <= 0 || height <= 0) {
                 return new RenderOutcome(0, 0, false);
+            }
+            if (g2 instanceof GfvVectorFormulaTarget vectorTarget) {
+                try {
+                    if (GfvFormulaVectorRenderer.render(icon, safeColor, vectorTarget, x, y)) {
+                        return new RenderOutcome(width, height, true);
+                    }
+                    Log.debug("公式矢量导出不可用, 回退为公式图像渲染");
+                } catch (Throwable error) {
+                    logDebugError(error);
+                }
             }
             ImageFx rendered = IconHelperFx.renderIcon(icon, safeColor, width, height);
             WritableImage writable = rendered.getWritableImage();

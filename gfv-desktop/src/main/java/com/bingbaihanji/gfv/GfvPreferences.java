@@ -173,6 +173,9 @@ public final class GfvPreferences {
                 }
                 int width = parseInt(props.getProperty("window.width"), -1);
                 int height = parseInt(props.getProperty("window.height"), -1);
+                // 旧版本或最大化窗口保存的异常尺寸不应超过默认窗口上限.
+                width = Math.min(width, GfvApp.DEFAULT_WINDOW_WIDTH);
+                height = Math.min(height, GfvApp.DEFAULT_WINDOW_HEIGHT);
                 if (width >= 400 && height >= 300) {
                     gui.setPreferredWindowSize(width, height);
                 }

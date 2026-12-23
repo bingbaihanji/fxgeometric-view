@@ -2,13 +2,17 @@ package com.bingbaihanji.gfv;
 
 import java.io.File;
 import java.io.FileInputStream;
+import java.util.LinkedList;
 import java.util.Locale;
+import java.util.Map;
 
 import com.bingbaihanji.geo.common.awt.AwtFactory;
 import com.bingbaihanji.geo.common.awt.MyImage;
 import com.bingbaihanji.geo.common.euclidian.DrawEquation;
 import com.bingbaihanji.geo.common.euclidian.EuclidianController;
 import com.bingbaihanji.geo.common.euclidian.EuclidianView;
+import com.bingbaihanji.geo.common.euclidian.EuclidianViewInterfaceSlim;
+import com.bingbaihanji.geo.common.geogebra3D.euclidianForPlane.EuclidianViewForPlaneCompanion;
 import com.bingbaihanji.geo.common.gui.Layout;
 import com.bingbaihanji.geo.common.jre.kernel.commands.CommandDispatcher3DJre;
 import com.bingbaihanji.geo.common.io.XMLStringBuilder;
@@ -29,9 +33,12 @@ import com.bingbaihanji.geo.common.main.GlobalKeyDispatcher;
 import com.bingbaihanji.geo.common.main.GuiManagerInterface;
 import com.bingbaihanji.geo.common.plugin.GgbAPI;
 import com.bingbaihanji.geo.common.plugin.ScriptManager;
+import com.bingbaihanji.geo.common.jre.main.LocalizationJre;
+import com.bingbaihanji.geo.common.main.settings.AbstractSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.main.settings.LabelVisibility;
+import com.bingbaihanji.geo.common.main.settings.SettingListener;
 import com.bingbaihanji.geo.common.ownership.GlobalScope;
 import com.bingbaihanji.geo.common.ownership.SuiteScope;
 import com.bingbaihanji.geo.common.util.CopyPaste;
@@ -46,6 +53,7 @@ import com.bingbaihanji.gfv.euclidian.EuclidianControllerFx;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.export.GfvExportService;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 import com.bingbaihanji.gfv.gui.dialog.GfvDialogManager;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 import com.bingbaihanji.gfv.io.GFileHandler;
@@ -72,7 +80,25 @@ public class GfvApp extends AppCommon implements AppDI {
     /** 默认界面语言: 简体中文. */
     private static final Locale DEFAULT_LOCALE = Locale.SIMPLIFIED_CHINESE;
 
+    /** 默认窗口宽度. */
+    public static final int DEFAULT_WINDOW_WIDTH = 1260;
+
+    /** 默认窗口高度. */
+    public static final int DEFAULT_WINDOW_HEIGHT = 920;
+
+    /** 工具栏位置: 北(顶部). */
+    public static final int TOOLBAR_POSITION_NORTH = 1;
+    /** 工具栏位置: 东(右侧). */
+    public static final int TOOLBAR_POSITION_EAST = 3;
+    /** 工具栏位置: 南(底部). */
+    public static final int TOOLBAR_POSITION_SOUTH = 5;
+    /** 工具栏位置: 西(左侧). */
+    public static final int TOOLBAR_POSITION_WEST = 7;
+    /** 默认工具栏位置. */
+    public static final int TOOLBAR_POSITION_DEFAULT = TOOLBAR_POSITION_NORTH;
+
     private DrawEquationFx drawEquation;
+    private int activeViewId = App.VIEW_EUCLIDIAN;
     private ImageManagerFx imageManager;
     private GfvFontManager fontManager;
     private File currentFile;
@@ -83,6 +109,8 @@ public class GfvApp extends AppCommon implements AppDI {
     private HostServices hostServices;
     private SuiteScope suiteScope;
     private GgbAPIHeadless ggbApi;
+    // 工具提示自动隐藏秒数, 负数表示不自动隐藏.
+    private int tooltipTimeout = 5;
 
     public GfvApp() {
         super(createLocalization(), new FxAwtFactory(), new GfvAppConfig());
@@ -131,12 +159,12 @@ public class GfvApp extends AppCommon implements AppDI {
 
     @Override
     protected int getWindowWidth() {
-        return guiManager == null ? 1000 : guiManager.getPreferredWindowWidth();
+        return guiManager == null ? DEFAULT_WINDOW_WIDTH : guiManager.getPreferredWindowWidth();
     }
 
     @Override
     protected int getWindowHeight() {
-        return guiManager == null ? 700 : guiManager.getPreferredWindowHeight();
+        return guiManager == null ? DEFAULT_WINDOW_HEIGHT : guiManager.getPreferredWindowHeight();
     }
 
     // 返回当前窗口宽度, 供网页导出等公共流程使用
@@ -304,6 +332,18 @@ public class GfvApp extends AppCommon implements AppDI {
     @Override
     public void initDialogManager(boolean clear, String... inputs) {
         // 由 GfvApp 自行管理对话框
+    }
+
+    /**
+     * 关闭所有已打开窗口; 任一窗口取消保存时停止后续关闭, 无窗口时安全退出应用.
+     */
+    @Override
+    public void exitAll() {
+        if (guiManager != null) {
+            guiManager.exitAllApplication();
+        } else {
+            Platform.exit();
+        }
     }
 
     @Override
@@ -497,19 +537,255 @@ public class GfvApp extends AppCommon implements AppDI {
         return view == App.VIEW_EUCLIDIAN;
     }
 
+    // ------------------------------------------------------------------
+    // 虚拟键盘与工具提示设置
+    // ------------------------------------------------------------------
+
+    /**
+     * 创建或复用虚拟键盘设置容器, 对照 GeoGebra desktop 的 KeyboardSettings 生命周期.
+     *
+     * @param keyboardSettings 旧设置容器, 首次创建时为 null
+     * @return 虚拟键盘设置容器
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Override
+    public AbstractSettings getKeyboardSettings(AbstractSettings keyboardSettings) {
+        if (keyboardSettings == null) {
+            return new GfvKeyboardSettings();
+        }
+        return createKeyboardSettingsFromListeners(keyboardSettings.getListeners());
+    }
+
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static GfvKeyboardSettings createKeyboardSettingsFromListeners(
+            LinkedList rawListeners) {
+        LinkedList<SettingListener<GfvKeyboardSettings>> listeners = new LinkedList<>();
+        if (rawListeners != null) {
+            for (Object listener : rawListeners) {
+                if (listener instanceof SettingListener<?>) {
+                    listeners.add((SettingListener<GfvKeyboardSettings>) listener);
+                }
+            }
+        }
+        return new GfvKeyboardSettings(listeners);
+    }
+
+    /**
+     * 获取当前虚拟键盘设置.
+     *
+     * @return 虚拟键盘设置, 不可用时返回 null
+     */
+    public GfvKeyboardSettings getGfvKeyboardSettings() {
+        if (getSettings() == null) {
+            return null;
+        }
+        Object keyboard = getSettings().getKeyboard();
+        return keyboard instanceof GfvKeyboardSettings settings ? settings : null;
+    }
+
+    @Override
+    public void getKeyboardXML(XMLStringBuilder sb) {
+        GfvKeyboardSettings keyboard = getGfvKeyboardSettings();
+        if (keyboard == null) {
+            return;
+        }
+        sb.startTag("keyboard", 0)
+                .attr("width", keyboard.getKeyboardWidth())
+                .attr("height", keyboard.getKeyboardHeight())
+                .attr("opacity", keyboard.getKeyboardOpacity())
+                .attr("language", keyboard.getKeyboardLocale())
+                .attr("show", keyboard.isShowKeyboardOnStart())
+                .endTag();
+    }
+
+    @Override
+    public void updateKeyboardSettings(Map<String, String> attrs) {
+        if (attrs == null) {
+            return;
+        }
+        try {
+            GfvKeyboardSettings keyboard = getGfvKeyboardSettings();
+            if (keyboard == null) {
+                return;
+            }
+            keyboard.setKeyboardWidth(Integer.parseInt(attrs.get("width")));
+            keyboard.setKeyboardHeight(Integer.parseInt(attrs.get("height")));
+            keyboard.setKeyboardOpacity(Double.parseDouble(attrs.get("opacity")));
+            keyboard.setShowKeyboardOnStart(Boolean.parseBoolean(attrs.get("show")));
+            keyboard.setKeyboardLocale(attrs.get("language"));
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+    }
+
+    @Override
+    public int getTooltipTimeout() {
+        return tooltipTimeout;
+    }
+
+    @Override
+    public void setTooltipTimeout(int seconds) {
+        tooltipTimeout = seconds;
+        GfvTooltips.setGlobalTimeout(seconds);
+    }
+
+    @Override
+    public void setTooltipLanguage(String language) {
+        LocalizationJre localization = getLocalization();
+        if (language == null || language.trim().isEmpty()) {
+            localization.setTooltipLanguage(null);
+            return;
+        }
+        try {
+            Language lang = Language.fromLanguageTagOrLocaleString(language.trim());
+            localization.setTooltipLanguage(lang);
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+    }
+
+    /**
+     * 获取第二 2D 绘图区; idx 为 1 时懒创建并返回 EV2.
+     *
+     * @param idx 第二视图索引
+     * @return EV2, 索引无效或未初始化 GUI 时返回 null
+     */
+    @Override
+    public EuclidianView getEuclidianView2(int idx) {
+        if (idx != 1 || guiManager == null) {
+            return null;
+        }
+        return guiManager.getEuclidianView2(idx);
+    }
+
+    private static boolean isPlaneViewId(int viewId) {
+        return viewId >= App.VIEW_EUCLIDIAN_FOR_PLANE_START
+                && viewId <= App.VIEW_EUCLIDIAN_FOR_PLANE_END;
+    }
+
+    /**
+     * 获取指定编号的平面视图.
+     *
+     * @param viewId 平面视图编号
+     * @return 平面视图, 不存在时返回 null
+     */
+    private EuclidianView getPlaneEuclidianView(int viewId) {
+        if (getCompanion() instanceof GfvApp3DCompanion companion3D) {
+            EuclidianViewForPlaneCompanion companion = companion3D.getPlaneView(viewId);
+            if (companion != null) {
+                return companion.getView();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param viewId 视图编号
+     * @return 当前活动视图是否为该编号
+     */
+    public boolean isActiveView(int viewId) {
+        return activeViewId == viewId;
+    }
+
     @Override
     public EuclidianView getActiveEuclidianView() {
+        if (isPlaneViewId(activeViewId)) {
+            EuclidianView planeView = getPlaneEuclidianView(activeViewId);
+            if (planeView != null) {
+                return planeView;
+            }
+        }
+        if (activeViewId == App.VIEW_EUCLIDIAN2 && guiManager != null
+                && guiManager.hasEuclidianView2EitherShowingOrNot(1)) {
+            EuclidianView ev2 = guiManager.getEuclidianView2(1);
+            if (ev2 != null) {
+                return ev2;
+            }
+        }
         return getEuclidianView1();
     }
 
     @Override
+    public EuclidianViewInterfaceSlim getEuclidianViewById(int viewID) {
+        if (isPlaneViewId(viewID)) {
+            return getPlaneEuclidianView(viewID);
+        }
+        return super.getEuclidianViewById(viewID);
+    }
+
+    /**
+     * 切换活动视图, 支持 EV1, EV2 与平面视图.
+     *
+     * @param evID 视图编号
+     */
+    @Override
+    public void setActiveView(int evID) {
+        if (isPlaneViewId(evID)) {
+            if (getPlaneEuclidianView(evID) == null) {
+                return;
+            }
+            activeViewId = evID;
+            if (guiManager != null) {
+                guiManager.onActiveViewChanged(evID);
+            }
+            return;
+        }
+        if (evID == App.VIEW_EUCLIDIAN || evID == App.VIEW_EUCLIDIAN2) {
+            activeViewId = evID;
+            if (guiManager != null) {
+                guiManager.onActiveViewChanged(evID);
+            }
+            return;
+        }
+        super.setActiveView(evID);
+    }
+
+    @Override
     public boolean hasEuclidianView2EitherShowingOrNot(int idx) {
-        return false;
+        return idx == 1 && guiManager != null
+                && guiManager.hasEuclidianView2EitherShowingOrNot(idx);
     }
 
     @Override
     public boolean isShowingEuclidianView2(int idx) {
-        return false;
+        return idx == 1 && guiManager != null && guiManager.hasEuclidianView2(idx);
+    }
+
+    /**
+     * @return 是否显示工具栏帮助文本
+     */
+    public boolean isShowToolBarHelp() {
+        return showToolBarHelp;
+    }
+
+    /**
+     * 校验工具栏位置数值是否为合法的罗盘方向常量.
+     *
+     * @param position 位置数值
+     * @return 合法时返回 true
+     */
+    public static boolean isValidToolbarPosition(int position) {
+        return position == TOOLBAR_POSITION_NORTH
+                || position == TOOLBAR_POSITION_EAST
+                || position == TOOLBAR_POSITION_SOUTH
+                || position == TOOLBAR_POSITION_WEST;
+    }
+
+    /**
+     * 更新工具栏位置并刷新布局.
+     *
+     * @param position 位置数值
+     * @param update 是否立即刷新界面
+     */
+    @Override
+    public void setToolbarPosition(int position, boolean update) {
+        if (!isValidToolbarPosition(position)) {
+            return;
+        }
+        this.toolbarPosition = position;
+        if (update && guiManager != null) {
+            guiManager.updateApplicationLayout();
+        }
     }
 
     @Override

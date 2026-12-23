@@ -16,19 +16,32 @@ import javafx.scene.text.FontWeight;
 public class FontFx implements Font {
 
     private final javafx.scene.text.Font fxFont;
+    // 内置 TTF 资源名 (相对 retex JavaFX 资源根路径), 系统字体或回退字体为 null
+    private final String resourceName;
 
     /**
-     * 创建字体包装.
+     * 创建字体包装 (无内置 TTF 资源名).
      *
      * @param fxFont JavaFX 字体, 为空时降级为默认 Serif 字体
      */
     public FontFx(javafx.scene.text.Font fxFont) {
+        this(fxFont, null);
+    }
+
+    /**
+     * 创建字体包装并记录内置 TTF 资源名.
+     *
+     * @param fxFont JavaFX 字体, 为空时降级为默认 Serif 字体
+     * @param resourceName 内置 TTF 资源名, 系统字体或回退字体传 null
+     */
+    public FontFx(javafx.scene.text.Font fxFont, String resourceName) {
         if (fxFont == null) {
             this.fxFont = javafx.scene.text.Font.font(
                     "Serif", FontWeight.NORMAL, FontPosture.REGULAR, FontLoader.FONT_SCALE_FACTOR);
         } else {
             this.fxFont = fxFont;
         }
+        this.resourceName = resourceName == null || resourceName.isEmpty() ? null : resourceName;
     }
 
     /**
@@ -36,6 +49,15 @@ public class FontFx implements Font {
      */
     public javafx.scene.text.Font getFxFont() {
         return fxFont;
+    }
+
+    /**
+     * 获取内置 TTF 资源名.
+     *
+     * @return 内置 TTF 资源名, 无内置资源时为 null
+     */
+    public String getResourceName() {
+        return resourceName;
     }
 
     /**
@@ -62,7 +84,7 @@ public class FontFx implements Font {
     @Override
     public Font deriveFont(Map<TextAttribute, Object> map) {
         // JavaFX 字体默认启用字距调整与连字, 不需要额外字距属性
-        return new FontFx(fxFont);
+        return new FontFx(fxFont, resourceName);
     }
 
     @Override
@@ -71,7 +93,7 @@ public class FontFx implements Font {
         FontPosture posture = (type & Font.ITALIC) != 0 ? FontPosture.ITALIC : FontPosture.REGULAR;
         javafx.scene.text.Font derived = javafx.scene.text.Font.font(
                 fxFont.getFamily(), weight, posture, fxFont.getSize());
-        return new FontFx(derived);
+        return new FontFx(derived, resourceName);
     }
 
     @Override

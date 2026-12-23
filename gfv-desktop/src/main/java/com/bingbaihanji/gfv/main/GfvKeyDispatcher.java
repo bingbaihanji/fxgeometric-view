@@ -35,13 +35,34 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
 
     private final GfvApp app;
     private final GfvGuiManager gui;
+    private final Runnable closeWindowAction;
     private Scene scene;
     private boolean newWindowAllowed = true;
 
     public GfvKeyDispatcher(GfvApp app, GfvGuiManager gui) {
+        this(app, gui, () -> {
+            if (gui != null) {
+                gui.exitApplication();
+            }
+        });
+    }
+
+    /**
+     * 构造快捷键分发器并指定关闭当前窗口的动作.
+     *
+     * @param app 应用
+     * @param gui GUI 管理器
+     * @param closeWindowAction 关闭当前窗口的动作
+     */
+    GfvKeyDispatcher(GfvApp app, GfvGuiManager gui, Runnable closeWindowAction) {
         super(app);
         this.app = app;
         this.gui = gui;
+        if (closeWindowAction == null) {
+            this.closeWindowAction = () -> { };
+        } else {
+            this.closeWindowAction = closeWindowAction;
+        }
     }
 
     public void install(Scene scene) {
@@ -67,6 +88,11 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
             }
             return false;
         }
+        // 作图过程表自行解释方向键和首尾导航, 不让全局快捷键移动绘图区对象.
+        if (focus != null && focus.getStyleClass().contains("gfv-consprot-table")
+                && !event.isShortcutDown() && !event.isAltDown() && !event.isShiftDown()) {
+            return false;
+        }
         if (event.getCode() == KeyCode.F10 && event.isShiftDown()
                 || event.getCode() == KeyCode.CONTEXT_MENU) {
             showContextMenu();
@@ -81,6 +107,19 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
         boolean ctrl = event.isControlDown() || event.isMetaDown();
         boolean alt = event.isAltDown();
         boolean fromEV = isFromEuclidianView(focus);
+        // 窗口关闭快捷键优先处理: 只关闭当前窗口, 不落入公共层的 exitAll
+        if (handleWindowCloseShortcut(key, shift, ctrl, alt)) {
+            event.consume();
+            return true;
+        }
+        // 纯 F4 不进入公共快捷键处理, 避免无端触发退出全部窗口
+        if (key == KeyCodes.F4 && !shift && !ctrl && !alt) {
+            return false;
+        }
+        // 跳过公共层的网页导出和复制 HTML 快捷键, 保留标准视图操作.
+        if (ctrl && shift && (key == KeyCodes.W || key == KeyCodes.M)) {
+            return false;
+        }
         if (ctrl && !alt && key == KeyCodes.E) {
             gui.showPropertiesForSelection();
             event.consume();
@@ -96,6 +135,37 @@ public class GfvKeyDispatcher extends GlobalKeyDispatcher {
                 event.consume();
                 return true;
             }
+        }
+        return false;
+    }
+
+    // 处理关闭当前窗口的窗口级快捷键, 避免进入公共层的退出全部窗口逻辑
+    private boolean handleWindowCloseShortcut(KeyCodes key, boolean shift, boolean ctrl, boolean alt) {
+        if (!isWindowCloseShortcut(key, shift, ctrl, alt)) {
+            return false;
+        }
+        closeWindowAction.run();
+        return true;
+    }
+
+    /**
+     * 判断按键组合是否为关闭当前窗口快捷键.
+     * <p>
+     * Ctrl/Cmd+W (无 Shift/Alt), Alt+F4 (无 Ctrl/Shift); Ctrl+F4 在公共层会退出全部窗口,
+     * GFV 同样只关闭当前窗口.
+     *
+     * @param key 编辑器键码
+     * @param shift 是否按下 Shift
+     * @param ctrl 是否按下 Ctrl 或 Meta
+     * @param alt 是否按下 Alt
+     * @return 是关闭当前窗口快捷键返回 true
+     */
+    static boolean isWindowCloseShortcut(KeyCodes key, boolean shift, boolean ctrl, boolean alt) {
+        if (key == KeyCodes.W) {
+            return ctrl && !shift && !alt;
+        }
+        if (key == KeyCodes.F4) {
+            return !shift && ((alt && !ctrl) || (ctrl && !alt));
         }
         return false;
     }

@@ -54,25 +54,18 @@
     -fx-background-color: white;
 }
 
-.gfv-algebra-helperbar {
+/* 视图工具栏共享交互配色, 选中时不改变按钮外尺寸. */
+.gfv-algebra-helperbar,
+.gfv-consprot-toolbar,
+.gfv-consprot-nav {
     -fx-background-color: #f4f4f4;
-    -fx-border-color: transparent transparent #d5d5d5 transparent;
+    -fx-padding: 3 5;
+    -fx-border-color: #d5d5d5;
     -fx-border-width: 0 0 1 0;
 }
 
-.gfv-algebra-helperbar .button,
-.gfv-algebra-helperbar .menu-button {
-    -fx-background-color: transparent;
-    -fx-padding: 2 4 2 4;
-}
-
-.gfv-algebra-helperbar .button:hover,
-.gfv-algebra-helperbar .menu-button:hover {
-    -fx-background-color: #e2ebfa;
-}
-
-.gfv-algebra-helperbar .button:selected {
-    -fx-background-color: #c9dcf7;
+.gfv-consprot-nav {
+    -fx-border-width: 1 0 0 0;
 }
 
 .gfv-algebra-rows {
@@ -98,7 +91,14 @@
     -fx-background-color: #b6d4ff;
 }
 
+.gfv-alg-section-header:hover {
+    -fx-background-color: #e2ebfa;
+}
+
 .gfv-alg-section-header {
+    -fx-alignment: center-left;
+    -fx-background-radius: 0;
+    -fx-cursor: hand;
     -fx-font-weight: bold;
     -fx-text-fill: #3c3c3c;
     -fx-background-color: #f1f1f1;
@@ -114,17 +114,6 @@
 .gfv-alg-marble:hover {
     -fx-background-color: #e6eefc;
     -fx-background-radius: 10;
-}
-
-.gfv-alg-more {
-    -fx-background-color: transparent;
-    -fx-text-fill: #606060;
-    -fx-font-size: 11px;
-    -fx-padding: 0 2 0 2;
-}
-
-.gfv-alg-more:hover {
-    -fx-background-color: #dfe9f7;
 }
 
 .gfv-alg-format-toggle {
@@ -172,21 +161,55 @@
 }
 
 .gfv-stylebar .button,
-.gfv-stylebar .menu-button {
+.gfv-stylebar .menu-button,
+.gfv-stylebar .toggle-button,
+.gfv-algebra-helperbar .button,
+.gfv-algebra-helperbar .menu-button,
+.gfv-algebra-helperbar .toggle-button,
+.gfv-consprot-toolbar .button,
+.gfv-consprot-toolbar .menu-button,
+.gfv-consprot-toolbar .toggle-button,
+.gfv-consprot-nav .button,
+.gfv-consprot-nav .menu-button,
+.gfv-consprot-nav .toggle-button,
+.gfv-cas-toolbar .button,
+.gfv-cas-toolbar .menu-button,
+.gfv-cas-toolbar .toggle-button {
     -fx-background-color: transparent;
-    -fx-background-radius: 0;
-    -fx-padding: 2 4 2 4;
+    -fx-background-radius: 3;
+    -fx-padding: 3 5;
+    -fx-min-height: 26;
 }
 
 .gfv-stylebar .button:hover,
-.gfv-stylebar .menu-button:hover {
+.gfv-stylebar .menu-button:hover,
+.gfv-stylebar .toggle-button:hover,
+.gfv-algebra-helperbar .button:hover,
+.gfv-algebra-helperbar .menu-button:hover,
+.gfv-algebra-helperbar .toggle-button:hover,
+.gfv-consprot-toolbar .button:hover,
+.gfv-consprot-toolbar .menu-button:hover,
+.gfv-consprot-toolbar .toggle-button:hover,
+.gfv-consprot-nav .button:hover,
+.gfv-consprot-nav .menu-button:hover,
+.gfv-consprot-nav .toggle-button:hover,
+.gfv-cas-toolbar .button:hover,
+.gfv-cas-toolbar .menu-button:hover,
+.gfv-cas-toolbar .toggle-button:hover {
     -fx-background-color: #e2ebfa;
 }
 
-.gfv-stylebar .toggle-button:selected {
+.gfv-stylebar .menu-button:showing,
+.gfv-stylebar .toggle-button:selected,
+.gfv-algebra-helperbar .menu-button:showing,
+.gfv-algebra-helperbar .toggle-button:selected,
+.gfv-consprot-toolbar .menu-button:showing,
+.gfv-consprot-toolbar .toggle-button:selected,
+.gfv-consprot-nav .menu-button:showing,
+.gfv-consprot-nav .toggle-button:selected,
+.gfv-cas-toolbar .menu-button:showing,
+.gfv-cas-toolbar .toggle-button:selected {
     -fx-background-color: #c9dcf7;
-    -fx-border-color: #7ba7e0;
-    -fx-border-width: 1;
 }
 
 .gfv-algebra-input {
@@ -275,6 +298,126 @@
 .gfv-prop-subtitle {
     -fx-font-weight: bold;
     -fx-text-fill: #3c3c3c;
+}
+
+/* 停靠设置使用固定分区和顶部子标签. */
+.gfv-settings .gfv-prop-page,
+.gfv-settings .gfv-prop-scroll > .viewport {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-settings > .tab-header-area .tab,
+.gfv-settings .gfv-prop-subtabs > .tab-header-area .tab {
+    -fx-background-color: transparent;
+    -fx-padding: 5 12 5 12;
+    -fx-border-width: 0 0 2 0;
+    -fx-border-color: transparent;
+}
+
+.gfv-settings > .tab-header-area .tab:hover,
+.gfv-settings .gfv-prop-subtabs > .tab-header-area .tab:hover {
+    -fx-background-color: #e2ebfa;
+}
+
+.gfv-settings > .tab-header-area .tab:selected,
+.gfv-settings .gfv-prop-subtabs > .tab-header-area .tab:selected {
+    -fx-border-color: #3689dc;
+}
+
+.gfv-settings-section,
+.gfv-settings .gfv-prop-page > .gfv-prop-related {
+    -fx-border-color: #c7c7c7;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 2 6 10 6;
+}
+
+/* 统一属性面板顶部浮动切换工具条. */
+.gfv-prop-toolbar {
+    -fx-background-color: #ececec;
+    -fx-border-color: transparent transparent #d0d0d0 transparent;
+    -fx-border-width: 0 0 1 0;
+    -fx-padding: 3 6 3 6;
+}
+
+.gfv-prop-float-toggle {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 3;
+    -fx-padding: 3 5 3 5;
+    -fx-cursor: hand;
+}
+
+.gfv-prop-float-toggle:hover {
+    -fx-background-color: #dbe8fb;
+}
+
+/* 属性面板顶部模式图标条, 对照 GeoGebra PropertiesStyleBarD. */
+.gfv-prop-mode-button {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 3 5 3 5;
+    -fx-cursor: hand;
+}
+
+.gfv-prop-mode-button:hover {
+    -fx-background-color: #dbe8fb;
+}
+
+.gfv-prop-mode-button:selected {
+    -fx-background-color: #cfe0f8;
+    -fx-border-color: #7fa7e0;
+}
+
+.gfv-prop-mode-separator {
+    -fx-background-color: #c8c8c8;
+}
+
+.gfv-settings-page {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-settings-page > * {
+    -fx-background-color: transparent;
+}
+
+.gfv-prop-input {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c0c0c0;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+    -fx-padding: 3 6 3 6;
+}
+
+.gfv-prop-combo {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c0c0c0;
+    -fx-border-radius: 3;
+    -fx-background-radius: 3;
+}
+
+.gfv-defaults-page {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-defaults-tree {
+    -fx-background-color: #ffffff;
+    -fx-border-color: #c8c8c8;
+    -fx-border-width: 1;
+}
+
+.gfv-defaults-props {
+    -fx-background-color: transparent;
+}
+
+/* 高级设置面板. */
+.gfv-advanced-page {
+    -fx-background-color: #f7f7f7;
+}
+
+.gfv-advanced-page .gfv-prop-label {
+    -fx-text-fill: #333333;
 }
 
 .gfv-prop-group {
@@ -467,23 +610,53 @@
     -fx-font-size: 12px;
 }
 
-.gfv-consprot-toolbar {
-    -fx-background-color: #f4f4f4;
-    -fx-padding: 3;
-    -fx-border-color: #d5d5d5;
-    -fx-border-width: 0 0 1 0;
+/* 步骤状态由内核构造索引决定, 同一步的所有对象保持相同底色. */
+.gfv-consprot-table {
+    -gfv-protocol-text: black;
+    -fx-table-cell-border-color: #c3c3c3;
+    -fx-font-size: 14px;
 }
 
-.gfv-consprot-toolbar .button,
-.gfv-consprot-toolbar .toggle-button,
-.gfv-cas-toolbar .button {
-    -fx-background-color: transparent;
-    -fx-padding: 2 5 2 5;
+.gfv-consprot-table .column-header,
+.gfv-consprot-table .filler {
+    -fx-background-color: #e8eef6;
+    -fx-border-color: #a5a5a5;
+    -fx-border-width: 0 1 1 0;
 }
 
-.gfv-consprot-toolbar .button:hover,
-.gfv-cas-toolbar .button:hover {
+.gfv-consprot-table .column-header .label {
+    -fx-alignment: center-left;
+    -fx-padding: 3 4;
+    -fx-font-weight: normal;
+}
+
+.gfv-consprot-table .table-row-cell {
+    -fx-background-color: white;
+    -fx-cell-size: 44px;
+}
+
+.gfv-consprot-table .table-row-cell:filled:selected {
     -fx-background-color: #e2ebfa;
+}
+
+.gfv-consprot-table .table-row-cell:current-step {
+    -fx-background-color: #d2d2e1;
+}
+
+.gfv-consprot-table .table-row-cell:filled .table-cell {
+    -fx-border-color: #c3c3c3;
+    -fx-border-width: 0 1 1 0;
+    -fx-text-fill: -gfv-protocol-text;
+    -fx-alignment: top-left;
+    -fx-padding: 4;
+}
+
+.gfv-consprot-table .gfv-consprot-detail {
+    -fx-fill: -gfv-protocol-text;
+}
+
+.gfv-consprot-table .table-row-cell:empty .table-cell {
+    -fx-border-color: transparent;
 }
 
 .gfv-consprot-step,

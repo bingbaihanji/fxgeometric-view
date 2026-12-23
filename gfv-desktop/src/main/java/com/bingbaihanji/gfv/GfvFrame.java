@@ -2,12 +2,17 @@ package com.bingbaihanji.gfv;
 
 import java.io.File;
 import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
 
+import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.plugin.GfvPlugins;
 
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Scene;
 import javafx.scene.layout.BorderPane;
+import javafx.stage.Screen;
 import javafx.stage.Stage;
 
 /**
@@ -17,6 +22,9 @@ import javafx.stage.Stage;
  * 本类负责 Scene、标题、关闭确认与快捷键安装。
  */
 public class GfvFrame {
+
+    // 当前进程内已显示的窗口列表, 供 Window 菜单列出可切换窗口
+    private static final List<GfvFrame> OPEN_FRAMES = new ArrayList<>();
 
     private final GfvApp app;
     private final GfvGuiManager gui;
@@ -40,7 +48,10 @@ public class GfvFrame {
      * 显示主窗口。
      */
     public void show() {
-        scene = new Scene(root, gui.getPreferredWindowWidth(), gui.getPreferredWindowHeight());
+        double[] size = fitWindowSize(gui.getPreferredWindowWidth(), gui.getPreferredWindowHeight());
+        int windowWidth = (int) Math.round(size[0]);
+        int windowHeight = (int) Math.round(size[1]);
+        scene = new Scene(root, windowWidth, windowHeight);
         URL css = GfvFrame.class.getResource("/gfv/gfv.css");
         if (css != null) {
             scene.getStylesheets().add(css.toExternalForm());
@@ -58,9 +69,71 @@ public class GfvFrame {
             }
             closing = true;
         });
+        stage.setOnHidden(e -> unregisterOpenFrame(this));
+        stage.setWidth(windowWidth);
+        stage.setHeight(windowHeight);
+        stage.centerOnScreen();
         stage.show();
+        registerOpenFrame(this);
         gui.getGfvLayout().updateVisibility();
+        GfvKeyboardSettings keyboardSettings = app.getGfvKeyboardSettings();
+        if (keyboardSettings != null && keyboardSettings.isShowKeyboardOnStart()
+                && !gui.isVirtualKeyboardVisible()) {
+            gui.setVirtualKeyboardVisible(true);
+        }
         app.getEuclidianView1().repaint();
+    }
+
+    // 按默认尺寸打开窗口, 屏幕较小时收缩到可用工作区并保留少量边距.
+    private static double[] fitWindowSize(int preferredWidth, int preferredHeight) {
+        double width = Math.max(400, preferredWidth);
+        double height = Math.max(300, preferredHeight);
+        try {
+            Screen screen = Screen.getPrimary();
+            if (screen != null) {
+                Rectangle2D bounds = screen.getVisualBounds();
+                double margin = 24.0;
+                double maxWidth = bounds.getWidth() - margin;
+                double maxHeight = bounds.getHeight() - margin;
+                if (maxWidth >= 400) {
+                    width = Math.min(width, maxWidth);
+                }
+                if (maxHeight >= 300) {
+                    height = Math.min(height, maxHeight);
+                }
+            }
+        } catch (RuntimeException e) {
+            Log.debug(e);
+        }
+        return new double[] {width, height};
+    }
+
+    /**
+     * 获取当前已显示窗口的只读快照, 并清理已隐藏窗口.
+     *
+     * @return 已显示窗口列表
+     */
+    public static List<GfvFrame> getOpenFrames() {
+        synchronized (OPEN_FRAMES) {
+            OPEN_FRAMES.removeIf(frame -> !frame.stage.isShowing());
+            return new ArrayList<>(OPEN_FRAMES);
+        }
+    }
+
+    // 登记当前窗口为已打开窗口
+    private static void registerOpenFrame(GfvFrame frame) {
+        synchronized (OPEN_FRAMES) {
+            if (!OPEN_FRAMES.contains(frame)) {
+                OPEN_FRAMES.add(frame);
+            }
+        }
+    }
+
+    // 移除已关闭窗口
+    private static void unregisterOpenFrame(GfvFrame frame) {
+        synchronized (OPEN_FRAMES) {
+            OPEN_FRAMES.remove(frame);
+        }
     }
 
     /**

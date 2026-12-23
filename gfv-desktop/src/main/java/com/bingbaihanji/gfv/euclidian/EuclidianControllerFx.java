@@ -1,6 +1,7 @@
 package com.bingbaihanji.gfv.euclidian;
 
 import com.bingbaihanji.geo.common.euclidian.EuclidianController;
+import com.bingbaihanji.geo.common.euclidian.EuclidianView;
 import com.bingbaihanji.geo.common.euclidian.event.AbstractEvent;
 import com.bingbaihanji.geo.common.kernel.Kernel;
 import com.bingbaihanji.geo.common.main.App;
@@ -21,10 +22,19 @@ public class EuclidianControllerFx extends EuclidianController {
         setKernel(kernel);
     }
 
+    // 将控制器所属绘图区设为当前活动视图, 使工具/命令/样式栏作用于该视图.
+    private void activateView() {
+        EuclidianView view = getView();
+        if (view != null) {
+            app.setActiveView(view.getViewID());
+        }
+    }
+
     /**
      * @param e JavaFX 鼠标按下事件
      */
     public void mousePressed(MouseEvent e) {
+        activateView();
         AbstractEvent event = MouseEventFx.wrapEvent(e);
         try {
             // 拖拽创建模式会在 wrapMousePressed 内部提前 release 事件, 因此先读取右键标记
@@ -46,6 +56,7 @@ public class EuclidianControllerFx extends EuclidianController {
      * @param e JavaFX 鼠标拖动事件
      */
     public void mouseDragged(MouseEvent e) {
+        activateView();
         AbstractEvent event = MouseEventFx.wrapEvent(e);
         wrapMouseDragged(event, true);
         moveCounter++;
@@ -56,6 +67,7 @@ public class EuclidianControllerFx extends EuclidianController {
      * @param e JavaFX 鼠标释放事件
      */
     public void mouseReleased(MouseEvent e) {
+        activateView();
         AbstractEvent event = MouseEventFx.wrapEvent(e);
         if (moveCounter < 2) {
             resetModeAfterFreehand();
@@ -69,6 +81,7 @@ public class EuclidianControllerFx extends EuclidianController {
      * @param e JavaFX 鼠标移动事件
      */
     public void mouseMoved(MouseEvent e) {
+        activateView();
         AbstractEvent event = MouseEventFx.wrapEvent(e);
         wrapMouseMoved(event);
         event.release();
@@ -78,6 +91,7 @@ public class EuclidianControllerFx extends EuclidianController {
      * 鼠标进入画布。
      */
     public void mouseEntered() {
+        activateView();
         wrapMouseEntered();
     }
 
@@ -94,6 +108,7 @@ public class EuclidianControllerFx extends EuclidianController {
      * @param e JavaFX 滚轮事件
      */
     public void mouseWheelMoved(ScrollEvent e) {
+        activateView();
         if (e.getDeltaY() == 0) {
             return;
         }

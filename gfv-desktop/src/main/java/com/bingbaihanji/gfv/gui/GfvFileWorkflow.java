@@ -1,8 +1,11 @@
 package com.bingbaihanji.gfv.gui;
 
 import java.io.File;
+import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 
 import com.bingbaihanji.geo.common.io.layout.DockPanelData;
 import com.bingbaihanji.geo.common.io.layout.Perspective;
@@ -33,14 +36,16 @@ public class GfvFileWorkflow {
     private static final int MAX_RECENT_FILES = 8;
     private static final int MIN_WINDOW_WIDTH = 400;
     private static final int MIN_WINDOW_HEIGHT = 300;
+    private static final AtomicBoolean EXITING_ALL = new AtomicBoolean(false);
 
     private final GfvApp app;
     private final GfvGuiManager gui;
     private final GfvViewCoordinator viewCoordinator;
+    private final Runnable exitAction;
     private final LinkedList<File> recentFiles = new LinkedList<>();
     private File lastDirectory;
-    private int preferredWindowWidth = 1000;
-    private int preferredWindowHeight = 700;
+    private int preferredWindowWidth = GfvApp.DEFAULT_WINDOW_WIDTH;
+    private int preferredWindowHeight = GfvApp.DEFAULT_WINDOW_HEIGHT;
 
     /**
      * 构造文件流程协作类.
@@ -50,9 +55,27 @@ public class GfvFileWorkflow {
      * @param viewCoordinator 视图协调器
      */
     public GfvFileWorkflow(GfvApp app, GfvGuiManager gui, GfvViewCoordinator viewCoordinator) {
+        this(app, gui, viewCoordinator, Platform::exit);
+    }
+
+    /**
+     * 构造文件流程协作类并指定退出应用的动作.
+     *
+     * @param app 应用
+     * @param gui GUI 管理器
+     * @param viewCoordinator 视图协调器
+     * @param exitAction 关闭最后一个窗口后执行的退出动作, 为 null 时使用 Platform.exit
+     */
+    GfvFileWorkflow(GfvApp app, GfvGuiManager gui, GfvViewCoordinator viewCoordinator,
+            Runnable exitAction) {
         this.app = app;
         this.gui = gui;
         this.viewCoordinator = viewCoordinator;
+        if (exitAction == null) {
+            this.exitAction = Platform::exit;
+        } else {
+            this.exitAction = exitAction;
+        }
     }
 
     /**
@@ -356,17 +379,76 @@ public class GfvFileWorkflow {
     }
 
     /**
-     * 确认保存后退出应用.
+     * 确认保存后关闭当前窗口, 不触发应用退出.
+     *
+     * @return 窗口已关闭返回 true, 用户取消保存返回 false
      */
-    public void exitApplication() {
+    public boolean closeCurrentWindow() {
         if (!confirmSaveIfNeeded()) {
-            return;
+            return false;
         }
         GfvFrame frame = gui.getFrame();
         if (frame != null) {
             frame.markClosing();
+            frame.getStage().close();
         }
-        Platform.exit();
+        return true;
+    }
+
+    /**
+     * 确认保存后关闭当前窗口; 仅当没有其他窗口时退出应用.
+     */
+    public void exitApplication() {
+        if (!closeCurrentWindow()) {
+            return;
+        }
+        if (gui.getFrame() == null || GfvFrame.getOpenFrames().isEmpty()) {
+            exitAction.run();
+        }
+    }
+
+    /**
+     * 关闭所有已打开窗口; 任一窗口取消保存时停止后续关闭, 全部关闭后退出应用.
+     */
+    public void exitAllApplication() {
+        if (!EXITING_ALL.compareAndSet(false, true)) {
+            return;
+        }
+        try {
+            List<BooleanSupplier> closeActions = new ArrayList<>();
+            for (GfvFrame frame : GfvFrame.getOpenFrames()) {
+                GfvGuiManager frameGui = frame.getGui();
+                if (frameGui == null) {
+                    closeActions.add(() -> true);
+                } else {
+                    closeActions.add(frameGui::closeCurrentWindow);
+                }
+            }
+            closeAllWindows(closeActions, exitAction);
+        } finally {
+            EXITING_ALL.set(false);
+        }
+    }
+
+    /**
+     * 依次关闭全部窗口, 任一窗口取消关闭时停止后续关闭; 全部关闭后执行退出动作.
+     *
+     * @param closeActions 各窗口关闭动作, 返回 true 表示窗口已关闭
+     * @param exitAction 全部窗口关闭后执行的退出动作
+     * @return 已执行退出动作返回 true, 中途取消返回 false
+     */
+    static boolean closeAllWindows(List<BooleanSupplier> closeActions, Runnable exitAction) {
+        if (closeActions != null) {
+            for (BooleanSupplier closeAction : closeActions) {
+                if (closeAction == null || !closeAction.getAsBoolean()) {
+                    return false;
+                }
+            }
+        }
+        if (exitAction != null) {
+            exitAction.run();
+        }
+        return true;
     }
 
     /**

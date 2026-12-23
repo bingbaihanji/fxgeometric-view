@@ -8,10 +8,12 @@ import com.bingbaihanji.geo.common.main.settings.AlgebraStyle;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 
 import javafx.geometry.Pos;
 import javafx.scene.control.MenuButton;
-import javafx.scene.control.MenuItem;
+import javafx.scene.control.RadioMenuItem;
+import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.HBox;
@@ -40,12 +42,12 @@ public class GfvAlgebraHelperBar extends HBox {
 
         auxiliaryButton.setFocusTraversable(false);
         auxiliaryButton.setGraphic(GfvIcon.stylingbarView("stylingbar_algebraview_auxiliary_objects"));
-        auxiliaryButton.setTooltip(new Tooltip(loc.getPlainTooltip("AuxiliaryObjects")));
+        auxiliaryButton.setTooltip(GfvTooltips.create(loc.getPlainTooltip("AuxiliaryObjects")));
         auxiliaryButton.setOnAction(e -> app.setShowAuxiliaryObjects(auxiliaryButton.isSelected()));
 
         sortButton.setFocusTraversable(false);
         sortButton.setGraphic(GfvIcon.stylingbarView("stylingbar_algebraview_sort_objects_by"));
-        sortButton.setTooltip(new Tooltip(loc.getPlainTooltip("SortObjectsBy")));
+        sortButton.setTooltip(GfvTooltips.create(loc.getPlainTooltip("SortObjectsBy")));
         sortButton.setOnShowing(e -> buildSortMenu());
 
         descriptionButton.setFocusTraversable(false);
@@ -55,7 +57,7 @@ public class GfvAlgebraHelperBar extends HBox {
         } else {
             descriptionButton.setText("f(x)");
         }
-        descriptionButton.setTooltip(new Tooltip(loc.getMenu("AlgebraDescriptions")));
+        descriptionButton.setTooltip(GfvTooltips.create(loc.getMenu("AlgebraDescriptions")));
         descriptionButton.setOnShowing(e -> buildDescriptionMenu());
 
         getChildren().addAll(auxiliaryButton, sortButton, descriptionButton);
@@ -63,10 +65,10 @@ public class GfvAlgebraHelperBar extends HBox {
     }
 
     public void updateLabels() {
-        auxiliaryButton.setTooltip(new Tooltip(loc.getPlainTooltip("AuxiliaryObjects")));
+        auxiliaryButton.setTooltip(GfvTooltips.create(loc.getPlainTooltip("AuxiliaryObjects")));
         auxiliaryButton.setSelected(app.showAuxiliaryObjects());
-        sortButton.setTooltip(new Tooltip(loc.getPlainTooltip("SortObjectsBy")));
-        descriptionButton.setTooltip(new Tooltip(loc.getMenu("AlgebraDescriptions")));
+        sortButton.setTooltip(GfvTooltips.create(loc.getPlainTooltip("SortObjectsBy")));
+        descriptionButton.setTooltip(GfvTooltips.create(loc.getMenu("AlgebraDescriptions")));
     }
 
     private void buildSortMenu() {
@@ -74,11 +76,11 @@ public class GfvAlgebraHelperBar extends HBox {
         AlgebraView.SortMode current = app.getSettings().getAlgebra().getTreeMode();
         AlgebraView.SortMode[] modes = {AlgebraView.SortMode.DEPENDENCY, AlgebraView.SortMode.TYPE,
                 AlgebraView.SortMode.LAYER, AlgebraView.SortMode.ORDER};
+        ToggleGroup group = new ToggleGroup();
         for (AlgebraView.SortMode mode : modes) {
-            MenuItem item = new MenuItem(loc.getMenu(mode.toString()));
-            if (mode == current) {
-                item.setId("selected");
-            }
+            RadioMenuItem item = new RadioMenuItem(loc.getMenu(mode.toString()));
+            item.setToggleGroup(group);
+            item.setSelected(mode == current);
             item.setOnAction(e -> {
                 app.getSettings().getAlgebra().setTreeMode(mode);
                 app.updateMenubar();
@@ -91,11 +93,11 @@ public class GfvAlgebraHelperBar extends HBox {
         descriptionButton.getItems().clear();
         List<AlgebraStyle> styles = AlgebraStyle.getAvailableValues(app);
         AlgebraStyle current = app.getAlgebraStyle();
+        ToggleGroup group = new ToggleGroup();
         for (AlgebraStyle style : styles) {
-            MenuItem item = new MenuItem(loc.getMenu(style.getTranslationKey()));
-            if (style == current) {
-                item.setId("selected");
-            }
+            RadioMenuItem item = new RadioMenuItem(loc.getMenu(style.getTranslationKey()));
+            item.setToggleGroup(group);
+            item.setSelected(style == current);
             item.setOnAction(e -> {
                 app.getSettings().getAlgebra().setStyle(style);
                 app.getKernel().updateConstruction(false);

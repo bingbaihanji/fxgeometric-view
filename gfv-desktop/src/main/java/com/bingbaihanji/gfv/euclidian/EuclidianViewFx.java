@@ -1,5 +1,7 @@
 package com.bingbaihanji.gfv.euclidian;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import com.bingbaihanji.geo.common.awt.AwtFactory;
 import com.bingbaihanji.geo.common.awt.GColor;
 import com.bingbaihanji.geo.common.awt.GDimension;
@@ -17,6 +19,9 @@ import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.geo.javafx.awt.GFontFx;
 import com.bingbaihanji.geo.javafx.awt.GGraphics2DFx;
+import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.gui.GfvGuiManager;
+import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidianStyleBar;
 
 import javafx.application.Platform;
 import javafx.scene.Cursor;
@@ -38,7 +43,7 @@ public class EuclidianViewFx extends EuclidianView {
     private GColor backgroundColor = GColor.WHITE;
     private GDimension preferredSize;
     private ScreenReaderAdapter screenReader = ScreenReaderSilent.INSTANCE;
-    private boolean repaintScheduled;
+    private final AtomicBoolean repaintScheduled = new AtomicBoolean();
     private boolean resizing;
 
     /**
@@ -142,31 +147,24 @@ public class EuclidianViewFx extends EuclidianView {
     // 绘制
     // ------------------------------------------------------------------
 
+    /** 合并各线程的连续重绘请求, 只在 JavaFX 线程更新背景和画布. */
     @Override
     public void repaint() {
-        updateBackgroundIfNecessary();
-        if (Platform.isFxApplicationThread()) {
-            scheduleRepaint();
-        } else {
-            Platform.runLater(this::repaint);
+        if (canvas != null && repaintScheduled.compareAndSet(false, true)) {
+            Platform.runLater(() -> {
+                if (repaintScheduled.get()) {
+                    paintNow();
+                }
+            });
         }
-    }
-
-    private void scheduleRepaint() {
-        if (repaintScheduled) {
-            return;
-        }
-        repaintScheduled = true;
-        Platform.runLater(() -> {
-            repaintScheduled = false;
-            paintNow();
-        });
     }
 
     /**
      * 立即在 JavaFX 画布上重绘 (需在 JavaFX 应用线程调用).
      */
     public void paintNow() {
+        repaintScheduled.set(false);
+        updateBackgroundIfNecessary();
         int w = getWidth();
         int h = getHeight();
         if (w <= 0 || h <= 0) {
@@ -353,15 +351,20 @@ public class EuclidianViewFx extends EuclidianView {
         // JavaFX Tooltip 在后续阶段实现
     }
 
+    // 按视图编号取所属样式栏, EV1 与 EV2 各自独立.
+    private GfvEuclidianStyleBar ownStyleBar() {
+        if (getApplication() instanceof GfvApp gfvApp && gfvApp.getGfvGuiManager() != null) {
+            GfvGuiManager guiManager = gfvApp.getGfvGuiManager();
+            return getEuclidianViewNo() == 2 ? guiManager.getStyleBar2() : guiManager.getStyleBar();
+        }
+        return null;
+    }
+
     @Override
     public void closeDropdowns() {
-        if (getApplication() instanceof com.bingbaihanji.gfv.GfvApp) {
-            com.bingbaihanji.gfv.GfvApp gfvApp =
-                    (com.bingbaihanji.gfv.GfvApp) getApplication();
-            if (gfvApp.getGfvGuiManager() != null
-                    && gfvApp.getGfvGuiManager().getStyleBar() != null) {
-                gfvApp.getGfvGuiManager().getStyleBar().hidePopups();
-            }
+        GfvEuclidianStyleBar bar = ownStyleBar();
+        if (bar != null) {
+            bar.hidePopups();
         }
     }
 
@@ -377,13 +380,9 @@ public class EuclidianViewFx extends EuclidianView {
 
     @Override
     protected void setStyleBarMode(int mode) {
-        if (getApplication() instanceof com.bingbaihanji.gfv.GfvApp) {
-            com.bingbaihanji.gfv.GfvApp gfvApp =
-                    (com.bingbaihanji.gfv.GfvApp) getApplication();
-            if (gfvApp.getGfvGuiManager() != null
-                    && gfvApp.getGfvGuiManager().getStyleBar() != null) {
-                gfvApp.getGfvGuiManager().getStyleBar().setMode(mode);
-            }
+        GfvEuclidianStyleBar bar = ownStyleBar();
+        if (bar != null) {
+            bar.setMode(mode);
         }
     }
 
@@ -399,14 +398,7 @@ public class EuclidianViewFx extends EuclidianView {
 
     @Override
     protected EuclidianStyleBar newEuclidianStyleBar() {
-        if (getApplication() instanceof com.bingbaihanji.gfv.GfvApp) {
-            com.bingbaihanji.gfv.GfvApp gfvApp =
-                    (com.bingbaihanji.gfv.GfvApp) getApplication();
-            if (gfvApp.getGfvGuiManager() != null) {
-                return gfvApp.getGfvGuiManager().getStyleBar();
-            }
-        }
-        return null;
+        return ownStyleBar();
     }
 
     @Override

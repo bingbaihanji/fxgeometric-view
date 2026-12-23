@@ -4,6 +4,7 @@ import java.net.URL;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.bingbaihanji.geo.common.euclidian.EuclidianConstants;
@@ -20,9 +21,20 @@ public final class GfvIcon {
 
     private static final Map<String, Image> CACHE = new ConcurrentHashMap<>();
 
+    // 菜单图标名称到实际资源路径的显式映射, 覆盖命名或风格不一致的 GeoGebra 内置图标
+    private static final Map<String, String> MENU_ICON_OVERRIDES = Map.ofEntries(
+            Map.entry("menu-file-print-preview", "menu_icons/p64/menu-file-print-preview.png"),
+            Map.entry("menu-file-exit", "icons/png/menu_file_close.png"),
+            Map.entry("menu-file-export-image", "icons/png/menu_file_export_graphics_view_as_picture.png"),
+            Map.entry("menu-file-export-clipboard", "icons/png/menu_file_export_graphics_view_to_clipboard.png"),
+            Map.entry("menu-file-geogebra", "icons/png/web/general/geogebra.png"),
+            Map.entry("menu-view-properties", "icons_64px/menu-icons/menu-options.png"));
+
     // 工具提示 HTML 清洗正则 (预编译避免重复解析)
     private static final Pattern BR_PATTERN = Pattern.compile("(?i)<br\\s*/?>");
     private static final Pattern P_CLOSE_PATTERN = Pattern.compile("(?i)</p>");
+    private static final Pattern NUMERIC_ENTITY = Pattern.compile("&#(x[0-9a-f]{1,6}|[0-9]{1,7});",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern TAG_PATTERN = Pattern.compile("<[^>]+>");
 
     private GfvIcon() {
@@ -51,14 +63,36 @@ public final class GfvIcon {
     }
 
     /**
-     * 加载菜单图标（icons_64px/menu-icons/name.png，大小 16）。
+     * 加载菜单图标, 依次匹配显式映射, 现代 64px 菜单图标, GeoGebra 公共菜单图标,
+     * 64px 根图标与旧版 30px 图标, 大小 16.
+     *
+     * @param name 菜单图标逻辑名称
+     * @return 图标, 找不到时返回 null
      */
     public static Image menu(String name) {
-        Image image = load("icons_64px/menu-icons/" + name + ".png", 16);
-        if (image == null) {
-            image = load("icons/png/" + name + ".png", 16);
+        if (name == null || name.isEmpty()) {
+            return null;
         }
-        return image;
+        String override = MENU_ICON_OVERRIDES.get(name);
+        if (override != null) {
+            Image image = load(override, 16);
+            if (image != null) {
+                return image;
+            }
+        }
+        String[] candidates = {
+            "icons_64px/menu-icons/" + name + ".png",
+            "menu_icons/p64/" + name + ".png",
+            "icons_64px/" + name + ".png",
+            "icons/png/" + name + ".png"
+        };
+        for (String candidate : candidates) {
+            Image image = load(candidate, 16);
+            if (image != null) {
+                return image;
+            }
+        }
+        return null;
     }
 
     /**
@@ -136,11 +170,19 @@ public final class GfvIcon {
                         .replaceAll("\n"))
                 .replaceAll("")
                 .replace("&nbsp;", " ")
-                .replace("&amp;", "&")
+                .replace("&quot;", "\"")
+                .replace("&apos;", "'")
                 .replace("&lt;", "<")
-                .replace("&gt;", ">")
-                .replace("&#8594;", "→")
-                .replace("&#8592;", "←");
-        return text.trim();
+                .replace("&gt;", ">");
+        // 先去标签再还原字符, 避免把数学表达式中的比较符当成标签.
+        return NUMERIC_ENTITY.matcher(text).replaceAll(match -> {
+            String digits = match.group(1);
+            int code = Character.isDigit(digits.charAt(0))
+                    ? Integer.parseInt(digits) : Integer.parseInt(digits.substring(1), 16);
+            if (!Character.isValidCodePoint(code) || Character.getType(code) == Character.SURROGATE) {
+                return match.group();
+            }
+            return Matcher.quoteReplacement(Character.toString(code));
+        }).replace("&amp;", "&").trim();
     }
 }

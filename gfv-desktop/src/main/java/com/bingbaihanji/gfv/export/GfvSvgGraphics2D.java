@@ -32,9 +32,10 @@ import com.bingbaihanji.geo.javafx.image.FxPngEncoder;
 /**
  * 矢量 SVG 图形上下文: 实现 {@link GGraphics2D}, 把绘图区绘制操作输出为纯矢量 SVG 元素.
  * <p>
- * 支持路径填充/描边、虚线、圆角矩形、变换、裁剪、透明度和文字; 图像与 LaTeX 公式标签以 base64 PNG/SVG 内嵌.
+ * 支持路径填充与描边, 虚线, 圆角矩形, 变换, 裁剪, 透明度和文字; 图像以 base64 PNG/SVG 内嵌,
+ * 内置字体 LaTeX 公式输出为矢量路径, 无法矢量化的公式回退为内嵌图像.
  */
-public final class GfvSvgGraphics2D implements GGraphics2D {
+public final class GfvSvgGraphics2D implements GGraphics2D, GfvVectorFormulaTarget {
 
     private final int width;
     private final int height;
@@ -456,6 +457,11 @@ public final class GfvSvgGraphics2D implements GGraphics2D {
         if (s != null) {
             stroke = s;
         }
+    }
+
+    @Override
+    public GBasicStroke getStroke() {
+        return stroke;
     }
 
     @Override

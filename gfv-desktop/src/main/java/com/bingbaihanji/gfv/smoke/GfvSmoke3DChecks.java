@@ -19,6 +19,7 @@ import com.bingbaihanji.gfv.euclidian3d.Gfv3DViewport;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog;
+import com.bingbaihanji.gfv.gui.property.GfvPropertiesView;
 
 /**
  * GFV 冒烟测试的 3D 绘图区检查.
@@ -242,11 +243,16 @@ final class GfvSmoke3DChecks {
      * @throws Exception 快照保存失败
      */
     boolean runSettingsCheck() throws Exception {
-        // Options -> Advanced 在 3D 视图打开时应正常构造 3D 设置页签 (避免空 view NPE)
-        GfvPropertiesDialog settings3d = gui.showSettingsDialog(OptionType.GLOBAL);
+        // 3D 视图打开时设置对话框应正常构造 3D 设置页签 (避免空 view NPE)
+        GfvPropertiesDialog settings3d = gui.showSettingsDialog(OptionType.EUCLIDIAN3D);
         if (settings3d == null) {
             return false;
         }
+        GfvPropertiesView propsView = gui.getPropertiesView();
+        boolean dockVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                && propsView != null
+                && !propsView.isObjectMode()
+                && settings3d.getStage() == gui.getStage();
         List<String> tabs = settings3d.getSelector().getTabTitles();
         String title3d = app.getLocalization().getMenu("GraphicsView3D");
         int index3d = tabs.indexOf(title3d);
@@ -259,7 +265,9 @@ final class GfvSmoke3DChecks {
                 new File(input.getAbsolutePath() + ".settings-3d.png"));
         boolean had3d = index3d >= 0;
         settings3d.close();
-        ctx.settings3dOk = had3d && gui.getOpenPropertyDialogCount() == 0
+        ctx.settings3dOk = had3d && dockVisible
+                && gui.getOpenPropertyDialogCount() == 0
+                && !gui.showView(GfvApp.VIEW_PROPERTIES)
                 && gui.showView(GfvApp.VIEW_EUCLIDIAN3D);
         // 通过 3D 设置对象切换网格/投影/颜色, 验证属性设置变化会触发场景重建
         if (app.getSettings().getEuclidian(-1) instanceof EuclidianSettings3D s3d) {

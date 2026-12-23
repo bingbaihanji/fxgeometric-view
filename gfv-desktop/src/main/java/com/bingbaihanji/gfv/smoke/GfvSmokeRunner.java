@@ -44,7 +44,7 @@ public final class GfvSmokeRunner {
             GfvSmokeUiChecks uiChecks = new GfvSmokeUiChecks(ctx);
             GfvSmokeI18nChecks i18nChecks = new GfvSmokeI18nChecks(ctx);
             GfvSmokeExportChecks exportChecks = new GfvSmokeExportChecks(ctx);
-            GfvSmokeViewChecks viewChecks = new GfvSmokeViewChecks(ctx, exportChecks);
+            GfvSmokeViewChecks viewChecks = new GfvSmokeViewChecks(ctx);
             GfvSmoke3DChecks checks3d = new GfvSmoke3DChecks(ctx);
 
             try {
@@ -95,6 +95,9 @@ public final class GfvSmokeRunner {
                     + " redo=" + ctx.redoOk
                     + " mode=" + ctx.modeOk + " popup=" + ctx.popupOk
                     + " props=" + ctx.propsOk + " settings=" + ctx.settingsOk
+                    + " advanced=" + ctx.advancedOk
+                    + " layout=" + ctx.layoutOk + " defaults=" + ctx.defaultsOk
+                    + " algebraSettings=" + ctx.algebraSettingsOk
                     + " inputDialog=" + ctx.inputDialogOk
                     + " language=" + ctx.languageOk
                     + " prefs=" + ctx.prefsOk
@@ -118,7 +121,7 @@ public final class GfvSmokeRunner {
                     + " newWindow=" + ctx.newWindowOk
                     + " settings3d=" + ctx.settings3dOk
                     + " stl=" + ctx.stlOk + " tex=" + ctx.texOk
-                    + " worksheet=" + ctx.worksheetOk + " probXml=" + ctx.probXmlOk
+                    + " probXml=" + ctx.probXmlOk
                     + " mathField=" + ctx.mathFieldOk + " tools=" + ctx.toolsOk
                     + " stylebar=" + ctx.stylebarOk + " collada=" + ctx.colladaOk
                     + " out=" + ctx.out.getAbsolutePath());

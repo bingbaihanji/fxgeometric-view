@@ -10,14 +10,14 @@ import com.bingbaihanji.geo.common.gui.toolbar.ToolbarItem;
 import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 
+import javafx.geometry.Orientation;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
-import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.CustomMenuItem;
 import javafx.scene.control.Label;
-import javafx.scene.control.MenuItem;
 import javafx.scene.control.Separator;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.ToggleButton;
@@ -25,8 +25,8 @@ import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.image.ImageView;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 
@@ -35,26 +35,37 @@ import javafx.scene.layout.StackPane;
  * <p>
  * 按 GeoGebra 工具栏定义字符串生成分组工具按钮：单击执行当前工具，右键或点击右下角箭头
  * 弹出该组全部工具菜单。图标与工具名复用 geo-common 资源与 {@link GfvApp} 本地化。
+ * 使用 {@link FlowPane} 容器, 可在 North/South 横向排列, 在 West/East 侧边工具栏竖向排列.
  */
-public class GfvToolbar extends HBox {
+public class GfvToolbar extends FlowPane {
 
     private static final double ICON_SIZE = 32;
+    private static final double HORIZONTAL_HELP_WIDTH = 320;
+    private static final double VERTICAL_HELP_WIDTH = 110;
 
     private final GfvApp app;
     private final GfvGuiManager gui;
     private final ToggleGroup buttonGroup = new ToggleGroup();
     private final List<ToolGroup> groups = new ArrayList<>();
+    private final Label toolHelpLabel = new Label();
     private ContextMenu openPopup;
     private int selectedMode = -1;
+    private boolean vertical;
+    private boolean toolHelpVisible;
 
     public GfvToolbar(GfvApp app, GfvGuiManager gui) {
         this.app = app;
         this.gui = gui;
+        this.toolHelpVisible = app.isShowToolBarHelp();
         getStyleClass().add("gfv-toolbar");
         setAlignment(Pos.CENTER_LEFT);
-        setSpacing(2);
+        setHgap(2);
+        setVgap(2);
         setMinHeight(40);
         setPrefHeight(40);
+        toolHelpLabel.getStyleClass().add("gfv-toolbar-help");
+        toolHelpLabel.setWrapText(true);
+        toolHelpLabel.setMaxWidth(HORIZONTAL_HELP_WIDTH);
         buildGui();
     }
 
@@ -106,8 +117,13 @@ public class GfvToolbar extends HBox {
             }
             if (needSeparator || !getChildren().isEmpty()) {
                 Separator sep = new Separator();
-                sep.setOrientation(javafx.geometry.Orientation.VERTICAL);
-                sep.setPrefHeight(30);
+                if (vertical) {
+                    sep.setOrientation(Orientation.HORIZONTAL);
+                    sep.setPrefWidth(30);
+                } else {
+                    sep.setOrientation(Orientation.VERTICAL);
+                    sep.setPrefHeight(30);
+                }
                 getChildren().add(sep);
             }
             Node node = group.createNode();
@@ -118,7 +134,9 @@ public class GfvToolbar extends HBox {
                 first = false;
             }
         }
+        getChildren().add(toolHelpLabel);
         setMode(app.getMode());
+        updateToolHelp();
     }
 
     /**
@@ -132,13 +150,97 @@ public class GfvToolbar extends HBox {
         for (ToolGroup group : groups) {
             if (group.modes.contains(target)) {
                 group.select(target, false);
-                return;
+                break;
             }
         }
+        updateToolHelp();
     }
 
     public int getSelectedMode() {
         return selectedMode;
+    }
+
+    /**
+     * 设置工具栏是否竖向排列, 用于侧边 East/West 停靠.
+     *
+     * @param vertical 是否竖向
+     */
+    public void setVertical(boolean vertical) {
+        if (this.vertical == vertical) {
+            return;
+        }
+        this.vertical = vertical;
+        setOrientation(vertical ? Orientation.VERTICAL : Orientation.HORIZONTAL);
+        setAlignment(vertical ? Pos.TOP_CENTER : Pos.CENTER_LEFT);
+        getStyleClass().remove("gfv-toolbar-vertical");
+        if (vertical) {
+            getStyleClass().add("gfv-toolbar-vertical");
+            setMinWidth(Region.USE_PREF_SIZE);
+            setMinHeight(0);
+            setPrefHeight(Region.USE_COMPUTED_SIZE);
+            toolHelpLabel.setMaxWidth(VERTICAL_HELP_WIDTH);
+        } else {
+            setMinWidth(0);
+            setMinHeight(40);
+            setPrefHeight(40);
+            toolHelpLabel.setMaxWidth(HORIZONTAL_HELP_WIDTH);
+        }
+        buildGui();
+    }
+
+    /**
+     * @return 是否竖向排列
+     */
+    public boolean isVertical() {
+        return vertical;
+    }
+
+    /**
+     * 从应用同步工具栏帮助开关并刷新文本.
+     */
+    public void refreshToolHelp() {
+        toolHelpVisible = app.isShowToolBarHelp();
+        updateToolHelp();
+    }
+
+    /**
+     * 设置工具栏帮助文本是否显示.
+     *
+     * @param visible 是否显示
+     */
+    public void setToolHelpVisible(boolean visible) {
+        toolHelpVisible = visible;
+        updateToolHelp();
+    }
+
+    /**
+     * @return 工具栏帮助文本是否允许显示
+     */
+    public boolean isToolHelpVisible() {
+        return toolHelpVisible;
+    }
+
+    /**
+     * @return 工具栏帮助文本标签
+     */
+    public Label getToolHelpLabel() {
+        return toolHelpLabel;
+    }
+
+    // 按当前工具刷新帮助文本与可见状态.
+    private void updateToolHelp() {
+        int mode = selectedMode >= 0 ? selectedMode : app.getMode();
+        String help = mode >= 0 ? app.getToolHelp(mode) : "";
+        toolHelpLabel.setText(help == null ? "" : help);
+        toolHelpLabel.setWrapText(true);
+        toolHelpLabel.setVisible(toolHelpVisible);
+        toolHelpLabel.setManaged(toolHelpVisible);
+        if (!vertical) {
+            // 横向工具栏开启帮助时留出第二行高度, 避免可换行帮助文本被裁切.
+            double height = toolHelpVisible ? 80 : 40;
+            setMinHeight(height);
+            setPrefHeight(height);
+        }
     }
 
     /** 单组工具（主按钮 + 弹出全部工具菜单）。 */
@@ -231,7 +333,7 @@ public class GfvToolbar extends HBox {
                 graphic = stack;
             }
             button.setGraphic(graphic);
-            Tooltip tooltip = new Tooltip(GfvIcon.toPlainText(app.getToolTooltipHTML(displayMode)));
+            Tooltip tooltip = GfvTooltips.create(GfvIcon.toPlainText(app.getToolTooltipHTML(displayMode)));
             tooltip.setWrapText(true);
             tooltip.setMaxWidth(260);
             button.setTooltip(tooltip);

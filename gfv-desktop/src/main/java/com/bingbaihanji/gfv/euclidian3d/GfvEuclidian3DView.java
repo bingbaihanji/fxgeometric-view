@@ -1,7 +1,9 @@
 package com.bingbaihanji.gfv.euclidian3d;
 
+import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
@@ -15,12 +17,14 @@ import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.kernel.geos.GProperty;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoElementND;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoPointND;
+import com.bingbaihanji.geo.common.kernel.kernelND.ViewCreator;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
 import com.bingbaihanji.geo.common.main.settings.SettingListener;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 import com.bingbaihanji.gfv.gui.algebra.LatexRenderer;
 import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidian3DStyleBar;
 import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidian3DStyleBar.ViewDirection;
@@ -544,11 +548,11 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
                 button.setText(I18nUtil.getString(textKey));
             }
             if (tipKey != null) {
-                button.setTooltip(new Tooltip(I18nUtil.getString(tipKey)));
+                button.setTooltip(GfvTooltips.create(I18nUtil.getString(tipKey)));
             }
         }
         resetButton.setText(I18nUtil.getString("view3d.reset"));
-        resetButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.reset.tip")));
+        resetButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.reset.tip")));
         styleBar.setLabels();
     }
 
@@ -638,8 +642,17 @@ public class GfvEuclidian3DView extends BorderPane implements View, SettingListe
             viewport.resetCamera();
         });
         contextMenu.getItems().addAll(axesItem, gridItem, planeItem, clippingItem,
-                new SeparatorMenuItem(), viewDirectionMenu, projectionItem, new SeparatorMenuItem(),
-                resetItem);
+                new SeparatorMenuItem(), viewDirectionMenu, projectionItem);
+        List<GeoElement> selectedGeos = new ArrayList<>(app.getSelectionManager().getSelectedGeos());
+        for (GeoElement geo : selectedGeos) {
+            if (geo instanceof ViewCreator creator) {
+                MenuItem view2DItem = new MenuItem(
+                        app.getLocalization().getPlain("ShowAAs2DView", geo.getLabelSimple()));
+                view2DItem.setOnAction(e -> creator.setView2DVisible(true));
+                contextMenu.getItems().add(view2DItem);
+            }
+        }
+        contextMenu.getItems().addAll(new SeparatorMenuItem(), resetItem);
         contextMenu.show(viewport, screenX, screenY);
     }
 

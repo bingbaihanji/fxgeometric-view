@@ -6,6 +6,7 @@ import java.util.Objects;
 
 import com.bingbaihanji.geo.common.euclidian3D.EuclidianView3DInterface;
 import com.bingbaihanji.geo.common.main.settings.EuclidianSettings3D;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.geometry.Insets;
@@ -224,20 +225,20 @@ public final class GfvEuclidian3DStyleBar extends HBox {
      */
     public void setLabels() {
         planeButton.setText(I18nUtil.getString("view3d.plane"));
-        planeButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.plane.tip")));
+        planeButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.plane.tip")));
         clippingButton.setText(I18nUtil.getString("view3d.clippingCube"));
-        clippingButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.clippingCube.tip")));
+        clippingButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.clippingCube.tip")));
         axesButton.setText(I18nUtil.getString("view3d.axes"));
-        axesButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.axes.tip")));
+        axesButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.axes.tip")));
         gridButton.setText(I18nUtil.getString("view3d.grid"));
-        gridButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.grid.tip")));
+        gridButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.grid.tip")));
         for (Map.Entry<ViewDirection, RadioMenuItem> entry : viewDirectionItems.entrySet()) {
             entry.getValue().setText(I18nUtil.getString(entry.getKey().getTextKey()));
         }
-        viewDirectionButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.viewDirection.tip")));
+        viewDirectionButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.viewDirection.tip")));
         rotateButton.setText(I18nUtil.getString("view3d.rotate"));
-        rotateButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.rotate.tip")));
-        projectionButton.setTooltip(new Tooltip(I18nUtil.getString("view3d.projection.tip")));
+        rotateButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.rotate.tip")));
+        projectionButton.setTooltip(GfvTooltips.create(I18nUtil.getString("view3d.projection.tip")));
         updateProjectionButtonText();
         updateViewDirectionButtonText();
     }

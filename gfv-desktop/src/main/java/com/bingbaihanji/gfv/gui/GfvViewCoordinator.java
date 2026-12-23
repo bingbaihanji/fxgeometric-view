@@ -1,13 +1,16 @@
 package com.bingbaihanji.gfv.gui;
 
+import com.bingbaihanji.geo.common.euclidian.EuclidianView;
 import com.bingbaihanji.geo.common.geogebra3D.kernel3D.geos.GeoElement3D;
 import com.bingbaihanji.geo.common.io.XMLStringBuilder;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.settings.ProbabilityCalculatorSettings;
 import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
+import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
 import com.bingbaihanji.gfv.gui.algebra.GfvAlgebraView;
+import com.bingbaihanji.gfv.gui.stylebar.GfvEuclidianStyleBar;
 import com.bingbaihanji.gfv.gui.view.GfvCasView;
 import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolView;
 import com.bingbaihanji.gfv.gui.view.GfvDataAnalysisView;
@@ -97,6 +100,13 @@ public class GfvViewCoordinator {
         if (viewID == GfvApp.VIEW_EUCLIDIAN) {
             return layout != null && layout.isGraphicsViewVisible();
         }
+        if (viewID == GfvApp.VIEW_EUCLIDIAN2) {
+            return layout != null && layout.isGraphicsView2Visible();
+        }
+        if (viewID == GfvApp.VIEW_PROPERTIES) {
+            return gui.getPropertiesView() != null
+                    && gui.getPropertiesView().isShowingAnywhere();
+        }
         if (layout == null) {
             return false;
         }
@@ -141,6 +151,12 @@ public class GfvViewCoordinator {
             }
         } else if (viewId == GfvApp.VIEW_EUCLIDIAN) {
             layout.setGraphicsViewVisible(visible);
+        } else if (viewId == GfvApp.VIEW_EUCLIDIAN2) {
+            if (visible) {
+                attachEuclidianView2();
+            } else {
+                detachEuclidianView2();
+            }
         } else if (viewId == GfvApp.VIEW_SPREADSHEET) {
             if (visible) {
                 attachSpreadsheetView();
@@ -152,6 +168,13 @@ public class GfvViewCoordinator {
                 attachCasView();
             } else {
                 detachCasView();
+            }
+        } else if (viewId == GfvApp.VIEW_PROPERTIES) {
+            if (visible) {
+                // 与 DialogManager 一致: 有选区显示对象属性, 无选区显示设置.
+                gui.showPropertiesForSelection();
+            } else {
+                gui.closeSettings();
             }
         } else if (viewId == GfvApp.VIEW_CONSTRUCTION_PROTOCOL) {
             if (visible) {
@@ -206,6 +229,14 @@ public class GfvViewCoordinator {
      */
     public GfvConstructionProtocolView getConstructionProtocolView() {
         return constructionProtocolView;
+    }
+
+    /** 仅为绘图区导航创建步骤模型时, 不自动打开作图过程页签. */
+    void ensureConstructionNavigation() {
+        if (constructionProtocolView == null) {
+            constructionProtocolView = new GfvConstructionProtocolView(app);
+            constructionProtocolView.setShowingVisible(false);
+        }
     }
 
     /**
@@ -345,6 +376,10 @@ public class GfvViewCoordinator {
         }
         if (euclidian3DView != null) {
             euclidian3DView.setLabels();
+        }
+        GfvEuclidianStyleBar styleBar2 = gui.getStyleBar2();
+        if (styleBar2 != null) {
+            styleBar2.setLabels();
         }
         GfvLayout layout = gui.getGfvLayout();
         if (layout != null) {
@@ -572,6 +607,42 @@ public class GfvViewCoordinator {
     }
 
     /**
+     * 附加第二 2D 绘图区, 首次使用时懒创建独立视图与样式栏并接入布局.
+     */
+    public void attachEuclidianView2() {
+        GfvLayout layout = gui.getGfvLayout();
+        if (layout == null) {
+            return;
+        }
+        EuclidianViewFx ev2 = (EuclidianViewFx) gui.getEuclidianView2(1);
+        if (ev2 == null) {
+            return;
+        }
+        GfvEuclidianStyleBar styleBar2 = gui.getStyleBar2();
+        layout.setView2Node(ev2.getContainer());
+        layout.setStyleBar2Node(styleBar2);
+        layout.setGraphicsView2Visible(true);
+        layout.updateVisibility();
+        ev2.updateFonts();
+        ev2.repaint();
+    }
+
+    /**
+     * 分离第二 2D 绘图区, 保留视图实例以便再次显示.
+     */
+    public void detachEuclidianView2() {
+        GfvLayout layout = gui.getGfvLayout();
+        if (layout != null) {
+            layout.setGraphicsView2Visible(false);
+            layout.updateVisibility();
+        }
+        EuclidianView activeView = app.getActiveEuclidianView();
+        if (activeView != null && activeView.getViewID() == GfvApp.VIEW_EUCLIDIAN2) {
+            app.setActiveView(GfvApp.VIEW_EUCLIDIAN);
+        }
+    }
+
+    /**
      * 显示 3D 绘图区, 首次使用时懒创建并复用 OpenGL 视口.
      */
     public void attachEuclidian3DView() {
@@ -627,18 +698,20 @@ public class GfvViewCoordinator {
         if (constructionProtocolView == null) {
             constructionProtocolView = new GfvConstructionProtocolView(app);
         } else {
-            constructionProtocolView.update();
+            constructionProtocolView.setShowingVisible(true);
         }
         GfvLayout layout = gui.getGfvLayout();
         layout.showExtraView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL,
                 extraViewTitle(GfvApp.VIEW_CONSTRUCTION_PROTOCOL), constructionProtocolView.getNode());
-        layout.updateVisibility();
     }
 
     /**
      * 分离构图协议视图.
      */
     public void detachConstructionProtocolView() {
+        if (constructionProtocolView != null) {
+            constructionProtocolView.setShowingVisible(false);
+        }
         GfvLayout layout = gui.getGfvLayout();
         if (layout != null) {
             layout.hideExtraView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL);

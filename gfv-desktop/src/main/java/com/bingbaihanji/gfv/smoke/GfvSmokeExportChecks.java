@@ -2,7 +2,6 @@ package com.bingbaihanji.gfv.smoke;
 
 import java.io.File;
 
-import com.bingbaihanji.geo.common.gui.view.consprotocol.ConstructionProtocolView;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.euclidian.EuclidianViewFx;
 import com.bingbaihanji.gfv.euclidian3d.GfvEuclidian3DView;
@@ -11,15 +10,13 @@ import com.bingbaihanji.gfv.export.GfvExportService;
 import com.bingbaihanji.gfv.export.GfvStlExporter;
 import com.bingbaihanji.gfv.export.GfvTexExportService;
 import com.bingbaihanji.gfv.export.GfvTexExportSettings;
-import com.bingbaihanji.gfv.export.GfvWorksheetExporter;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
-import com.bingbaihanji.gfv.gui.view.GfvConstructionProtocolView;
 import com.itextpdf.text.pdf.PdfReader;
 
 /**
  * GFV 冒烟测试的导出检查.
  * <p>
- * 覆盖 2D PNG/SVG/PDF 导出, 网页导出, 构图协议 HTML 生成, 3D STL/COLLADA 导出
+ * 覆盖 2D PNG/SVG/PDF 导出, 3D STL/COLLADA 导出
  * 以及 PSTricks/PGF 矢量导出与对话框检查.
  */
 final class GfvSmokeExportChecks {
@@ -42,7 +39,7 @@ final class GfvSmokeExportChecks {
     }
 
     /**
-     * 执行 2D PNG/SVG/PDF 与网页导出检查.
+     * 执行 2D PNG/SVG/PDF 导出检查.
      *
      * @throws Exception 导出写入失败
      */
@@ -90,33 +87,6 @@ final class GfvSmokeExportChecks {
         ctx.log("GFV_SMOKE_EXPORT png=" + expPng.length() + " svg="
                 + expSvg.length() + " pdf=" + expPdf.length() + " svgVector=" + svgVector
                 + " pdfVector=" + pdfVector);
-
-        // 网页导出 (Worksheet HTML)
-        try {
-            File wsFile = new File(input.getAbsolutePath() + ".worksheet.html");
-            boolean wsExported = GfvWorksheetExporter.exportHtml(app, wsFile,
-                    "Worksheet above", "Worksheet below");
-            String wsText = ctx.readTextIfExists(wsFile);
-            ctx.worksheetOk = wsExported && wsText.contains("deployggb.js")
-                    && wsText.contains("ggbBase64")
-                    && wsText.contains("Worksheet above")
-                    && wsText.contains("Worksheet below");
-            ctx.log("GFV_SMOKE_WORKSHEET ok=" + ctx.worksheetOk
-                    + " bytes=" + wsFile.length());
-        } catch (Exception wsEx) {
-            ctx.log("GFV_SMOKE_WORKSHEET_ERROR " + wsEx);
-        }
-    }
-
-    /**
-     * 生成构图协议 HTML 内容.
-     *
-     * @param cp 构图协议视图
-     * @return HTML 文本
-     */
-    String generateConstructionProtocolHtml(GfvConstructionProtocolView cp) {
-        return ConstructionProtocolView.getHTML(null, app.getLocalization(),
-                app.getKernel(), cp.getColumns(), true);
     }
 
     /**

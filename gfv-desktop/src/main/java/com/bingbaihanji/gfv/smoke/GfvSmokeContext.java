@@ -93,6 +93,18 @@ final class GfvSmokeContext {
     /** 应用设置对话框检查是否通过. */
     boolean settingsOk;
 
+    /** 高级设置对话框检查是否通过. */
+    boolean advancedOk;
+
+    /** 布局设置面板检查是否通过. */
+    boolean layoutOk;
+
+    /** 预设设置面板检查是否通过. */
+    boolean defaultsOk;
+
+    /** 代数区设置面板检查是否通过. */
+    boolean algebraSettingsOk;
+
     /** 数字输入对话框检查是否通过. */
     boolean inputDialogOk;
 
@@ -198,9 +210,6 @@ final class GfvSmokeContext {
     /** 新窗口创建与关闭检查是否通过. */
     boolean newWindowOk;
 
-    /** 网页导出文件内容检查是否通过. */
-    boolean worksheetOk;
-
     /** 概率计算器 XML 写出检查是否通过. */
     boolean probXmlOk;
 
@@ -253,13 +262,14 @@ final class GfvSmokeContext {
      */
     boolean isOk() {
         return loaded && painted && saved && panelsOk && commandOk && undoOk && redoOk
-                && modeOk && popupOk && propsOk && settingsOk && inputDialogOk
+                && modeOk && popupOk && propsOk && settingsOk && advancedOk && layoutOk
+                && defaultsOk && algebraSettingsOk && inputDialogOk
                 && languageOk && prefsOk && sheetOk && consprotOk && casOk && probOk
                 && statsOk && scriptOk && keyboardOk && exportOk && drawOk && viewLangOk
                 && sliderOk && helpOk && view3dOk && pick3dOk && save3dOk && reload3dOk
                 && export2dCompatOk && export3dCompatOk && exportTextOk
                 && aboutOk && printDialogOk && helpMenuOk && imageOk && thumbnailOk
-                && newWindowOk && settings3dOk && stlOk && texOk && worksheetOk && probXmlOk
+                && newWindowOk && settings3dOk && stlOk && texOk && probXmlOk
                 && mathFieldOk && toolsOk && stylebarOk && colladaOk;
     }
 

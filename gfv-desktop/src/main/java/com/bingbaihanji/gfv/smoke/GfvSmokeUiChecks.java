@@ -10,6 +10,7 @@ import com.bingbaihanji.geo.common.kernel.ModeSetter;
 import com.bingbaihanji.geo.common.kernel.geos.GeoElement;
 import com.bingbaihanji.geo.common.main.OptionType;
 import com.bingbaihanji.geo.common.plugin.EuclidianStyleConstants;
+import com.bingbaihanji.geo.common.properties.PropertyView;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.GfvFrame;
 import com.bingbaihanji.gfv.GfvInfo;
@@ -21,6 +22,7 @@ import com.bingbaihanji.gfv.gui.dialog.GfvToolManagerDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvToolbarConfigDialog;
 import com.bingbaihanji.gfv.gui.dialog.GfvToolbarConfigModel;
 import com.bingbaihanji.gfv.gui.property.GfvPropertiesDialog;
+import com.bingbaihanji.gfv.gui.property.GfvPropertiesView;
 
 import javafx.scene.control.Menu;
 import javafx.scene.control.ToggleButton;
@@ -104,11 +106,16 @@ final class GfvSmokeUiChecks {
             ctx.popupOk = gui.noMenusOpen();
         }
 
-        // 对象属性对话框
+        // 对象属性停靠 (统一属性视图)
         if (geoA != null) {
             gui.showPropertiesForGeos(List.of(geoA), OptionType.OBJECTS);
             GfvPropertiesDialog propsDialog = gui.getLastPropertyDialog();
             if (propsDialog != null) {
+                GfvPropertiesView propsView = gui.getPropertiesView();
+                boolean dockVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                        && propsView != null && propsView.isObjectMode()
+                        && propsDialog.getSelector() == propsView.getSelector()
+                        && propsDialog.getStage() == gui.getStage();
                 propsDialog.getStage().getScene().getRoot().applyCss();
                 propsDialog.getStage().getScene().getRoot().layout();
                 int tabs = propsDialog.getSelector().getTabTitles().size();
@@ -127,15 +134,20 @@ final class GfvSmokeUiChecks {
                 }
                 boolean sameManager = app.getDialogManager() == gui.getGfvDialogManager();
                 propsDialog.close();
-                ctx.propsOk = tabs > 0 && sameManager
-                        && gui.getOpenPropertyDialogCount() == 0;
+                ctx.propsOk = tabs > 0 && sameManager && dockVisible
+                        && gui.getOpenPropertyDialogCount() == 0
+                        && !gui.showView(GfvApp.VIEW_PROPERTIES);
             }
         }
 
-        // 应用设置对话框 (Options > Advanced)
-        gui.showSettingsDialog(OptionType.GLOBAL);
+        // 统一属性停靠设置模式 (Options > DrawingPad 设置页签)
+        gui.showSettingsDialog(OptionType.EUCLIDIAN);
         GfvPropertiesDialog settingsDialog = gui.getLastPropertyDialog();
         if (settingsDialog != null) {
+            GfvPropertiesView settingsView = gui.getPropertiesView();
+            boolean dockVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                    && settingsView != null && !settingsView.isObjectMode()
+                    && settingsDialog.getStage() == gui.getStage();
             settingsDialog.getStage().getScene().getRoot().applyCss();
             settingsDialog.getStage().getScene().getRoot().layout();
             int tabs = settingsDialog.getSelector().getTabTitles().size();
@@ -143,7 +155,116 @@ final class GfvSmokeUiChecks {
             ctx.saveSceneSnapshot(settingsDialog.getStage().getScene(), settingsPng);
             ctx.log("GFV_SMOKE_SETTINGS_PNG " + settingsPng.getAbsolutePath());
             settingsDialog.close();
-            ctx.settingsOk = tabs >= 2 && gui.getOpenPropertyDialogCount() == 0;
+            ctx.settingsOk = tabs >= 2 && dockVisible
+                    && gui.getOpenPropertyDialogCount() == 0
+                    && !gui.showView(GfvApp.VIEW_PROPERTIES);
+        }
+
+        // 独立高级设置页 (Options > Advanced)
+        gui.showSettingsDialog(OptionType.GLOBAL);
+        GfvPropertiesDialog advancedDialog = gui.getLastPropertyDialog();
+        if (advancedDialog != null) {
+            GfvPropertiesView advancedView = gui.getPropertiesView();
+            String advancedTitle = app.getLocalization().getMenu("Settings")
+                    + " - " + app.getLocalization().getMenu("Advanced");
+            boolean advancedVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                    && advancedView != null && advancedView.isAdvancedMode()
+                    && advancedDialog.getSelector() == null
+                    && advancedDialog.getStage() == gui.getStage()
+                    && advancedView.getAdvancedNode() != null;
+            boolean titleOk = advancedView != null
+                    && advancedTitle.equals(advancedView.getDockTitle())
+                    && advancedTitle.equals(gui.getGfvLayout()
+                            .getExtraViewTitle(GfvApp.VIEW_PROPERTIES));
+            advancedDialog.getStage().getScene().getRoot().applyCss();
+            advancedDialog.getStage().getScene().getRoot().layout();
+            File advancedPng = new File(input.getAbsolutePath() + ".settings-advanced.png");
+            ctx.saveSceneSnapshot(advancedDialog.getStage().getScene(), advancedPng);
+            ctx.log("GFV_SMOKE_SETTINGS_ADVANCED " + advancedPng.getAbsolutePath());
+            advancedDialog.close();
+            ctx.advancedOk = advancedVisible && titleOk
+                    && gui.getOpenPropertyDialogCount() == 0
+                    && !gui.showView(GfvApp.VIEW_PROPERTIES);
+        }
+
+        // 布局设置面板 (View > Layout...)
+        gui.showSettingsDialog(OptionType.LAYOUT);
+        GfvPropertiesDialog layoutDialog = gui.getLastPropertyDialog();
+        if (layoutDialog != null) {
+            GfvPropertiesView layoutView = gui.getPropertiesView();
+            String layoutTitle = app.getLocalization().getMenu("Settings")
+                    + " - " + app.getLocalization().getMenu("Layout");
+            boolean layoutVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                    && layoutView != null && layoutView.isLayoutMode()
+                    && layoutDialog.getSelector() == null
+                    && layoutDialog.getStage() == gui.getStage()
+                    && layoutView.getLayoutNode() != null;
+            boolean layoutTitleOk = layoutView != null
+                    && layoutTitle.equals(layoutView.getDockTitle())
+                    && layoutTitle.equals(gui.getGfvLayout()
+                            .getExtraViewTitle(GfvApp.VIEW_PROPERTIES));
+            layoutDialog.getStage().getScene().getRoot().applyCss();
+            layoutDialog.getStage().getScene().getRoot().layout();
+            File layoutPng = new File(input.getAbsolutePath() + ".settings-layout.png");
+            ctx.saveSceneSnapshot(layoutDialog.getStage().getScene(), layoutPng);
+            ctx.log("GFV_SMOKE_SETTINGS_LAYOUT " + layoutPng.getAbsolutePath());
+            layoutDialog.close();
+            ctx.layoutOk = layoutVisible && layoutTitleOk
+                    && gui.getOpenPropertyDialogCount() == 0
+                    && !gui.showView(GfvApp.VIEW_PROPERTIES);
+        }
+
+        // 代数区设置面板 (设置 - 代数区)
+        gui.showSettingsDialog(OptionType.ALGEBRA);
+        GfvPropertiesDialog algebraDialog = gui.getLastPropertyDialog();
+        if (algebraDialog != null) {
+            GfvPropertiesView algebraView = gui.getPropertiesView();
+            String algebraTitle = app.getLocalization().getMenu("Settings")
+                    + " - " + app.getLocalization().getMenu("Algebra");
+            PropertyView.TabbedPageSelector algebraSelector = algebraDialog.getSelector();
+            boolean algebraVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                    && algebraView != null && !algebraView.isObjectMode()
+                    && algebraView.getSelectedOptionType() == OptionType.ALGEBRA
+                    && algebraSelector != null
+                    && algebraTitle.equals(algebraView.getDockTitle())
+                    && algebraTitle.equals(gui.getGfvLayout()
+                            .getExtraViewTitle(GfvApp.VIEW_PROPERTIES));
+            algebraDialog.getStage().getScene().getRoot().applyCss();
+            algebraDialog.getStage().getScene().getRoot().layout();
+            File algebraPng = new File(input.getAbsolutePath() + ".settings-algebra.png");
+            ctx.saveSceneSnapshot(algebraDialog.getStage().getScene(), algebraPng);
+            ctx.log("GFV_SMOKE_SETTINGS_ALGEBRA " + algebraPng.getAbsolutePath());
+            algebraDialog.close();
+            ctx.algebraSettingsOk = algebraVisible
+                    && gui.getOpenPropertyDialogCount() == 0
+                    && !gui.showView(GfvApp.VIEW_PROPERTIES);
+        }
+
+        // 预设设置面板 (Defaults)
+        gui.showSettingsDialog(OptionType.DEFAULTS);
+        GfvPropertiesDialog defaultsDialog = gui.getLastPropertyDialog();
+        if (defaultsDialog != null) {
+            GfvPropertiesView defaultsView = gui.getPropertiesView();
+            String defaultsTitle = app.getLocalization().getMenu("Settings")
+                    + " - " + app.getLocalization().getMenu("Defaults");
+            boolean defaultsVisible = gui.showView(GfvApp.VIEW_PROPERTIES)
+                    && defaultsView != null && defaultsView.isDefaultsMode()
+                    && defaultsDialog.getSelector() == null
+                    && defaultsDialog.getStage() == gui.getStage()
+                    && defaultsView.getDefaultsNode() != null;
+            boolean defaultsTitleOk = defaultsView != null
+                    && defaultsTitle.equals(defaultsView.getDockTitle())
+                    && defaultsTitle.equals(gui.getGfvLayout()
+                            .getExtraViewTitle(GfvApp.VIEW_PROPERTIES));
+            defaultsDialog.getStage().getScene().getRoot().applyCss();
+            defaultsDialog.getStage().getScene().getRoot().layout();
+            File defaultsPng = new File(input.getAbsolutePath() + ".settings-defaults.png");
+            ctx.saveSceneSnapshot(defaultsDialog.getStage().getScene(), defaultsPng);
+            ctx.log("GFV_SMOKE_SETTINGS_DEFAULTS " + defaultsPng.getAbsolutePath());
+            defaultsDialog.close();
+            ctx.defaultsOk = defaultsVisible && defaultsTitleOk
+                    && gui.getOpenPropertyDialogCount() == 0
+                    && !gui.showView(GfvApp.VIEW_PROPERTIES);
         }
 
         // 工具数字输入对话框打开与关闭

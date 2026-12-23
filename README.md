@@ -7,6 +7,18 @@ GeoFunVis（GFV）是以 **FXGeometricView** 为工程父本、以 **GeoGebra De
 - 项目架构说明：[docs/gfv/architecture.md](docs/gfv/architecture.md)
 - Swing/AWT 兜底清单：[docs/gfv/swing-a2d-fallback.md](docs/gfv/swing-a2d-fallback.md)
 
+### 功能概览
+
+- **多视图工作区**：2D 绘图区、第二绘图区（DrawingPad2）、3D 绘图区（ZONEM 渲染）、3D 平面视图、代数区、表格、CAS、概率计算器、数据统计、作图过程协议等，可通过 View 菜单按需显示/隐藏。
+- **GeoGebra 对齐的界面**：菜单栏、工具栏、样式栏、右键菜单与快捷键体系对照 GeoGebra desktop；支持 `.ggb` 文档读写、偏好设置持久化与多语言界面。
+- **属性与设置停靠面板**：对象属性与“设置 - 绘图区 / 布局 / 预设 / 代数区 / 高级”共用同一个属性面板，顶部图标条一键切换，并支持停靠页签与独立浮动窗口切换。
+  - 绘图区：基础、x 轴、y 轴、网格（范围与比例、坐标轴样式、作图步骤导航栏、背景颜色、工具提示、鼠标坐标等）。
+  - 布局：指令栏（显示/上下位置/指令帮助）、工具栏（显示/南北西东四向停靠/工具帮助）、视图（显示标题栏/显示样式栏）。
+  - 预设：按对象类型配置默认样式（点、线、多边形、文本、图片、滑动条等），并支持“应用于所选对象”。
+  - 代数区：辅助对象、排序方式、代数描述。
+  - 高级：角度单位、直角符号、坐标格式、连续性、路径与区域参数、虚拟键盘（语言/宽高/自动显示/透明度）、菜单字号、工具提示（语言/超时）、本地化数字与点名称。
+- **导出与交换**：支持 PNG、SVG、PDF（LaTeX 公式按矢量轮廓输出）、PGF、PSTricks、剪贴板、COLLADA DAE、STL、TEX 等导出。
+
 ### 插件扩展（sunsen）
 
 GFV 通过 `geo-plugin/geo-sunsen` 的 sunsen 插件框架加载运行时插件，`geo-plugin/geo-sunsen-javafx` 负责将插件菜单、菜单项与视图扩展点接入 JavaFX 界面，并向插件提供绘图宿主 API。

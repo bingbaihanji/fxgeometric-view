@@ -20,6 +20,7 @@ import com.bingbaihanji.geo.common.kernel.geos.Traceable;
 import com.bingbaihanji.geo.common.kernel.implicit.GeoImplicit;
 import com.bingbaihanji.geo.common.kernel.kernelND.CoordStyle;
 import com.bingbaihanji.geo.common.kernel.kernelND.GeoQuadricND;
+import com.bingbaihanji.geo.common.kernel.kernelND.ViewCreator;
 import com.bingbaihanji.geo.common.main.App;
 import com.bingbaihanji.geo.common.main.Localization;
 import com.bingbaihanji.geo.common.plugin.EventType;
@@ -292,6 +293,12 @@ public class GfvContextMenuGeoElement extends ContextMenuGeoElement {
         if (geos.size() == 1 && geo instanceof TextValue && !geo.isTextCommand()
                 && !geo.isProtected(EventType.UPDATE)) {
             addAction(loc.getMenu("Edit"), this::editCmd);
+        }
+        for (GeoElement selectedGeo : geos) {
+            if (selectedGeo instanceof ViewCreator creator) {
+                addAction(loc.getPlain("ShowAAs2DView", selectedGeo.getLabelSimple()),
+                        () -> creator.setView2DVisible(true));
+            }
         }
         if (app.letDelete() && !geo.isProtected(EventType.REMOVE)) {
             addAction(loc.getMenu("Delete"), () -> deleteCmd(false));

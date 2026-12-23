@@ -25,7 +25,7 @@ import javafx.scene.transform.Transform;
  * GFV 图形导出服务: PNG 使用 JavaFX Canvas 快照 + 纯 Java PNG 编码 (无 AWT/ImageIO), SVG/PDF 使用矢量图形上下文直接输出矢量路径与文字.
  * <p>
  * SVG 通过 {@link GfvSvgGraphics2D}、PDF 通过 {@link GfvPdfGraphics2D} 复用绘图区 {@code exportPaint} 渲染管线;
- * LaTeX 公式标签与嵌入图片以 PNG/SVG 图像内嵌.
+ * 内置字体 LaTeX 公式输出为矢量路径, 无法矢量化的公式与嵌入图片以 PNG/SVG 图像内嵌.
  */
 public final class GfvExportService {
 

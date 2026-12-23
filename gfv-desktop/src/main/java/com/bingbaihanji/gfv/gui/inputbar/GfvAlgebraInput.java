@@ -15,6 +15,7 @@ import com.bingbaihanji.geo.common.util.debug.Log;
 import com.bingbaihanji.gfv.GfvApp;
 import com.bingbaihanji.gfv.gui.GfvGuiManager;
 import com.bingbaihanji.gfv.gui.GfvIcon;
+import com.bingbaihanji.gfv.gui.GfvTooltips;
 import com.bingbaihanji.gfv.i18n.I18nUtil;
 
 import javafx.geometry.Insets;
@@ -41,6 +42,7 @@ public class GfvAlgebraInput extends HBox {
     private final ToggleButton helpToggle = new ToggleButton();
     private String autoInput;
     private boolean updatingError;
+    private boolean showHelpToggle = true;
 
     public GfvAlgebraInput(GfvApp app, GfvGuiManager gui) {
         this.app = app;
@@ -58,7 +60,7 @@ public class GfvAlgebraInput extends HBox {
 
         helpToggle.getStyleClass().add("gfv-input-help-toggle");
         helpToggle.setFocusTraversable(false);
-        helpToggle.setTooltip(new Tooltip(loc.getMenu("InputHelp")));
+        helpToggle.setTooltip(GfvTooltips.create(loc.getMenu("InputHelp")));
         showNormalHelpIcon();
         helpToggle.setOnAction(e -> {
             boolean show = helpToggle.isSelected();
@@ -70,6 +72,7 @@ public class GfvAlgebraInput extends HBox {
 
         getChildren().addAll(inputLabel, field, helpToggle);
         updateLabels();
+        setShowHelpToggle(app.showInputHelpToggle());
 
         field.setOnAction(e -> onEnterPressed(true));
         field.textProperty().addListener((obs, oldV, newV) -> onTextChanged(newV));
@@ -77,8 +80,34 @@ public class GfvAlgebraInput extends HBox {
 
     public void updateLabels() {
         inputLabel.setText(loc.getMenu("InputLabel") + ":");
-        helpToggle.setTooltip(new Tooltip(loc.getMenu("InputHelp")));
+        helpToggle.setTooltip(GfvTooltips.create(loc.getMenu("InputHelp")));
         field.reloadCommands();
+        setShowHelpToggle(app.showInputHelpToggle());
+    }
+
+    /**
+     * 设置输入栏帮助切换按钮是否显示.
+     *
+     * @param visible 是否显示
+     */
+    public void setShowHelpToggle(boolean visible) {
+        this.showHelpToggle = visible;
+        helpToggle.setVisible(visible);
+        helpToggle.setManaged(visible);
+    }
+
+    /**
+     * @return 输入栏帮助切换按钮是否允许显示
+     */
+    public boolean isShowHelpToggle() {
+        return showHelpToggle;
+    }
+
+    /**
+     * @return 输入栏帮助切换按钮节点
+     */
+    public ToggleButton getHelpToggle() {
+        return helpToggle;
     }
 
     public GfvInputField getField() {
@@ -312,7 +341,7 @@ public class GfvAlgebraInput extends HBox {
                 if (!helpToggle.getStyleClass().contains("gfv-input-warning")) {
                     helpToggle.getStyleClass().add("gfv-input-warning");
                 }
-                helpToggle.setTooltip(new Tooltip(msg));
+                helpToggle.setTooltip(GfvTooltips.create(msg));
             }
         }
 
@@ -351,7 +380,7 @@ public class GfvAlgebraInput extends HBox {
         if (!helpToggle.getStyleClass().contains("gfv-input-warning")) {
             helpToggle.getStyleClass().add("gfv-input-warning");
         }
-        helpToggle.setTooltip(new Tooltip(message == null ? loc.getInvalidInputError() : message));
+        helpToggle.setTooltip(GfvTooltips.create(message == null ? loc.getInvalidInputError() : message));
         gui.setStatusMessage(message == null ? loc.getInvalidInputError() : message);
         gui.updateMenubar();
     }
@@ -359,7 +388,7 @@ public class GfvAlgebraInput extends HBox {
     public void resetError() {
         field.getStyleClass().remove("gfv-input-error");
         showNormalHelpIcon();
-        helpToggle.setTooltip(new Tooltip(loc.getMenu("InputHelp")));
+        helpToggle.setTooltip(GfvTooltips.create(loc.getMenu("InputHelp")));
     }
 
     private void showNormalHelpIcon() {

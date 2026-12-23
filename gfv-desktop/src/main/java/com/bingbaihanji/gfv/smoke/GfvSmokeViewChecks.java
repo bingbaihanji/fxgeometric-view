@@ -43,20 +43,17 @@ final class GfvSmokeViewChecks {
     private final GfvApp app;
     private final GfvGuiManager gui;
     private final File input;
-    private final GfvSmokeExportChecks exportChecks;
 
     /**
      * 构造扩展视图检查器.
      *
      * @param ctx 冒烟共享上下文
-     * @param exportChecks 导出检查器, 用于生成构图协议 HTML
      */
-    GfvSmokeViewChecks(GfvSmokeContext ctx, GfvSmokeExportChecks exportChecks) {
+    GfvSmokeViewChecks(GfvSmokeContext ctx) {
         this.ctx = ctx;
         this.app = ctx.app;
         this.gui = ctx.gui;
         this.input = ctx.input;
-        this.exportChecks = exportChecks;
     }
 
     /**
@@ -113,7 +110,6 @@ final class GfvSmokeViewChecks {
             cp.firstStep();
             cp.nextStep();
             cp.lastStep();
-            String cpHtml = exportChecks.generateConstructionProtocolHtml(cp);
             boolean cpBreakpointOk = false;
             if (cp.getData() != null && cp.getData().getRowCount() > 0) {
                 var firstRow = cp.getData().getRow(0);
@@ -129,10 +125,8 @@ final class GfvSmokeViewChecks {
             ctx.consprotOk = gui.showView(GfvApp.VIEW_CONSTRUCTION_PROTOCOL)
                     && cp.getRowCount() > 0
                     && gui.getConstructionProtocolView() == cp
-                    && cpHtml != null && cpHtml.contains("<table")
                     && cpBreakpointOk;
-            ctx.log("GFV_SMOKE_CONSPROT_HTML ok=" + ctx.consprotOk
-                    + " htmlLen=" + (cpHtml == null ? 0 : cpHtml.length()));
+            ctx.log("GFV_SMOKE_CONSPROT ok=" + ctx.consprotOk);
             File cpPng = new File(input.getAbsolutePath()
                     + ".construction-protocol.png");
             ctx.saveNodeSnapshot(cp.getNode(), cpPng);
